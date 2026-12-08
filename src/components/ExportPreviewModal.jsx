@@ -1516,7 +1516,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
         {/* STUDIO CUSTOMIZATION TOOLBAR */}
         <div className="px-4 sm:px-6 py-3 bg-paper-50 border-b-2 border-ink-900/10 space-y-2.5 shrink-0">
           {/* Export Mode Toggle: Template Klasik vs AI Generated */}
-          <div className="flex items-center gap-1 bg-paper-200 p-1 rounded-2xl border border-ink-900/15 w-fit">
+          <div className="flex flex-wrap items-center gap-1 bg-paper-200 p-1 rounded-2xl border border-ink-900/15 w-fit max-w-full">
             {EXPORT_MODES.map((mode) => {
               const Icon = mode.icon;
               const active = exportMode === mode.id;
@@ -1626,7 +1626,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
                   ))}
                 </div>
 
-                <div className="col-span-1 inline-flex items-center rounded-xl bg-paper-200 p-0.5 border border-ink-900/15 text-[11px] font-extrabold justify-center">
+                <div className="col-span-2 sm:col-span-1 inline-flex items-center rounded-xl bg-paper-200 p-0.5 border border-ink-900/15 text-[11px] font-extrabold justify-center">
                   <ZoomIn className="w-3 h-3 text-ink-500 mx-1 shrink-0" />
                   {[
                     { id: 'fit', label: 'Pas' },

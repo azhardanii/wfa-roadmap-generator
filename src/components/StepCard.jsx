@@ -92,7 +92,7 @@ export default function StepCard({
     : 'bg-paper-50 border-ink-900/25 shadow-sheet hover:border-ink-900/60';
 
   return (
-    <div className={`relative rounded-3xl transition-all duration-200 border-2 ${cardSurfaceClass} p-4 sm:p-6`}>
+    <div className={`relative w-full min-w-0 rounded-3xl transition-all duration-200 border-2 ${cardSurfaceClass} p-3.5 sm:p-6`}>
       {/* Clipped Background Watermark Layer */}
       <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none" aria-hidden="true">
         <span
@@ -433,18 +433,18 @@ export default function StepCard({
             })}
 
             {/* Add New Task Form */}
-            <form onSubmit={handleAddTask} className="flex items-center gap-2 pt-1">
+            <form onSubmit={handleAddTask} className="flex items-center gap-2 pt-1 w-full min-w-0">
               <input
                 type="text"
                 value={newTaskText}
                 onChange={(e) => setNewTaskText(e.target.value)}
                 placeholder="Tambah tugas baru untuk tahap ini..."
-                className="min-w-0 flex-1 px-3.5 py-2 text-xs font-semibold rounded-2xl bg-white border-2 border-ink-900/20 text-ink-900 placeholder:text-ink-400 placeholder:font-normal focus:outline-none focus:border-ink-900 transition-colors"
+                className="min-w-0 w-full flex-1 px-3 py-2 text-xs font-semibold rounded-2xl bg-white border-2 border-ink-900/20 text-ink-900 placeholder:text-ink-400 placeholder:font-normal focus:outline-none focus:border-ink-900 transition-colors"
               />
               <button
                 type="submit"
                 disabled={!newTaskText.trim()}
-                className="sm-press-soft shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-paper-200 hover:bg-marigold-300 text-ink-900 disabled:opacity-40 disabled:pointer-events-none text-xs font-extrabold"
+                className="sm-press-soft shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-full bg-paper-200 hover:bg-marigold-300 text-ink-900 disabled:opacity-40 disabled:pointer-events-none text-xs font-extrabold"
               >
                 Tambah
               </button>

@@ -43,7 +43,7 @@ export default function HistoryDrawer({
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-ink-900/65 backdrop-blur-sm animate-fadeIn">
       <div className="absolute inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
-        <div className="w-screen max-w-md bg-paper-50 shadow-pop flex flex-col border-l-2 border-ink-900 sm-live-slide-in">
+        <div className="w-[calc(100vw-1rem)] sm:w-screen max-w-md bg-paper-50 shadow-pop flex flex-col border-l-2 border-ink-900 sm-live-slide-in">
           {/* Header */}
           <div className="p-5 border-b-2 border-ink-900/15 flex items-center justify-between bg-pine-950 text-white">
             <div className="flex items-center gap-3 min-w-0">

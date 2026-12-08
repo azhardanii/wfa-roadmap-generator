@@ -237,7 +237,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen paper-craft-bg flex flex-col font-sans selection:bg-marigold-200 selection:text-ink-900">
+    <div className="min-h-screen paper-craft-bg flex flex-col font-sans overflow-x-clip selection:bg-marigold-200 selection:text-ink-900">
       {/* Top Navbar */}
       <Header
         onBackupData={exportAllDataAsJSON}
@@ -251,7 +251,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-6 sm:pt-8 pb-16">
+      <main className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-6 pt-5 sm:pt-8 pb-12">
         {viewMode === 'form' ? (
           <RoadmapForm
             onGenerate={handleGenerate}
@@ -273,6 +273,26 @@ export default function App() {
         )}
       </main>
 
+      {/* Visible Non-Overlapping Feedback Banner (above Footer on all viewports) */}
+      <div className="max-w-6xl w-full mx-auto px-3 sm:px-6 pb-6">
+        <div className="rounded-2xl bg-paper-50 border-2 border-ink-900/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-edge-soft">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-coral-500 sm-beacon shrink-0" />
+            <span className="text-xs font-extrabold text-ink-900 leading-snug">
+              Punya saran atau kendala saat memakai Jalur Studio?
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
+            className="sm-press inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold whitespace-nowrap shrink-0"
+          >
+            <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
+            <span>Beri Masukan</span>
+          </button>
+        </div>
+      </div>
+
       {/* Footer */}
       <footer className="border-t-2 border-ink-900/15 py-5 text-center text-xs text-ink-600 bg-paper-50/90 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
@@ -281,7 +301,7 @@ export default function App() {
             <span className="text-ink-300">|</span>
             <span className="font-semibold">Perencana Langkah Visual</span>
           </div>
-          <div className="flex items-center gap-3 text-[11px] font-medium text-ink-500">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-medium text-ink-500">
             <span>Teman merancang langkah nyata hingga garis finish</span>
             <span className="text-ink-300">•</span>
             <button
@@ -295,20 +315,6 @@ export default function App() {
           </div>
         </div>
       </footer>
-
-      {/* High-Visibility Floating Feedback Pill (always visible with label on mobile & desktop) */}
-      {!isLoading && !isExportModalOpen && !isHistoryOpen && !deleteConfirm.isOpen && !feedbackModal.isOpen && (
-        <button
-          type="button"
-          onClick={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
-          className="sm-press fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold"
-          title="Bantu kami tingkatkan Jalur Studio dengan memberi masukan singkat"
-        >
-          <span className="w-2 h-2 rounded-full bg-coral-600 sm-beacon shrink-0" />
-          <MessageSquareHeart className="w-4 h-4 text-ink-900 shrink-0" />
-          <span>Beri Masukan</span>
-        </button>
-      )}
 
       {/* Crafting Overlay while Generating Roadmap */}
       {isLoading && <DioramaLoadingScene goal={generatingGoal} />}

@@ -278,10 +278,10 @@ export function ProgressTerrainGauge({
         </span>
       </div>
 
-      <div className="w-full overflow-x-auto no-scrollbar">
+      <div className="w-full">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full min-w-[440px] h-24 block overflow-visible"
+          className="w-full h-auto max-h-28 block overflow-visible"
           role="img"
           aria-label="Visualisasi jalur progres milestone"
         >

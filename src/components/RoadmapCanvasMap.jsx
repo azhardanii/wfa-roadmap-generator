@@ -93,7 +93,7 @@ export default function RoadmapCanvasMap({
     const canNext = resolvedActiveIdx < steps.length - 1;
 
     return (
-      <div className="space-y-5 sm-enter">
+      <div className="space-y-5 min-w-0 sm-live-rise">
         <div className="bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 rounded-3xl p-4 sm:p-5 text-white border-2 border-ink-900 shadow-pop">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-marigold-300 flex items-center gap-1.5">
@@ -232,7 +232,7 @@ export default function RoadmapCanvasMap({
   }
 
   return (
-    <div className="space-y-6 sm-enter">
+    <div className="space-y-6 min-w-0 sm-live-rise">
       <div className="relative rounded-3xl border-2 border-ink-900 paper-sheet-grid p-4 sm:p-6 md:p-8 shadow-pop overflow-hidden">
         {/* Top Board Legend Bar */}
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b-2 border-ink-900/10">

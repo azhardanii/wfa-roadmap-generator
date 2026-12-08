@@ -555,7 +555,7 @@ export default function RoadmapView({
                   >
                     <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-20 items-start relative">
                       {/* Left Column */}
-                      <div className={`${isEvenIndex ? 'block' : 'hidden lg:block'}`}>
+                      <div className={`${isEvenIndex ? 'block' : 'hidden lg:block'} min-w-0`}>
                         {isEvenIndex ? (
                           <div className="relative">
                             <div
@@ -627,7 +627,7 @@ export default function RoadmapView({
                       </div>
 
                       {/* Right Column */}
-                      <div className={`${!isEvenIndex ? 'block' : 'hidden lg:block'}`}>
+                      <div className={`${!isEvenIndex ? 'block' : 'hidden lg:block'} min-w-0`}>
                         {!isEvenIndex ? (
                           <div className="relative">
                             <div
