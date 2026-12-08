@@ -38,33 +38,75 @@ export default {
           100: '#F4F7F5',
           200: '#EAF0EC',
           300: '#DEE6E1',
+        },
+        // Papercraft stop-motion system
+        paper: {
+          50: '#FFFDF7',
+          100: '#FAF5EA',
+          200: '#F2EADA',
+          300: '#E6DBC5',
+          400: '#D3C4A6',
+        },
+        ink: {
+          DEFAULT: '#10241D',
+          900: '#10241D',
+          800: '#1D342C',
+          700: '#2E463D',
+          600: '#4A5F57',
+          500: '#677A72',
+          400: '#8D9C95',
+          300: '#B7C2BC',
+          200: '#D9E0DB',
+        },
+        marigold: {
+          100: '#FFF1CC',
+          200: '#FFE29A',
+          300: '#FFD166',
+          400: '#F7BC3C',
+          500: '#E9A21B',
+          600: '#C7820C',
+          700: '#9A620A',
+        },
+        leaf: {
+          100: '#DDF5E8',
+          200: '#B5EAD0',
+          300: '#7FD8AE',
+          400: '#45BF86',
+          500: '#22A06B',
+          600: '#178257',
+          700: '#126646',
+        },
+        coral: {
+          100: '#FFE3DA',
+          200: '#FFC7B6',
+          300: '#F7A58C',
+          400: '#F08060',
+          500: '#E05E3B',
+          600: '#BF4524',
+        },
+        lake: {
+          100: '#E1F4F8',
+          200: '#BFE6EE',
+          300: '#93D3E0',
+          400: '#5DB8CB',
+          500: '#3A98AD',
         }
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       boxShadow: {
         'soft': '0 4px 20px -2px rgba(12, 34, 27, 0.05), 0 2px 6px -1px rgba(12, 34, 27, 0.03)',
         'card': '0 10px 30px -4px rgba(12, 34, 27, 0.06), 0 4px 10px -2px rgba(12, 34, 27, 0.03)',
         'float': '0 20px 40px -10px rgba(12, 34, 27, 0.12), 0 8px 16px -4px rgba(12, 34, 27, 0.06)',
         'glow': '0 0 25px -3px rgba(61, 140, 113, 0.25)',
+        'edge': '0 4px 0 0 #10241D',
+        'edge-sm': '0 2px 0 0 #10241D',
+        'edge-soft': '0 3px 0 0 rgba(16, 36, 29, 0.12)',
+        'sheet': '0 3px 0 0 rgba(16, 36, 29, 0.08), 0 18px 36px -24px rgba(16, 36, 29, 0.45)',
+        'pop': '0 5px 0 0 #10241D, 0 24px 44px -20px rgba(16, 36, 29, 0.55)',
       },
-      animation: {
-        'float-slow': 'float 6s ease-in-out infinite',
-        'pulse-subtle': 'pulseSubtle 3s ease-in-out infinite',
-      },
-      keyframes: {
-        float: {
-          '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-8px)' },
-        },
-        pulseSubtle: {
-          '0%, 100%': { opacity: '1', transform: 'scale(1)' },
-          '50%': { opacity: '0.88', transform: 'scale(1.02)' },
-        }
-      }
     },
   },
   plugins: [],
 }
-

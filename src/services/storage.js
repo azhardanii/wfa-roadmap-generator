@@ -7,8 +7,7 @@ const STORAGE_KEYS = {
 };
 
 export const DEFAULT_SETTINGS = {
-  apiKey: '',
-  models: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'],
+  models: ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'],
   theme: 'emerald-pine',
   autoSave: true,
 };
@@ -187,14 +186,12 @@ export const exportAllDataAsJSON = () => {
   const activeRoadmap = getStoredRoadmap();
   const history = getRoadmapHistory();
   const settings = getStoredSettings();
-  
-  // Safe export omitting sensitive API key unless asked
+
   const exportData = {
     version: '1.0',
     exportDate: new Date().toISOString(),
     activeRoadmap,
     history,
-    models: settings.models,
     theme: settings.theme
   };
   

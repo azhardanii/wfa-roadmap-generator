@@ -12,15 +12,27 @@ import {
   GraduationCap,
   Briefcase,
   Palette,
-  Check,
-  ArrowUpRight,
   Target,
   Flag,
   RotateCcw,
   CheckCircle2,
-  PenLine,
-  ArrowDown
+  Home,
+  Sun,
+  Plane,
+  ChevronDown
 } from 'lucide-react';
+
+const CATEGORY_STYLE = {
+  health: { pill: 'bg-leaf-100 text-ink-900 border-leaf-500', dot: 'bg-leaf-600', label: 'Kesehatan' },
+  wealth: { pill: 'bg-marigold-100 text-marigold-700 border-marigold-300', dot: 'bg-marigold-500', label: 'Keuangan' },
+  relation: { pill: 'bg-coral-100 text-coral-600 border-coral-200', dot: 'bg-coral-500', label: 'Hubungan' },
+  skill: { pill: 'bg-lake-100 text-ink-800 border-lake-300', dot: 'bg-lake-500', label: 'Keahlian' },
+  work: { pill: 'bg-pine-100 text-pine-900 border-pine-300', dot: 'bg-pine-600', label: 'Karier' },
+  creative: { pill: 'bg-marigold-100 text-ink-900 border-marigold-300', dot: 'bg-coral-400', label: 'Kreatif' },
+  home: { pill: 'bg-paper-200 text-ink-800 border-paper-400', dot: 'bg-pine-500', label: 'Gaya Hidup' },
+  spiritual: { pill: 'bg-leaf-100 text-ink-800 border-leaf-300', dot: 'bg-marigold-400', label: 'Makna' },
+  travel: { pill: 'bg-lake-100 text-ink-900 border-lake-300', dot: 'bg-lake-500', label: 'Liburan' }
+};
 
 const PRESET_CATEGORIES = [
   { id: 'all', label: 'Semua', icon: Sparkles },
@@ -29,7 +41,10 @@ const PRESET_CATEGORIES = [
   { id: 'relation', label: 'Hubungan', icon: Users },
   { id: 'skill', label: 'Keahlian', icon: GraduationCap },
   { id: 'work', label: 'Karier & Kerja', icon: Briefcase },
-  { id: 'creative', label: 'Kreatif', icon: Palette }
+  { id: 'creative', label: 'Kreatif', icon: Palette },
+  { id: 'home', label: 'Rumah & Gaya Hidup', icon: Home },
+  { id: 'spiritual', label: 'Ibadah & Makna', icon: Sun },
+  { id: 'travel', label: 'Liburan & Pengalaman', icon: Plane }
 ];
 
 const PRESET_TEMPLATES = [
@@ -206,6 +221,81 @@ const PRESET_TEMPLATES = [
     finish: 'Sudut rumah tertata rapi dengan tanaman tumbuh subur terawat dan suasana rumah terasa sejuk',
     time: '3 Bulan',
     level: 'ringkas'
+  },
+  // Rumah & Gaya Hidup
+  {
+    category: 'home',
+    label: '🧹 Rumah Rapi & Minimalis',
+    goal: 'Memilah barang yang sudah tidak terpakai dan merapikan tiap ruangan secara bertahap setiap akhir pekan',
+    finish: 'Seluruh ruangan terasa lega, barang tertata di tempatnya, dan bersih-bersih harian jadi jauh lebih cepat',
+    time: '1 Bulan',
+    level: 'ringkas'
+  },
+  {
+    category: 'home',
+    label: '🛋️ Tata Ruang Kerja Nyaman',
+    goal: 'Menata meja kerja dan sudut istirahat di rumah agar fokus bekerja dan tetap betah beraktivitas',
+    finish: 'Punya sudut kerja rapi dengan pencahayaan baik, kabel teratur, dan suasana nyaman bebas distraksi',
+    time: '1 Bulan',
+    level: 'ringkas'
+  },
+  {
+    category: 'home',
+    label: '♻️ Kebiasaan Ramah Lingkungan',
+    goal: 'Membiasakan bawa botol minum, tas belanja kain, dan memilah sampah rumah tangga setiap hari',
+    finish: 'Sampah plastik sekali pakai di rumah berkurang drastis dan pemilahan sampah berjalan rutin tiap minggu',
+    time: '3 Bulan',
+    level: 'ringkas'
+  },
+  // Ibadah & Makna
+  {
+    category: 'spiritual',
+    label: '📖 Rutin Baca & Renungan',
+    goal: 'Menyisihkan waktu 15 menit setiap pagi atau malam untuk ibadah lebih khusyuk dan membaca kitab atau renungan',
+    finish: 'Kebiasaan ibadah dan refleksi harian berjalan konsisten tanpa terlewat serta hati terasa lebih tenang',
+    time: '3 Bulan',
+    level: 'standar'
+  },
+  {
+    category: 'spiritual',
+    label: '🤲 Berbagi & Aksi Sosial',
+    goal: 'Menjadwalkan sedekah rutin setiap gajian dan ikut kegiatan sosial membantu sesama di lingkungan sekitar',
+    finish: 'Punya pos berbagi bulanan yang rutin tersalurkan dan aktif berkontribusi dalam kegiatan kemanusiaan',
+    time: '6 Bulan',
+    level: 'standar'
+  },
+  {
+    category: 'spiritual',
+    label: '🌿 Hidup Penuh Rasa Syukur',
+    goal: 'Mengurangi waktu menatap layar sebelum tidur dan membiasakan menulis tiga hal yang disyukuri setiap hari',
+    finish: 'Pikiran lebih jernih menghadapi kesibukan, tidur lebih nyenyak, dan lebih mudah mensyukuri hal kecil',
+    time: '1 Bulan',
+    level: 'ringkas'
+  },
+  // Liburan & Pengalaman
+  {
+    category: 'travel',
+    label: '✈️ Liburan Impian Keluarga',
+    goal: 'Menyiapkan tabungan khusus liburan, mengatur jadwal cuti, dan menyusun rencana perjalanan keluarga yang santai',
+    finish: 'Berangkat berlibur bersama keluarga sesuai anggaran tanpa utang dan seluruh agenda berjalan lancar',
+    time: '6 Bulan',
+    level: 'standar'
+  },
+  {
+    category: 'travel',
+    label: '⛰️ Jelajah Alam Pertama',
+    goal: 'Melatih fisik dengan jalan cepat rutin dan menyiapkan perlengkapan aman untuk perjalanan alam atau mendaki ringan',
+    finish: 'Berhasil menuntaskan perjalanan alam pertama dengan stamina terjaga, aman, dan pulang membawa pengalaman seru',
+    time: '3 Bulan',
+    level: 'standar'
+  },
+  {
+    category: 'travel',
+    label: '🎒 Perjalanan Mandiri Aman',
+    goal: 'Merencanakan perjalanan mandiri ke kota impian mulai dari riset transportasi, penginapan aman, hingga anggaran harian',
+    finish: 'Menikmati perjalanan mandiri dengan tenang, aman, sesuai rencana biaya, dan penuh cerita baru',
+    time: '3 Bulan',
+    level: 'standar'
   }
 ];
 
@@ -222,6 +312,7 @@ export default function RoadmapForm({
   const [validationError, setValidationError] = useState('');
   const [activeField, setActiveField] = useState('goal');
   const [justAppliedTemplate, setJustAppliedTemplate] = useState('');
+  const [showInspiration, setShowInspiration] = useState(false);
 
   const inputStageRef = useRef(null);
   const goalInputRef = useRef(null);
@@ -229,8 +320,6 @@ export default function RoadmapForm({
   const filteredTemplates = selectedCategory === 'all'
     ? PRESET_TEMPLATES
     : PRESET_TEMPLATES.filter((t) => t.category === selectedCategory);
-
-  const filledCount = (goal.trim() ? 1 : 0) + (finishLine.trim() ? 1 : 0);
 
   const handleApplyTemplate = (tmpl) => {
     setGoal(tmpl.goal);
@@ -280,494 +369,261 @@ export default function RoadmapForm({
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto">
-      {/* Hero Atmosphere Banner with Floating Emblem & 3-Step Guide */}
-      <div className="relative rounded-3xl overflow-hidden mb-6 bg-gradient-to-b from-pine-900 via-pine-800 to-pine-950 p-6 sm:p-8 text-white shadow-card text-center">
-        <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-80 h-80 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-60 h-60 bg-teal-400/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col items-center">
-          <OrbVisual size="md" className="mb-4" />
-
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display mb-2 text-white">
-            Ubah Tujuanmu Jadi Langkah Nyata
-          </h1>
-          <p className="text-emerald-100/85 text-xs sm:text-sm max-w-lg mx-auto leading-relaxed">
-            Cukup isi dua kolom utama di bawah ini untuk langsung menyusun peta perjalanan terarah yang mudah dipantau dan dicetak.
-          </p>
-
-          {/* Visual 3-Step Cue Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-[11px] sm:text-xs font-semibold text-emerald-100 whitespace-nowrap">
-              <span className="w-4 h-4 rounded-full bg-emerald-400 text-pine-950 font-extrabold text-[10px] inline-flex items-center justify-center shrink-0">1</span>
-              <span>Tulis Tujuan</span>
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-emerald-300/70 hidden sm:block shrink-0" />
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-[11px] sm:text-xs font-semibold text-emerald-100 whitespace-nowrap">
-              <span className="w-4 h-4 rounded-full bg-amber-300 text-pine-950 font-extrabold text-[10px] inline-flex items-center justify-center shrink-0">2</span>
-              <span>Tentukan Garis Finish</span>
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-emerald-300/70 hidden sm:block shrink-0" />
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 text-[11px] sm:text-xs font-semibold text-white whitespace-nowrap">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              <span>Jadi Peta Langkah</span>
-            </span>
-          </div>
-        </div>
+    <div className="w-full max-w-5xl mx-auto sm-enter">
+      {/* HERO: pure animation, no card, no text, full width, blends into page background */}
+      <div className="w-full mb-3">
+        <OrbVisual size="banner" className="w-full" />
       </div>
 
-      {/* Primary Spotlight Input Form Card (Highlighted First) */}
-      <form
-        ref={inputStageRef}
-        onSubmit={handleSubmit}
-        className="scroll-mt-20 relative rounded-3xl bg-white border-2 border-emerald-700/20 p-4 sm:p-7 shadow-card overflow-hidden"
-      >
-        <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-emerald-500 via-pine-700 to-amber-400" />
-
-        {/* Spotlight Stage Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-stone-100 pt-1">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wider mb-1.5">
-              <PenLine className="w-3 h-3 shrink-0" />
-              <span>Mulai Dari Sini</span>
-            </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-pine-950 font-display leading-snug">
-              Tuliskan Rencana Tujuanmu
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ${
-                filledCount === 2
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                  : filledCount === 1
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : 'bg-surface-100 text-stone-600 border-stone-200'
-              }`}
-            >
-              {filledCount === 2 ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>2/2 Kolom Siap</span>
-                </>
-              ) : filledCount === 1 ? (
-                <span>1/2 Kolom Terisi</span>
-              ) : (
-                <span>Isi 2 Kolom Utama</span>
-              )}
-            </span>
-
-            {(goal || finishLine) && (
+      <div>
+        <form
+          ref={inputStageRef}
+          onSubmit={handleSubmit}
+          className="scroll-mt-20 relative rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-pop p-4 sm:p-6"
+        >
+          {(goal || finishLine) && (
+            <div className="flex justify-end mb-2">
               <button
                 type="button"
                 onClick={handleClearInputs}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-stone-600 hover:text-rose-700 bg-surface-100 hover:bg-rose-50 border border-stone-200/80 hover:border-rose-200 transition-colors btn-press whitespace-nowrap"
-                title="Bersihkan isi kedua kolom"
+                className="sm-live-fade inline-flex items-center gap-1 text-[11px] font-bold text-ink-500 hover:text-coral-600"
               >
-                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <RotateCcw className="w-3 h-3 shrink-0" />
                 <span>Kosongkan</span>
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Applied Template Feedback Banner */}
-        {justAppliedTemplate && (
-          <div className="mb-5 px-3.5 py-2.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 flex items-center justify-between gap-2 text-xs text-emerald-900">
-            <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="truncate">
-                Diisi dari inspirasi: <strong className="font-bold">{justAppliedTemplate}</strong> (bebas kamu sesuaikan kembali)
-              </span>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Spotlight Input Card 1: Goal */}
-        <div
-          onClick={() => {
-            setActiveField('goal');
-            goalInputRef.current?.focus();
-          }}
-          className={`rounded-2xl p-4 sm:p-5 border-2 transition-all cursor-text ${
-            activeField === 'goal'
-              ? 'border-emerald-500 ring-4 ring-emerald-500/15 bg-white shadow-card'
-              : 'border-emerald-600/30 bg-gradient-to-b from-emerald-50/60 via-white to-white shadow-soft hover:border-emerald-500/50'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs shadow-sm transition-colors ${
-                  goal.trim() || activeField === 'goal'
-                    ? 'bg-pine-900 text-emerald-300'
-                    : 'bg-emerald-100 text-pine-900'
-                }`}
-              >
-                01
-              </div>
-              <div className="min-w-0">
-                <label
-                  htmlFor="goal-input"
-                  className="text-sm sm:text-base font-extrabold text-pine-950 flex items-center gap-1.5 cursor-text leading-snug"
-                >
-                  <Target className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Apa tujuan utama yang ingin kamu capai?</span>
-                </label>
-                <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">
-                  Tuliskan perubahan, kebiasaan, atau target utama yang ingin kamu mulai sekarang.
-                </p>
-              </div>
+          {/* Applied Template Feedback */}
+          {justAppliedTemplate && (
+            <div className="mb-4 px-3.5 py-2 rounded-xl bg-leaf-100 border-2 border-ink-900/25 flex items-center gap-2 text-xs text-ink-900 sm-live-pop">
+              <CheckCircle2 className="w-4 h-4 text-leaf-600 shrink-0" />
+              <span className="truncate font-medium">{justAppliedTemplate} diterapkan</span>
             </div>
+          )}
 
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${
-                goal.trim()
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-rose-50 text-rose-700 border border-rose-200/70'
-              }`}
-            >
-              {goal.trim() ? (
-                <>
-                  <CheckCircle2 className="w-3 h-3 shrink-0" />
-                  <span>Terisi</span>
-                </>
-              ) : (
-                <span>Wajib Diisi</span>
-              )}
-            </span>
-          </div>
-
+          {/* Field 1: Goal */}
           <div
-            className={`rounded-2xl border-2 bg-white transition-colors ${
-              activeField === 'goal' ? 'border-emerald-400/70' : 'border-stone-200'
+            onClick={() => {
+              setActiveField('goal');
+              goalInputRef.current?.focus();
+            }}
+            className={`rounded-2xl p-3.5 sm:p-4 border-2 transition-all cursor-text mb-3 ${
+              activeField === 'goal'
+                ? 'border-ink-900 bg-white shadow-edge ring-4 ring-leaf-400/25'
+                : 'border-ink-900/25 bg-white/80 hover:border-ink-900/50'
             }`}
           >
+            <label
+              htmlFor="goal-input"
+              className="text-sm font-extrabold text-ink-900 flex items-center gap-1.5 cursor-text leading-snug mb-2"
+            >
+              <Target className="w-4 h-4 text-leaf-600 shrink-0" />
+              <span>Tujuanmu apa?</span>
+            </label>
             <textarea
               ref={goalInputRef}
               id="goal-input"
-              rows={3}
+              rows={2}
               value={goal}
               onFocus={() => setActiveField('goal')}
               onChange={(e) => {
                 setGoal(e.target.value);
                 if (validationError) setValidationError('');
               }}
-              placeholder="Contoh: Mulai rutin olahraga pagi 3 kali seminggu, mengumpulkan dana darurat keluarga, atau lancar berbahasa Inggris..."
-              className="w-full px-4 py-3.5 rounded-2xl bg-transparent text-base sm:text-[17px] font-semibold text-pine-950 placeholder:text-stone-400 placeholder:font-normal leading-relaxed focus:outline-none resize-none"
+              placeholder="Contoh: rutin olahraga pagi 3x seminggu..."
+              className="w-full px-3.5 py-3 rounded-xl bg-paper-50 border-2 border-ink-900/15 text-sm sm:text-base font-semibold text-ink-900 placeholder:text-ink-400 placeholder:font-normal leading-relaxed focus:outline-none focus:border-ink-900 resize-none"
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mt-2 px-1 text-[11px] text-stone-500">
-            <span>Tulis bebas dengan bahasamu sendiri, tidak perlu bahasa formal.</span>
-            {goal.trim().length > 0 && (
-              <span className="font-semibold text-emerald-700 whitespace-nowrap">
-                {goal.trim().length} karakter
-              </span>
-            )}
-          </div>
-        </div>
 
-        {/* Visual Journey Connector */}
-        <div className="relative flex flex-col items-center py-2.5">
-          <div className="w-0.5 h-3 bg-gradient-to-b from-emerald-400 to-amber-400 rounded-full" />
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-100 border border-stone-200/80 text-[11px] font-bold text-pine-900 shadow-sm">
-            <ArrowDown className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            <span>Menuju Bukti Garis Finish</span>
-          </div>
-          <div className="w-0.5 h-3 bg-gradient-to-b from-amber-400 to-emerald-500 rounded-full" />
-        </div>
-
-        {/* Spotlight Input Card 2: Finish Line */}
-        <div
-          onClick={() => setActiveField('finish')}
-          className={`rounded-2xl p-4 sm:p-5 border-2 transition-all cursor-text mb-6 ${
-            activeField === 'finish'
-              ? 'border-emerald-500 ring-4 ring-emerald-500/15 bg-white shadow-card'
-              : 'border-pine-800/20 bg-gradient-to-b from-amber-50/45 via-white to-white shadow-soft hover:border-emerald-500/50'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs shadow-sm transition-colors ${
-                  finishLine.trim() || activeField === 'finish'
-                    ? 'bg-amber-400 text-pine-950'
-                    : 'bg-amber-100 text-amber-900'
-                }`}
-              >
-                02
-              </div>
-              <div className="min-w-0">
-                <label
-                  htmlFor="finish-input"
-                  className="text-sm sm:text-base font-extrabold text-pine-950 flex items-center gap-1.5 cursor-text leading-snug"
-                >
-                  <Flag className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Seperti apa bukti nyata saat tujuan ini berhasil?</span>
-                </label>
-                <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">
-                  Bayangkan hasil akhir paling konkret yang menandakan kamu sudah sampai di garis finish.
-                </p>
-              </div>
-            </div>
-
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${
-                finishLine.trim()
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-rose-50 text-rose-700 border border-rose-200/70'
-              }`}
-            >
-              {finishLine.trim() ? (
-                <>
-                  <CheckCircle2 className="w-3 h-3 shrink-0" />
-                  <span>Terisi</span>
-                </>
-              ) : (
-                <span>Wajib Diisi</span>
-              )}
-            </span>
-          </div>
-
+          {/* Field 2: Finish Line */}
           <div
-            className={`rounded-2xl border-2 bg-white transition-colors ${
-              activeField === 'finish' ? 'border-emerald-400/70' : 'border-stone-200'
+            onClick={() => setActiveField('finish')}
+            className={`rounded-2xl p-3.5 sm:p-4 border-2 transition-all cursor-text mb-4 ${
+              activeField === 'finish'
+                ? 'border-ink-900 bg-white shadow-edge ring-4 ring-marigold-300/40'
+                : 'border-ink-900/25 bg-white/80 hover:border-ink-900/50'
             }`}
           >
+            <label
+              htmlFor="finish-input"
+              className="text-sm font-extrabold text-ink-900 flex items-center gap-1.5 cursor-text leading-snug mb-2"
+            >
+              <Flag className="w-4 h-4 text-marigold-600 shrink-0" />
+              <span>Buktinya seperti apa?</span>
+            </label>
             <textarea
               id="finish-input"
-              rows={3}
+              rows={2}
               value={finishLine}
               onFocus={() => setActiveField('finish')}
               onChange={(e) => {
                 setFinishLine(e.target.value);
                 if (validationError) setValidationError('');
               }}
-              placeholder="Contoh: Sanggup berlari santai 5 km tanpa lemas, tabungan darurat terkumpul penuh, atau percaya diri presentasi 15 menit..."
-              className="w-full px-4 py-3.5 rounded-2xl bg-transparent text-base sm:text-[17px] font-semibold text-pine-950 placeholder:text-stone-400 placeholder:font-normal leading-relaxed focus:outline-none resize-none"
+              placeholder="Contoh: sanggup lari santai 5 km tanpa lemas..."
+              className="w-full px-3.5 py-3 rounded-xl bg-paper-50 border-2 border-ink-900/15 text-sm sm:text-base font-semibold text-ink-900 placeholder:text-ink-400 placeholder:font-normal leading-relaxed focus:outline-none focus:border-ink-900 resize-none"
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mt-2 px-1 text-[11px] text-stone-500">
-            <span>Semakin jelas hasil akhirnya, semakin terarah langkah harian yang tersusun.</span>
-            {finishLine.trim().length > 0 && (
-              <span className="font-semibold text-emerald-700 whitespace-nowrap">
-                {finishLine.trim().length} karakter
-              </span>
-            )}
-          </div>
-        </div>
 
-        {/* Options Row: Detail Level & Timeframe */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 pt-4 border-t border-stone-100">
-          <div>
-            <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5 mb-2">
-              <Layers className="w-3.5 h-3.5 text-pine-700 shrink-0" />
-              <span>Tingkat Kedalaman</span>
-            </label>
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-surface-100 rounded-2xl border border-stone-200/60">
-              {[
-                { id: 'ringkas', label: 'Ringkas', steps: '5 tahap' },
-                { id: 'standar', label: 'Standar', steps: '6-7 tahap' },
-                { id: 'mendalam', label: 'Mendalam', steps: '8-9 tahap' }
-              ].map((opt) => (
-                <button
-                  type="button"
-                  key={opt.id}
-                  onClick={() => setDetailLevel(opt.id)}
-                  className={`py-2 px-1.5 rounded-xl text-xs font-medium text-center transition-all min-w-0 ${
-                    detailLevel === opt.id
-                      ? 'bg-white text-pine-950 font-bold shadow-soft border border-stone-200/80'
-                      : 'text-stone-600 hover:text-pine-900'
-                  }`}
-                >
-                  <div className="whitespace-nowrap">{opt.label}</div>
-                  <div className="text-[10px] text-stone-400 font-normal whitespace-nowrap mt-0.5">{opt.steps}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5 mb-2">
-              <Clock className="w-3.5 h-3.5 text-pine-700 shrink-0" />
-              <span>Target Jangka Waktu</span>
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-surface-100 rounded-2xl border border-stone-200/60">
-              {['1 Bulan', '3 Bulan', '6 Bulan', '1 Tahun'].map((time) => (
-                <button
-                  type="button"
-                  key={time}
-                  onClick={() => setTimeframe(time)}
-                  className={`py-2.5 px-2 rounded-xl text-xs font-medium text-center whitespace-nowrap transition-all ${
-                    timeframe === time
-                      ? 'bg-white text-pine-950 font-bold shadow-soft border border-stone-200/80'
-                      : 'text-stone-600 hover:text-pine-900'
-                  }`}
-                >
-                  {time}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Validation or Error Alerts */}
-        {(validationError || error) && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          {/* Compact Selectors: Detail Level & Timeframe */}
+          <div className="space-y-3 mb-4">
             <div>
-              <p className="font-semibold">{validationError ? 'Periksa Kembali Input' : 'Penyusunan Belum Berhasil'}</p>
-              <p className="mt-0.5 leading-relaxed">{validationError || error}</p>
+              <label className="text-[11px] font-extrabold text-ink-500 flex items-center gap-1.5 mb-1.5">
+                <Layers className="w-3 h-3 shrink-0" />
+                <span>Kedalaman</span>
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: 'ringkas', label: 'Ringkas' },
+                  { id: 'standar', label: 'Standar' },
+                  { id: 'mendalam', label: 'Mendalam' }
+                ].map((opt) => {
+                  const selected = detailLevel === opt.id;
+                  return (
+                    <button
+                      type="button"
+                      key={opt.id}
+                      onClick={() => setDetailLevel(opt.id)}
+                      className={`py-2 px-2 rounded-xl text-xs text-center whitespace-nowrap transition-all ${
+                        selected
+                          ? 'sm-press bg-leaf-700 hover:bg-leaf-600 text-white font-extrabold'
+                          : 'sm-press-soft bg-white text-ink-700 font-semibold'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-extrabold text-ink-500 flex items-center gap-1.5 mb-1.5">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>Durasi</span>
+              </label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {['1 Bulan', '3 Bulan', '6 Bulan', '1 Tahun'].map((time) => {
+                  const selected = timeframe === time;
+                  return (
+                    <button
+                      type="button"
+                      key={time}
+                      onClick={() => setTimeframe(time)}
+                      className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs text-center whitespace-nowrap transition-all ${
+                        selected
+                          ? 'sm-press bg-marigold-300 text-ink-900 font-extrabold'
+                          : 'sm-press-soft bg-white text-ink-700 font-semibold'
+                      }`}
+                    >
+                      {time}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Validation or Error Alerts */}
+          {(validationError || error) && (
+            <div className="mb-4 p-3 rounded-xl bg-coral-100 border-2 border-coral-500 text-ink-900 text-xs flex items-start gap-2 sm-live-pop">
+              <AlertCircle className="w-4 h-4 text-coral-600 shrink-0 mt-0.5" />
+              <p className="leading-relaxed font-medium">{validationError || error}</p>
+            </div>
+          )}
+
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={isLoading}
+            className={`w-full py-3.5 px-6 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2.5 sm-press ${
+              isLoading
+                ? 'bg-paper-200 text-ink-700 cursor-not-allowed'
+                : 'bg-marigold-300 hover:bg-marigold-200 text-ink-900'
+            }`}
+          >
+            {isLoading ? (
+              <>
+                <div className="w-4 h-4 border-2 border-ink-900/30 border-t-ink-900 rounded-full animate-spin" />
+                <span>Sedang menyusun...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4 text-ink-900 shrink-0" />
+                <span className="whitespace-nowrap">Buat Rencana</span>
+                <ArrowRight className="w-4 h-4 ml-0.5 shrink-0" />
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+
+      {/* INSPIRATION: collapsed by default, kept out of the way */}
+      <section className="mt-4">
+        <button
+          type="button"
+          onClick={() => setShowInspiration(!showInspiration)}
+          className="sm-live-fade w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-paper-50 border-2 border-ink-900/15 text-xs font-extrabold text-ink-700 hover:text-ink-900"
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>Butuh contoh? Lihat inspirasi</span>
+          <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${showInspiration ? 'rotate-180' : ''}`} />
+        </button>
+
+        {showInspiration && (
+          <div className="mt-3 bg-paper-50 rounded-3xl border-2 border-ink-900 shadow-sheet p-3.5 sm:p-5 sm-live-rise">
+            {/* Category Filter Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-3">
+              {PRESET_CATEGORIES.map((cat) => {
+                const Icon = cat.icon;
+                const isActive = selectedCategory === cat.id;
+                return (
+                  <button
+                    type="button"
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-all ${
+                      isActive
+                        ? 'sm-press bg-pine-900 text-white font-extrabold'
+                        : 'bg-white text-ink-700 hover:text-ink-900 border border-ink-900/15 font-bold'
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-marigold-300' : 'text-ink-500'}`} />
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Simplified Template Cards: emoji + title only */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[320px] overflow-y-auto p-0.5">
+              {filteredTemplates.map((tmpl, idx) => {
+                const [emoji, ...titleParts] = tmpl.label.split(' ');
+                const cleanTitle = titleParts.join(' ');
+                const isSelected = goal === tmpl.goal;
+
+                return (
+                  <button
+                    type="button"
+                    key={`${tmpl.category}-${idx}`}
+                    onClick={() => handleApplyTemplate(tmpl)}
+                    className={`rounded-xl p-2.5 text-left flex items-center gap-2 transition-all ${
+                      isSelected
+                        ? 'sm-press bg-leaf-100 text-ink-900'
+                        : 'sm-press-soft bg-white text-ink-900 hover:bg-paper-100'
+                    }`}
+                  >
+                    <span className="w-8 h-8 rounded-lg border-2 border-ink-900 flex items-center justify-center text-base shrink-0 bg-paper-100">
+                      {emoji}
+                    </span>
+                    <span className="text-xs font-bold leading-snug">{cleanTitle}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
-
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={isLoading}
-          className={`w-full py-4 px-6 rounded-full font-bold text-sm sm:text-base text-white flex items-center justify-center gap-2 shadow-card transition-all btn-press ${
-            isLoading
-              ? 'bg-pine-800 cursor-not-allowed opacity-90'
-              : 'bg-pine-900 hover:bg-pine-800 active:bg-pine-950'
-          }`}
-        >
-          {isLoading ? (
-            <>
-              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              <span>Sedang Menyusun Rencana Langkah...</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-4 h-4 text-emerald-300 shrink-0" />
-              <span className="whitespace-nowrap">Buat Rencana Langkah</span>
-              <ArrowRight className="w-4 h-4 ml-1 shrink-0" />
-            </>
-          )}
-        </button>
-
-        <p className="text-center text-[11px] text-stone-400 mt-3 leading-relaxed">
-          Semua langkah bebas kamu ubah kapan saja dan dapat disimpan menjadi gambar atau PDF cetak.
-        </p>
-      </form>
-
-      {/* Secondary Discovery Section Below Form: Quick Inspirations (1-Klik) */}
-      <section className="mt-6 bg-white rounded-3xl border border-stone-200/80 p-4 sm:p-7 shadow-soft">
-        <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-1">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Inspirasi Cepat (1-Klik)</span>
-            </div>
-            <h3 className="text-sm sm:text-base font-extrabold text-pine-950 font-display">
-              Belum punya gambaran? Pilih salah satu contoh di bawah
-            </h3>
-            <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">
-              Klik kartu contoh untuk langsung mengisi kedua kolom tujuan dan garis finish di atas secara otomatis.
-            </p>
-          </div>
-          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-100 border border-stone-200/70 text-stone-500 whitespace-nowrap shrink-0">
-            {filteredTemplates.length} pilihan tujuan
-          </span>
-        </div>
-
-        {/* Segmented Category Tab Bar */}
-        <div className="p-1.5 rounded-2xl bg-surface-100 border border-stone-200/80 mb-3">
-          <div className="flex flex-wrap gap-1.5">
-            {PRESET_CATEGORIES.map((cat) => {
-              const Icon = cat.icon;
-              const isActive = selectedCategory === cat.id;
-              const count =
-                cat.id === 'all'
-                  ? PRESET_TEMPLATES.length
-                  : PRESET_TEMPLATES.filter((t) => t.category === cat.id).length;
-
-              return (
-                <button
-                  type="button"
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-all btn-press ${
-                    isActive
-                      ? 'bg-pine-900 text-white shadow-soft font-bold'
-                      : 'bg-transparent text-stone-600 hover:bg-white hover:text-pine-900 font-semibold'
-                  }`}
-                >
-                  <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isActive ? 'text-emerald-300' : 'text-stone-400'
-                    }`}
-                  />
-                  <span>{cat.label}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none ${
-                      isActive
-                        ? 'bg-white/15 text-emerald-200'
-                        : 'bg-stone-200/70 text-stone-500'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Structured 2-Column Inspiration Cards inside Recessed Panel */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto p-2.5 rounded-2xl bg-surface-50/90 border border-stone-200/70">
-          {filteredTemplates.map((tmpl, idx) => {
-            const [emoji, ...titleParts] = tmpl.label.split(' ');
-            const cleanTitle = titleParts.join(' ');
-            const isSelected = goal === tmpl.goal;
-
-            return (
-              <button
-                type="button"
-                key={`${tmpl.category}-${idx}`}
-                onClick={() => handleApplyTemplate(tmpl)}
-                className={`rounded-2xl p-3 border text-left transition-all flex items-start gap-3 group btn-press ${
-                  isSelected
-                    ? 'bg-emerald-50/40 border-emerald-500 ring-2 ring-emerald-400/20 shadow-soft'
-                    : 'bg-white hover:bg-emerald-50/50 border-stone-200/80 hover:border-emerald-300 shadow-sm'
-                }`}
-              >
-                <div
-                  className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg shrink-0 shadow-sm transition-colors ${
-                    isSelected
-                      ? 'bg-white border-emerald-200'
-                      : 'bg-surface-100 group-hover:bg-white border-stone-200/60'
-                  }`}
-                >
-                  {emoji}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs sm:text-[13px] font-bold text-pine-950 leading-snug">
-                      {cleanTitle}
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 whitespace-nowrap shrink-0">
-                      {tmpl.time}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-stone-500 leading-snug mt-1">
-                    {tmpl.goal}
-                  </p>
-                </div>
-
-                {isSelected ? (
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  </span>
-                ) : (
-                  <ArrowUpRight className="w-4 h-4 text-stone-300 group-hover:text-pine-800 transition-colors shrink-0 mt-0.5" />
-                )}
-              </button>
-            );
-          })}
-        </div>
       </section>
     </div>
   );

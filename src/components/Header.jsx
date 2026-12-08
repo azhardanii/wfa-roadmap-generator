@@ -1,82 +1,143 @@
-import React from 'react';
-import { Compass, Settings, Bookmark, PlusCircle, Sparkles, KeyRound } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bookmark, PlusCircle, Download, Check, Map, MessageSquareHeart } from 'lucide-react';
 
-export default function Header({ 
-  onOpenSettings, 
-  onOpenHistory, 
-  onNewRoadmap, 
-  hasApiKey, 
-  historyCount = 0 
+export default function Header({
+  onBackupData,
+  onOpenFeedback,
+  onOpenHistory,
+  onNewRoadmap,
+  onViewRoadmap,
+  viewMode = 'roadmap',
+  hasActiveRoadmap = false,
+  historyCount = 0
 }) {
+  const [backupDone, setBackupDone] = useState(false);
+
+  const handleBackupClick = () => {
+    onBackupData?.();
+    setBackupDone(true);
+    setTimeout(() => setBackupDone(false), 2000);
+  };
+
   return (
-    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-white/80 border-b border-emerald-950/5 transition-all">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        {/* Brand / Logo */}
-        <div 
-          onClick={onNewRoadmap} 
-          className="flex items-center gap-2.5 cursor-pointer group shrink-0"
+    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-paper-50/92 border-b-2 border-ink-900/15 transition-all">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2">
+        {/* Brand / Stop-Motion Logo */}
+        <button
+          type="button"
+          onClick={onNewRoadmap}
+          className="flex items-center gap-2.5 cursor-pointer group shrink-0 text-left focus:outline-none"
+          title="Susun rencana baru"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-pine-900 to-pine-800 flex items-center justify-center text-white shadow-soft group-hover:scale-105 transition-transform shrink-0">
-            <Compass className="w-5 h-5 text-emerald-300" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pine-900 via-pine-800 to-pine-950 border-2 border-ink-900 shadow-edge-sm flex items-center justify-center text-white group-hover:-translate-y-0.5 group-active:translate-y-0.5 transition-transform shrink-0 overflow-hidden">
+            <svg viewBox="0 0 28 28" fill="none" className="w-7 h-7" aria-hidden="true">
+              <path
+                d="M 6 21 C 6 15, 16 18, 16 12 C 16 8, 20 8, 21 8"
+                stroke="#7FD8AE"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+              <line x1="21" y1="12.5" x2="21" y2="5.5" stroke="#FFF1CC" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M 21 5.5 L 25.5 7.2 L 21 9 Z" fill="#FFD166" />
+              <circle cx="6" cy="21" r="2.2" fill="#FFFDF7" />
+              <circle cx="9" cy="17" r="2.3" fill="#FFD166" stroke="#10241D" strokeWidth="1" className="sm-header-dot" />
+            </svg>
           </div>
           <div className="flex flex-col">
-            <span className="font-bold text-lg tracking-tight text-pine-950 font-sans leading-tight">Jalur</span>
-            <span className="text-[11px] text-stone-500 hidden sm:inline leading-tight">
-              Perencana Langkah Tujuan
+            <div className="flex items-center gap-1.5">
+              <span className="font-display font-extrabold text-lg tracking-tight text-ink-900 leading-none">
+                Jalur
+              </span>
+              <span className="hidden md:inline-block px-1.5 py-0.5 rounded-md bg-marigold-200 border border-ink-900/20 text-[9px] font-extrabold uppercase tracking-wider text-ink-900 leading-none">
+                Studio
+              </span>
+            </div>
+            <span className="text-[11px] font-medium text-ink-500 hidden sm:inline leading-tight mt-0.5">
+              Perencana Langkah Visual
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* New Roadmap Button (Leftmost action button) */}
+          <button
+            type="button"
+            onClick={onNewRoadmap}
+            className={`sm-press flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 ${
+              viewMode === 'form'
+                ? 'bg-marigold-300 text-ink-900'
+                : 'bg-leaf-700 hover:bg-leaf-600 text-white'
+            }`}
+            title="Buat roadmap baru"
+          >
+            <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Buat Baru</span>
+          </button>
+
+          {/* Active Map Switcher */}
+          {hasActiveRoadmap && onViewRoadmap && viewMode === 'form' && (
+            <button
+              type="button"
+              onClick={onViewRoadmap}
+              className="sm-press flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-paper-50 hover:bg-leaf-100 text-ink-900 whitespace-nowrap shrink-0"
+              title="Kembali ke peta aktif"
+            >
+              <Map className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
+              <span className="hidden sm:inline">Peta Aktif</span>
+            </button>
+          )}
+
           {/* History Button */}
           <button
             type="button"
             onClick={onOpenHistory}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-stone-700 hover:text-pine-900 hover:bg-emerald-50/70 border border-stone-200/80 transition-all btn-press whitespace-nowrap shrink-0"
+            className="sm-press-soft flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold bg-paper-50 text-ink-800 hover:text-ink-900 hover:bg-paper-100 whitespace-nowrap shrink-0"
             title="Lihat riwayat roadmap tersimpan"
           >
-            <Bookmark className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <Bookmark className="w-3.5 h-3.5 text-ink-600 shrink-0" />
             <span className="hidden sm:inline">Riwayat</span>
             {historyCount > 0 && (
-              <span className="ml-0.5 w-4 h-4 rounded-full bg-emerald-700 text-white text-[10px] flex items-center justify-center font-bold">
+              <span className="px-1.5 py-0.5 min-w-[18px] h-[18px] rounded-full bg-leaf-700 border border-ink-900 text-white text-[10px] flex items-center justify-center font-extrabold leading-none">
                 {historyCount}
               </span>
             )}
           </button>
 
-          {/* New Roadmap Button */}
-          <button
-            type="button"
-            onClick={onNewRoadmap}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-stone-700 hover:text-pine-900 hover:bg-emerald-50/70 border border-stone-200/80 transition-all btn-press whitespace-nowrap shrink-0"
-            title="Buat roadmap baru"
-          >
-            <PlusCircle className="w-3.5 h-3.5 text-stone-500 shrink-0" />
-            <span className="hidden sm:inline">Buat Baru</span>
-          </button>
+          {/* Feedback Button */}
+          {onOpenFeedback && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="sm-press-soft flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-extrabold bg-marigold-100 hover:bg-marigold-200 text-ink-900 whitespace-nowrap shrink-0"
+              title="Beri masukan untuk Jalur Studio"
+            >
+              <MessageSquareHeart className="w-3.5 h-3.5 text-coral-600 shrink-0" />
+              <span className="hidden sm:inline">Masukan</span>
+            </button>
+          )}
 
-          {/* Settings / API Key Button */}
+          {/* Backup Data JSON Button */}
           <button
             type="button"
-            onClick={onOpenSettings}
-            className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all btn-press border whitespace-nowrap shrink-0 ${
-              hasApiKey 
-                ? 'bg-emerald-50/90 text-emerald-900 border-emerald-200/80 hover:bg-emerald-100' 
-                : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
+            onClick={handleBackupClick}
+            className={`sm-press-soft flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 ${
+              backupDone
+                ? 'bg-leaf-700 text-white border-ink-900'
+                : 'bg-paper-50 text-ink-900 hover:bg-marigold-100'
             }`}
-            title="Pengaturan"
+            title="Ekspor seluruh riwayat sebagai file JSON untuk cadangan."
+            aria-label="Ekspor seluruh riwayat sebagai file JSON untuk cadangan."
           >
-            {hasApiKey ? (
+            {backupDone ? (
               <>
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                <Settings className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
-                <span className="hidden sm:inline">Pengaturan</span>
+                <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                <span className="hidden sm:inline">Tersimpan!</span>
               </>
             ) : (
               <>
-                <KeyRound className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                <span>Pengaturan</span>
+                <Download className="w-3.5 h-3.5 text-leaf-700 shrink-0" />
+                <span className="hidden sm:inline">Backup Data</span>
               </>
             )}
           </button>
@@ -85,4 +146,3 @@ export default function Header({
     </header>
   );
 }
-

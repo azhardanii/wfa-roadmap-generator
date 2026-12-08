@@ -21,13 +21,18 @@ import {
   CornerDownLeft,
   CornerDownRight,
   Palette,
-  FileText
+  FileText,
+  Wand2,
+  LayoutTemplate,
+  LayoutDashboard,
+  ExternalLink
 } from 'lucide-react';
 import {
   downloadRoadmapImage,
   downloadRoadmapPDF,
   copyRoadmapImageToClipboard
 } from '../services/exportImage';
+import { STYLE_PRESETS, buildExternalPrompt } from '../services/imageGen';
 
 const POSTER_THEMES = {
   emerald: {
@@ -35,6 +40,11 @@ const POSTER_THEMES = {
     name: 'Hutan Zamrud',
     swatch: 'from-[#071B14] to-[#34D399]',
     isDark: true,
+    cardRadius: 'rounded-[1.75rem]',
+    cardBorderWidth: 'border',
+    dividerStyle: 'solid',
+    badgeShape: 'circle',
+    numberStyle: 'ring',
     bgHex: '#071B14',
     canvasGradient: 'linear-gradient(135deg, #071B14 0%, #0F3528 52%, #092119 100%)',
     dotColor: 'rgba(110, 231, 183, 0.14)',
@@ -67,6 +77,11 @@ const POSTER_THEMES = {
     name: 'Sage & Krim',
     swatch: 'from-[#EAF5ED] to-[#163B30]',
     isDark: false,
+    cardRadius: 'rounded-2xl',
+    cardBorderWidth: 'border',
+    dividerStyle: 'dashed',
+    badgeShape: 'pill-wide',
+    numberStyle: 'plain',
     bgHex: '#F2F7F3',
     canvasGradient: 'linear-gradient(135deg, #FCFDF8 0%, #ECF7EE 55%, #E4F2EA 100%)',
     dotColor: 'rgba(22, 59, 48, 0.11)',
@@ -99,6 +114,11 @@ const POSTER_THEMES = {
     name: 'Malam Aurora',
     swatch: 'from-[#090E1A] to-[#2DD4BF]',
     isDark: true,
+    cardRadius: 'rounded-xl',
+    cardBorderWidth: 'border-2',
+    dividerStyle: 'gradient-fade',
+    badgeShape: 'diamond',
+    numberStyle: 'bracket',
     bgHex: '#090E1A',
     canvasGradient: 'linear-gradient(135deg, #090E1A 0%, #111D35 52%, #0B292F 100%)',
     dotColor: 'rgba(45, 212, 191, 0.14)',
@@ -131,6 +151,11 @@ const POSTER_THEMES = {
     name: 'Senja Terakota',
     swatch: 'from-[#1C100B] to-[#F59E0B]',
     isDark: true,
+    cardRadius: 'rounded-3xl',
+    cardBorderWidth: 'border-2',
+    dividerStyle: 'solid',
+    badgeShape: 'pill-wide',
+    numberStyle: 'underline',
     bgHex: '#1C100B',
     canvasGradient: 'linear-gradient(135deg, #1C100B 0%, #2F1A12 55%, #24130D 100%)',
     dotColor: 'rgba(245, 158, 11, 0.14)',
@@ -163,6 +188,11 @@ const POSTER_THEMES = {
     name: 'Samudra Biru',
     swatch: 'from-[#EFF6FF] to-[#1D4ED8]',
     isDark: false,
+    cardRadius: 'rounded-lg',
+    cardBorderWidth: 'border',
+    dividerStyle: 'solid',
+    badgeShape: 'square',
+    numberStyle: 'ring',
     bgHex: '#EFF6FF',
     canvasGradient: 'linear-gradient(135deg, #F8FBFF 0%, #EFF6FF 55%, #E0F2FE 100%)',
     dotColor: 'rgba(29, 78, 216, 0.12)',
@@ -195,6 +225,11 @@ const POSTER_THEMES = {
     name: 'Sakura Lembut',
     swatch: 'from-[#FFF1F2] to-[#BE123C]',
     isDark: false,
+    cardRadius: 'rounded-[2rem]',
+    cardBorderWidth: 'border',
+    dividerStyle: 'dashed',
+    badgeShape: 'circle',
+    numberStyle: 'plain',
     bgHex: '#FFF5F7',
     canvasGradient: 'linear-gradient(135deg, #FFF9FA 0%, #FFF1F2 55%, #FCE7F3 100%)',
     dotColor: 'rgba(190, 18, 60, 0.11)',
@@ -227,6 +262,11 @@ const POSTER_THEMES = {
     name: 'Ungu Lembayung',
     swatch: 'from-[#130D26] to-[#C4B5FD]',
     isDark: true,
+    cardRadius: 'rounded-2xl',
+    cardBorderWidth: 'border-2',
+    dividerStyle: 'double',
+    badgeShape: 'diamond',
+    numberStyle: 'bracket',
     bgHex: '#130D26',
     canvasGradient: 'linear-gradient(135deg, #130D26 0%, #211542 55%, #191033 100%)',
     dotColor: 'rgba(196, 181, 253, 0.15)',
@@ -259,6 +299,11 @@ const POSTER_THEMES = {
     name: 'Pasir Hangat',
     swatch: 'from-[#FAF5EC] to-[#B45309]',
     isDark: false,
+    cardRadius: 'rounded-3xl',
+    cardBorderWidth: 'border',
+    dividerStyle: 'dotted',
+    badgeShape: 'pill-wide',
+    numberStyle: 'plain',
     bgHex: '#FAF5EC',
     canvasGradient: 'linear-gradient(135deg, #FDFBF7 0%, #FAF5EC 55%, #F3E6D0 100%)',
     dotColor: 'rgba(180, 83, 9, 0.12)',
@@ -291,6 +336,11 @@ const POSTER_THEMES = {
     name: 'Matcha Kyoto',
     swatch: 'from-[#F2F8EE] to-[#15803D]',
     isDark: false,
+    cardRadius: 'rounded-[1.75rem]',
+    cardBorderWidth: 'border',
+    dividerStyle: 'dashed',
+    badgeShape: 'circle',
+    numberStyle: 'underline',
     bgHex: '#F2F8EE',
     canvasGradient: 'linear-gradient(135deg, #FAFDF7 0%, #F2F8EE 55%, #E2F2D9 100%)',
     dotColor: 'rgba(21, 128, 61, 0.12)',
@@ -323,6 +373,11 @@ const POSTER_THEMES = {
     name: 'Monokrom Klasik',
     swatch: 'from-[#FAF9F6] to-[#111827]',
     isDark: false,
+    cardRadius: 'rounded-sm',
+    cardBorderWidth: 'border',
+    dividerStyle: 'solid',
+    badgeShape: 'square',
+    numberStyle: 'plain',
     bgHex: '#FAF9F6',
     canvasGradient: 'linear-gradient(135deg, #FFFFFF 0%, #FAF9F6 55%, #F2F1EC 100%)',
     dotColor: 'rgba(17, 24, 39, 0.12)',
@@ -355,6 +410,11 @@ const POSTER_THEMES = {
     name: 'Biru Nordik',
     swatch: 'from-[#F1F5F9] to-[#0369A1]',
     isDark: false,
+    cardRadius: 'rounded-md',
+    cardBorderWidth: 'border',
+    dividerStyle: 'solid',
+    badgeShape: 'square',
+    numberStyle: 'ring',
     bgHex: '#F1F5F9',
     canvasGradient: 'linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 55%, #E0F2FE 100%)',
     dotColor: 'rgba(3, 105, 161, 0.12)',
@@ -387,6 +447,11 @@ const POSTER_THEMES = {
     name: 'Kabut Lavender',
     swatch: 'from-[#F5F3FF] to-[#6D28D9]',
     isDark: false,
+    cardRadius: 'rounded-[2rem]',
+    cardBorderWidth: 'border',
+    dividerStyle: 'gradient-fade',
+    badgeShape: 'circle',
+    numberStyle: 'plain',
     bgHex: '#F5F3FF',
     canvasGradient: 'linear-gradient(135deg, #FAF8FF 0%, #F5F3FF 55%, #EDE9FE 100%)',
     dotColor: 'rgba(109, 40, 217, 0.11)',
@@ -419,6 +484,11 @@ const POSTER_THEMES = {
     name: 'Kopi & Karamel',
     swatch: 'from-[#FAF6F0] to-[#5D4037]',
     isDark: false,
+    cardRadius: 'rounded-xl',
+    cardBorderWidth: 'border-2',
+    dividerStyle: 'dotted',
+    badgeShape: 'pill-wide',
+    numberStyle: 'underline',
     bgHex: '#FAF6F0',
     canvasGradient: 'linear-gradient(135deg, #FDFBF7 0%, #FAF6F0 55%, #EFE6D8 100%)',
     dotColor: 'rgba(93, 64, 55, 0.12)',
@@ -451,6 +521,11 @@ const POSTER_THEMES = {
     name: 'Malam Neon',
     swatch: 'from-[#090D16] to-[#38BDF8]',
     isDark: true,
+    cardRadius: 'rounded-none',
+    cardBorderWidth: 'border-[3px]',
+    dividerStyle: 'dotted',
+    badgeShape: 'diamond',
+    numberStyle: 'bracket',
     bgHex: '#090D16',
     canvasGradient: 'linear-gradient(135deg, #090D16 0%, #0F172A 55%, #082032 100%)',
     dotColor: 'rgba(56, 189, 248, 0.14)',
@@ -483,6 +558,11 @@ const POSTER_THEMES = {
     name: 'Karang Tropis',
     swatch: 'from-[#FFF7ED] to-[#EA580C]',
     isDark: false,
+    cardRadius: 'rounded-3xl',
+    cardBorderWidth: 'border',
+    dividerStyle: 'dashed',
+    badgeShape: 'circle',
+    numberStyle: 'underline',
     bgHex: '#FFF7ED',
     canvasGradient: 'linear-gradient(135deg, #FFFBF5 0%, #FFF7ED 55%, #FFEDD5 100%)',
     dotColor: 'rgba(234, 88, 12, 0.12)',
@@ -515,6 +595,11 @@ const POSTER_THEMES = {
     name: 'Zaitun Mediterania',
     swatch: 'from-[#F7F8F0] to-[#4D7C0F]',
     isDark: false,
+    cardRadius: 'rounded-lg',
+    cardBorderWidth: 'border-2',
+    dividerStyle: 'solid',
+    badgeShape: 'square',
+    numberStyle: 'plain',
     bgHex: '#F7F8F0',
     canvasGradient: 'linear-gradient(135deg, #FCFDF8 0%, #F7F8F0 55%, #ECF2DF 100%)',
     dotColor: 'rgba(77, 124, 15, 0.12)',
@@ -547,6 +632,11 @@ const POSTER_THEMES = {
     name: 'Merah Anggur',
     swatch: 'from-[#1F0910] to-[#FB7185]',
     isDark: true,
+    cardRadius: 'rounded-xl',
+    cardBorderWidth: 'border-2',
+    dividerStyle: 'double',
+    badgeShape: 'diamond',
+    numberStyle: 'bracket',
     bgHex: '#1F0910',
     canvasGradient: 'linear-gradient(135deg, #1F0910 0%, #36101B 55%, #290B14 100%)',
     dotColor: 'rgba(251, 113, 133, 0.14)',
@@ -579,6 +669,11 @@ const POSTER_THEMES = {
     name: 'Grafit Modern',
     swatch: 'from-[#111827] to-[#60A5FA]',
     isDark: true,
+    cardRadius: 'rounded-md',
+    cardBorderWidth: 'border-[3px]',
+    dividerStyle: 'gradient-fade',
+    badgeShape: 'square',
+    numberStyle: 'ring',
     bgHex: '#111827',
     canvasGradient: 'linear-gradient(135deg, #111827 0%, #1F2937 55%, #161F2E 100%)',
     dotColor: 'rgba(96, 165, 250, 0.14)',
@@ -608,16 +703,70 @@ const POSTER_THEMES = {
   }
 };
 
+// Structural "skin" helpers — bespoke per-theme shape/divider/badge treatment.
+// Note: font-family is force-normalized during export capture (see exportImage.js's
+// onclone), so theme personality must live in weight/tracking/size/border/radius/shape,
+// never in a per-theme font choice.
+function getDividerStyle(theme) {
+  if (theme.dividerStyle === 'gradient-fade') {
+    return { isGradient: true, background: `linear-gradient(90deg, ${theme.dividerHex}, transparent)` };
+  }
+  return {
+    isGradient: false,
+    borderStyle: theme.dividerStyle || 'solid',
+    borderColor: theme.dividerHex
+  };
+}
+
+// Returns a fixed-geometry descriptor instead of a bare class string — circle/square/
+// diamond must be true squares (equal w/h) to rotate/round cleanly; only pill-wide
+// is allowed variable width. Fixes the earlier bug where rotating an auto-width
+// rectangle 45deg for "diamond" produced a long overlapping slab.
+function getBadgeShapeClass(shape) {
+  switch (shape) {
+    case 'square':
+      return { sizeClass: 'w-9 h-9', shapeClass: 'rounded-md', rotate: false };
+    case 'pill-wide':
+      return { sizeClass: 'h-8 px-5', shapeClass: 'rounded-full', rotate: false };
+    case 'diamond':
+      return { sizeClass: 'w-9 h-9', shapeClass: 'rounded-md', rotate: true };
+    case 'circle':
+    default:
+      return { sizeClass: 'w-9 h-9', shapeClass: 'rounded-full', rotate: false };
+  }
+}
+
+function renderStepNumber(label, theme) {
+  if (theme.numberStyle === 'bracket') {
+    return <span className="tracking-tight text-[13px]">[{label}]</span>;
+  }
+  if (theme.numberStyle === 'underline') {
+    return (
+      <span className="inline-flex flex-col items-center leading-none">
+        <span>{label}</span>
+        <span className="block h-[2.5px] w-4 mt-0.5 rounded-full" style={{ backgroundColor: theme.accentTextHex }} />
+      </span>
+    );
+  }
+  return <span>{label}</span>;
+}
+
 const A3_WIDTH = 2200;
 const A3_MIN_HEIGHT = 1556;
 
 const LAYOUT_OPTIONS = [
   { id: 'snake', label: 'Alur Berkelok', icon: GitBranch },
   { id: 'zigzag', label: 'Garis Tengah', icon: Activity },
-  { id: 'bento', label: 'Kartu Rapi', icon: LayoutGrid }
+  { id: 'bento', label: 'Kartu Rapi', icon: LayoutGrid },
+  { id: 'mosaic', label: 'Mozaik Dinamis', icon: LayoutDashboard }
 ];
 
-export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
+const EXPORT_MODES = [
+  { id: 'template', label: 'Template Klasik', icon: LayoutTemplate },
+  { id: 'prompt', label: 'Image Generation', icon: Wand2 }
+];
+
+export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportSuccess }) {
   const canvasContainerRef = useRef(null);
   const previewViewportRef = useRef(null);
 
@@ -633,6 +782,74 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
   const [copiedSuccess, setCopiedSuccess] = useState(false);
+
+  const [exportMode, setExportMode] = useState('template');
+
+  const [optionsPanelOpen, setOptionsPanelOpen] = useState(false);
+  const [showChecklist, setShowChecklist] = useState(true);
+  const [contentDensity, setContentDensity] = useState('detail'); // 'detail' | 'simple'
+  const [customBgUrl, setCustomBgUrl] = useState(null);
+  const [customBgPosX, setCustomBgPosX] = useState(50);
+  const [customBgPosY, setCustomBgPosY] = useState(50);
+
+  // Copy Prompt tab settings — persisted across sessions so repeat visits just need a copy, no reconfiguring
+  const [promptStyleId, setPromptStyleId] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('jalur_prompt_settings') || '{}');
+      return saved.styleId || 'aesthetic';
+    } catch {
+      return 'aesthetic';
+    }
+  });
+  const [promptAccentColor, setPromptAccentColor] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('jalur_prompt_settings') || '{}');
+      return saved.accentColor || '#34D399';
+    } catch {
+      return '#34D399';
+    }
+  });
+  const [promptIncludeDescriptions, setPromptIncludeDescriptions] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('jalur_prompt_settings') || '{}');
+      return saved.includeDescriptions ?? true;
+    } catch {
+      return true;
+    }
+  });
+  const [promptIncludeTasks, setPromptIncludeTasks] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('jalur_prompt_settings') || '{}');
+      return saved.includeTasks ?? true;
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem(
+      'jalur_prompt_settings',
+      JSON.stringify({
+        styleId: promptStyleId,
+        accentColor: promptAccentColor,
+        includeDescriptions: promptIncludeDescriptions,
+        includeTasks: promptIncludeTasks
+      })
+    );
+  }, [promptStyleId, promptAccentColor, promptIncludeDescriptions, promptIncludeTasks]);
+
+  // Reset AI poster state whenever the modal closes or a different roadmap is opened,
+  // so a stale custom background never leaks across roadmaps/sessions.
+  useEffect(() => {
+    if (!isOpen) {
+      setExportMode('template');
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (customBgUrl) URL.revokeObjectURL(customBgUrl);
+      setCustomBgUrl(null);
+      setCustomBgPosX(50);
+      setCustomBgPosY(50);
+      setOptionsPanelOpen(false);
+    }
+  }, [isOpen, roadmap?.id]);
 
   // Measure actual A3 sheet height & viewport bounds so all 1-9+ steps fit with zero clipping/overlap
   useEffect(() => {
@@ -668,7 +885,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
       observer.disconnect();
       window.removeEventListener('resize', measureLayout);
     };
-  }, [isOpen, layoutStyle, themeId, showProgress, showDescriptions, roadmap]);
+  }, [isOpen, layoutStyle, themeId, showProgress, showDescriptions, showChecklist, contentDensity, customBgUrl, customBgPosX, customBgPosY, roadmap]);
 
   if (!isOpen || !roadmap) return null;
 
@@ -685,7 +902,8 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
     if (!canvasContainerRef.current) return;
     try {
       setIsDownloading(true);
-      await downloadRoadmapImage(roadmap, canvasContainerRef.current, scale, theme.bgHex);
+      await downloadRoadmapImage(roadmap, canvasContainerRef.current, scale, customBgUrl ? '#FFFFFF' : theme.bgHex);
+      onExportSuccess?.('png');
     } catch (err) {
       console.error('Error generating roadmap image:', err);
       alert('Gagal membuat gambar: ' + (err.message || 'Error tidak diketahui'));
@@ -698,7 +916,8 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
     if (!canvasContainerRef.current) return;
     try {
       setIsDownloadingPdf(true);
-      await downloadRoadmapPDF(roadmap, canvasContainerRef.current, scale, theme.bgHex);
+      await downloadRoadmapPDF(roadmap, canvasContainerRef.current, scale, customBgUrl ? '#FFFFFF' : theme.bgHex);
+      onExportSuccess?.('pdf');
     } catch (err) {
       console.error('Error generating roadmap PDF:', err);
       alert('Gagal membuat PDF: ' + (err.message || 'Error tidak diketahui'));
@@ -711,9 +930,10 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
     if (!canvasContainerRef.current) return;
     try {
       setIsCopying(true);
-      await copyRoadmapImageToClipboard(canvasContainerRef.current, theme.bgHex);
+      await copyRoadmapImageToClipboard(canvasContainerRef.current, customBgUrl ? '#FFFFFF' : theme.bgHex);
       setCopiedSuccess(true);
       setTimeout(() => setCopiedSuccess(false), 2400);
+      onExportSuccess?.('copy');
     } catch (err) {
       console.error('Copy image error:', err);
       alert(err.message || 'Gagal menyalin gambar ke clipboard.');
@@ -727,134 +947,171 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
 
   // Single milestone card with 100% theme-matched tokens & crisp A3 readability
   const renderPosterCard = (step, idx, densityOverride = null) => {
-    const mode = densityOverride || cardDensity;
+    const effectiveMode = contentDensity === 'simple' ? 'simple' : (densityOverride || cardDensity);
     const tasks = step.tasks || [];
     const done = tasks.filter((t) => t.completed).length;
     const pct = tasks.length > 0 ? Math.round((done / tasks.length) * 100) : 0;
     const isStepDone = showProgress && tasks.length > 0 && done === tasks.length;
 
-    const maxTasks = mode === 'spacious' ? 6 : mode === 'normal' ? 5 : 4;
-    const cardPad = mode === 'spacious' ? 'p-7' : mode === 'normal' ? 'p-6' : 'p-5';
+    const maxTasks =
+      effectiveMode === 'simple' ? 0 : effectiveMode === 'spacious' ? 6 : effectiveMode === 'normal' ? 5 : 4;
+    const cardPad =
+      effectiveMode === 'simple' ? 'p-4' : effectiveMode === 'spacious' ? 'p-7' : effectiveMode === 'normal' ? 'p-6' : 'p-5';
     const titleSize =
-      mode === 'spacious'
+      effectiveMode === 'simple'
+        ? 'text-[19px]'
+        : effectiveMode === 'spacious'
         ? 'text-[25px]'
-        : mode === 'normal'
+        : effectiveMode === 'normal'
         ? 'text-[22px]'
         : 'text-[20px]';
     const descSize =
-      mode === 'spacious'
+      effectiveMode === 'spacious'
         ? 'text-[16.5px]'
-        : mode === 'normal'
+        : effectiveMode === 'normal'
         ? 'text-[15.5px]'
         : 'text-[14.5px]';
     const taskSize =
-      mode === 'spacious'
+      effectiveMode === 'spacious'
         ? 'text-[16.5px]'
-        : mode === 'normal'
+        : effectiveMode === 'normal'
         ? 'text-[15.5px]'
         : 'text-[14.5px]';
-    const taskSpacing = mode === 'spacious' ? 'space-y-3' : mode === 'normal' ? 'space-y-2.5' : 'space-y-2';
+    const taskSpacing = effectiveMode === 'spacious' ? 'space-y-3' : effectiveMode === 'normal' ? 'space-y-2.5' : 'space-y-2';
+
+    const badgeShape = getBadgeShapeClass(theme.badgeShape);
+    const numberLabel = String(idx + 1).padStart(2, '0');
+    const ringShadow =
+      theme.numberStyle === 'ring'
+        ? { boxShadow: `0 0 0 2px ${isStepDone ? theme.cardDoneBgHex : theme.cardBgHex}, 0 0 0 4px ${theme.accentHex}` }
+        : {};
+    const numberBadge = (
+      <span
+        className={`${badgeShape.sizeClass} ${badgeShape.shapeClass} ${badgeShape.rotate ? 'rotate-45' : ''} inline-flex items-center justify-center text-[14px] font-extrabold font-display leading-none shrink-0`}
+        style={{ backgroundColor: theme.accentHex, color: theme.accentTextHex, ...ringShadow }}
+      >
+        <span className={badgeShape.rotate ? '-rotate-45 inline-block' : 'inline-block'}>
+          {renderStepNumber(numberLabel, theme)}
+        </span>
+      </span>
+    );
+
+    const divider = getDividerStyle(theme);
+    const showTaskBlock = effectiveMode !== 'simple' && showChecklist && tasks.length > 0;
+    const hasDescriptionBlock = effectiveMode !== 'simple' && showDescriptions && Boolean(step.description);
+    const isSparse = !hasDescriptionBlock && !showTaskBlock;
 
     return (
       <div
-        className={`relative rounded-2xl border ${cardPad} flex flex-col h-full shadow-sm`}
+        className={`relative ${theme.cardRadius} ${theme.cardBorderWidth} ${cardPad} flex flex-col h-full justify-between shadow-sm overflow-hidden`}
         style={{
           backgroundColor: isStepDone ? theme.cardDoneBgHex : theme.cardBgHex,
           borderColor: isStepDone ? theme.cardDoneBorderHex : theme.cardBorderHex,
           color: theme.textPrimaryHex
         }}
       >
-        {/* Top Meta Bar */}
-        <div className="flex items-center justify-between gap-2.5 mb-3.5 shrink-0">
-          <div className="flex items-center gap-2">
-            <span
-              className="h-8 px-3.5 rounded-full inline-flex items-center justify-center text-[15px] font-extrabold font-display leading-none"
-              style={{ backgroundColor: theme.accentHex, color: theme.accentTextHex }}
-            >
-              #{String(idx + 1).padStart(2, '0')}
-            </span>
-            <span
-              className="h-8 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[14.5px] font-bold leading-none"
-              style={{ backgroundColor: theme.softPillBgHex, color: theme.softPillTextHex }}
-            >
-              <Clock className="w-4 h-4 shrink-0" />
-              <span>{step.duration || '1 Minggu'}</span>
-            </span>
-          </div>
-
-          {showProgress && (
-            <span
-              className="h-8 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[14.5px] font-extrabold leading-none shrink-0"
-              style={{
-                backgroundColor: isStepDone ? theme.donePillBgHex : theme.progressPillBgHex,
-                color: isStepDone ? theme.donePillTextHex : theme.progressPillTextHex
-              }}
-            >
-              {isStepDone && <Check className="w-3.5 h-3.5 stroke-[3] shrink-0" />}
-              <span>{isStepDone ? 'Selesai' : `${pct}%`}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Title */}
-        <h3
-          className={`font-display font-extrabold leading-snug mb-2 ${titleSize}`}
-          style={{ color: theme.textPrimaryHex }}
-        >
-          {step.title}
-        </h3>
-
-        {/* Optional Description */}
-        {showDescriptions && step.description && (
-          <p
-            className={`${descSize} font-medium leading-relaxed mb-3.5`}
-            style={{ color: theme.textSecondaryHex }}
+        {/* Decorative filler so a sparse card (no description/tasks shown) never looks like dead empty space */}
+        {isSparse && (
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-4 -right-2 text-[92px] font-black font-display leading-none pointer-events-none select-none"
+            style={{ color: theme.accentHex, opacity: 0.08 }}
           >
-            {step.description}
-          </p>
+            {numberLabel}
+          </span>
         )}
 
-        {/* Clean Task List */}
-        <div
-          className={`${taskSpacing} pt-3.5 mt-1 border-t`}
-          style={{ borderColor: theme.dividerHex }}
-        >
-          {tasks.slice(0, maxTasks).map((task, tIdx) => {
-            const markDone = showProgress && task.completed;
-            return (
-              <div
-                key={task.id || tIdx}
-                className={`flex items-start gap-2.5 font-medium leading-snug ${taskSize}`}
+        <div className="relative z-10">
+          {/* Top Meta Bar */}
+          <div className="flex items-center justify-between gap-2.5 mb-3.5 shrink-0">
+            <div className="flex items-center gap-2">
+              {numberBadge}
+              <span
+                className="h-8 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[14.5px] font-bold leading-none"
+                style={{ backgroundColor: theme.softPillBgHex, color: theme.softPillTextHex }}
+              >
+                <Clock className="w-4 h-4 shrink-0" />
+                <span>{step.duration || '1 Minggu'}</span>
+              </span>
+            </div>
+
+            {showProgress && (
+              <span
+                className="h-8 px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[14.5px] font-extrabold leading-none shrink-0"
                 style={{
-                  color: markDone ? theme.textMutedHex : theme.textPrimaryHex,
-                  textDecoration: markDone ? 'line-through' : 'none'
+                  backgroundColor: isStepDone ? theme.donePillBgHex : theme.progressPillBgHex,
+                  color: isStepDone ? theme.donePillTextHex : theme.progressPillTextHex
                 }}
               >
-                {markDone ? (
-                  <span
-                    className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 mt-1"
-                    style={{ backgroundColor: theme.accentHex, color: theme.accentTextHex }}
-                  >
-                    <Check className="w-2.5 h-2.5 stroke-[3]" />
-                  </span>
-                ) : (
-                  <span className="w-4 h-4 inline-flex items-center justify-center shrink-0 mt-1">
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: theme.accentHex }}
-                    />
-                  </span>
-                )}
-                <span className="flex-1">{task.text}</span>
-              </div>
-            );
-          })}
-          {tasks.length > maxTasks && (
-            <div className="text-[13.5px] font-semibold italic pt-0.5" style={{ color: theme.textMutedHex }}>
-              +{tasks.length - maxTasks} langkah lainnya
-            </div>
+                {isStepDone && <Check className="w-3.5 h-3.5 stroke-[3] shrink-0" />}
+                <span>{isStepDone ? 'Selesai' : `${pct}%`}</span>
+              </span>
+            )}
+          </div>
+
+          {/* Title */}
+          <h3
+            className={`font-display font-extrabold leading-snug mb-2 ${titleSize}`}
+            style={{ color: theme.textPrimaryHex }}
+          >
+            {step.title}
+          </h3>
+
+          {/* Optional Description */}
+          {hasDescriptionBlock && (
+            <p
+              className={`${descSize} font-medium leading-relaxed`}
+              style={{ color: theme.textSecondaryHex }}
+            >
+              {step.description}
+            </p>
           )}
         </div>
+
+        {/* Printable Checklist — empty square boxes so a printed poster can be hand-ticked with a pencil */}
+        {showTaskBlock && (
+          <div className="relative z-10">
+            {divider.isGradient && <div className="h-[2px] w-full" style={{ background: divider.background }} />}
+            <div
+              className={`${taskSpacing} ${divider.isGradient ? 'pt-2' : 'pt-3.5 border-t'} mt-3.5`}
+              style={divider.isGradient ? {} : { borderColor: divider.borderColor, borderTopStyle: divider.borderStyle }}
+            >
+              {tasks.slice(0, maxTasks).map((task, tIdx) => {
+                const markDone = showProgress && task.completed;
+                return (
+                  <div
+                    key={task.id || tIdx}
+                    className={`flex items-start gap-2.5 font-medium leading-snug ${taskSize}`}
+                    style={{
+                      color: markDone ? theme.textMutedHex : theme.textPrimaryHex,
+                      textDecoration: markDone ? 'line-through' : 'none'
+                    }}
+                  >
+                    {markDone ? (
+                      <span
+                        className="w-4 h-4 rounded-[3px] inline-flex items-center justify-center shrink-0 mt-1"
+                        style={{ backgroundColor: theme.accentHex, color: theme.accentTextHex }}
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                    ) : (
+                      <span
+                        className="w-4 h-4 rounded-[3px] border-2 shrink-0 mt-1"
+                        style={{ borderColor: theme.accentHex, backgroundColor: 'transparent' }}
+                      />
+                    )}
+                    <span className="flex-1">{task.text}</span>
+                  </div>
+                );
+              })}
+              {tasks.length > maxTasks && (
+                <div className="text-[13.5px] font-semibold italic pt-0.5" style={{ color: theme.textMutedHex }}>
+                  +{tasks.length - maxTasks} langkah lainnya
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -870,9 +1127,11 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
         ? 'text-[21px] leading-snug font-bold'
         : 'text-[25px] leading-snug font-extrabold';
 
+    const finishDivider = getDividerStyle(theme);
+
     return (
       <div
-        className={`rounded-2xl border p-7 flex flex-col justify-between gap-4 ${className}`}
+        className={`${theme.cardRadius} ${theme.cardBorderWidth} p-7 flex flex-col justify-between gap-4 ${className}`}
         style={{
           backgroundImage: theme.finishBgGradient,
           borderColor: theme.finishBorderHex,
@@ -904,17 +1163,44 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
         </div>
 
         {showProgress && (
-          <div
-            className="pt-3.5 border-t flex items-center justify-between text-[15px] font-bold leading-none shrink-0"
-            style={{ borderColor: theme.dividerHex }}
-          >
-            <span>Progres Total ({stepCount} Tahap)</span>
-            <span>{overallPct}% Selesai</span>
-          </div>
+          <>
+            {finishDivider.isGradient && <div className="h-[2px] w-full" style={{ background: finishDivider.background }} />}
+            <div
+              className={`${finishDivider.isGradient ? 'pt-2' : 'pt-3.5 border-t'} flex items-center justify-between text-[15px] font-bold leading-none shrink-0`}
+              style={finishDivider.isGradient ? {} : { borderColor: finishDivider.borderColor, borderTopStyle: finishDivider.borderStyle }}
+            >
+              <span>Progres Total ({stepCount} Tahap)</span>
+              <span>{overallPct}% Selesai</span>
+            </div>
+          </>
         )}
       </div>
     );
   };
+
+  // Shared directional arrow-bridge connector — used by the snake and ribbon layouts
+  const renderDirectionalBridge = (direction = 'right') => (
+    <div className="w-12 shrink-0 flex items-center justify-center relative">
+      <div
+        className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 rounded-full"
+        style={{ backgroundColor: theme.trackLineHex }}
+      />
+      <div
+        className="relative z-10 w-9 h-9 rounded-full flex items-center justify-center shadow-md border-2"
+        style={{
+          backgroundColor: theme.accentHex,
+          color: theme.accentTextHex,
+          borderColor: theme.bgHex
+        }}
+      >
+        {direction === 'right' ? (
+          <ArrowRight className="w-5 h-5 stroke-[2.75]" />
+        ) : (
+          <ArrowLeft className="w-5 h-5 stroke-[2.75]" />
+        )}
+      </div>
+    </div>
+  );
 
   // ==================== LAYOUT RENDERERS (A3 ADAPTIVE MULTI-ROW) ====================
 
@@ -935,29 +1221,6 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
         startIdx: i
       });
     }
-
-    const renderDirectionalBridge = (direction = 'right') => (
-      <div className="w-12 shrink-0 flex items-center justify-center relative">
-        <div
-          className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 rounded-full"
-          style={{ backgroundColor: theme.trackLineHex }}
-        />
-        <div
-          className="relative z-10 w-9 h-9 rounded-full flex items-center justify-center shadow-md border-2"
-          style={{
-            backgroundColor: theme.accentHex,
-            color: theme.accentTextHex,
-            borderColor: theme.bgHex
-          }}
-        >
-          {direction === 'right' ? (
-            <ArrowRight className="w-5 h-5 stroke-[2.75]" />
-          ) : (
-            <ArrowLeft className="w-5 h-5 stroke-[2.75]" />
-          )}
-        </div>
-      </div>
-    );
 
     const renderRowTurnConnector = (rowIndex, nextFirstItem) => {
       // Even rows flow L->R so next row drops down on the RIGHT side;
@@ -1048,42 +1311,41 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
 
   // 2. GARIS TENGAH (A3 TWO-BAND MILESTONE SPINE: PLENTY OF CARD WIDTH EVEN FOR 9 STEPS)
   const renderZigZagPosterBody = () => {
-    const topItems = steps
-      .map((step, idx) => ({ step, idx }))
-      .filter((_, idx) => idx % 2 === 0);
-    const bottomItems = steps
-      .map((step, idx) => ({ type: 'step', step, idx }))
-      .filter((_, idx) => idx % 2 === 1);
-    bottomItems.push({ type: 'finish' });
-
-    const maxColsInBand = Math.max(topItems.length, bottomItems.length);
-    const bandDensity = maxColsInBand >= 5 ? 'dense' : maxColsInBand >= 4 ? 'normal' : 'spacious';
+    // All three rows (top band / central track / bottom band) share ONE grid basis
+    // (repeat(stepCount, 1fr)) with explicit per-step gridColumn placement, so a card's
+    // connector dot always lands exactly above/below its matching numbered circle —
+    // fixes the previous drift caused by each row using a different column count.
+    const bandDensity = stepCount >= 9 ? 'dense' : stepCount >= 6 ? 'normal' : 'spacious';
+    const trackGridStyle = { gridTemplateColumns: `repeat(${Math.max(1, stepCount)}, minmax(0, 1fr))` };
 
     return (
-      <div className="flex-1 flex flex-col justify-between gap-4 py-2">
-        {/* Top Row Band (Odd steps: #01, #03, #05, #07, #09) */}
-        <div
-          className="grid gap-5 items-stretch flex-1"
-          style={{ gridTemplateColumns: `repeat(${Math.max(1, topItems.length)}, minmax(0, 1fr))` }}
-        >
-          {topItems.map(({ step, idx }) => (
-            <div key={step.id || idx} className="flex flex-col">
-              <div className="flex-1">{renderPosterCard(step, idx, bandDensity)}</div>
-              <div className="flex flex-col items-center pt-1.5 shrink-0">
-                <div className="w-0.5 h-5" style={{ backgroundColor: theme.accentHex }} />
-                <div
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: theme.accentHex }}
-                />
+      <div className="flex-1 flex flex-col justify-between gap-4 py-2 px-10">
+        {/* Top Row Band: even-position steps (#01, #03, ...) get a card; odd get a spacer */}
+        <div className="grid gap-5 items-stretch flex-1" style={trackGridStyle}>
+          {steps.map((step, idx) => {
+            const isTopSlot = idx % 2 === 0;
+            return (
+              <div key={step.id || idx} style={{ gridColumn: idx + 1 }} className="flex flex-col">
+                {isTopSlot ? (
+                  <>
+                    <div className="flex-1">{renderPosterCard(step, idx, bandDensity)}</div>
+                    <div className="flex flex-col items-center pt-1.5 shrink-0">
+                      <div className="w-0.5 h-5" style={{ backgroundColor: theme.accentHex }} />
+                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: theme.accentHex }} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-1" aria-hidden="true" />
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Central Full-Width Milestone Track */}
-        <div className="relative h-14 flex items-center px-2 shrink-0">
+        {/* Central Milestone Track: same grid basis; Mulai/Finish are corner badges, not grid items */}
+        <div className="relative h-14 shrink-0">
           <div
-            className="absolute left-6 right-6 h-2 rounded-full"
+            className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-2 rounded-full"
             style={{ backgroundColor: theme.trackLineHex }}
           >
             {showProgress && (
@@ -1095,7 +1357,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
           </div>
 
           <div
-            className="relative z-10 h-10 px-5 rounded-full text-[15px] font-extrabold uppercase leading-none inline-flex items-center justify-center gap-2 shadow-sm mr-4 shrink-0"
+            className="absolute -top-1 -left-10 z-20 h-10 px-5 rounded-full text-[15px] font-extrabold uppercase leading-none inline-flex items-center justify-center gap-2 shadow-sm"
             style={{ backgroundColor: theme.accentHex, color: theme.accentTextHex }}
           >
             <Play className="w-3.5 h-3.5 fill-current shrink-0" />
@@ -1103,67 +1365,68 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
           </div>
 
           <div
-            className="flex-1 grid items-center relative z-10"
-            style={{ gridTemplateColumns: `repeat(${Math.max(1, stepCount)}, minmax(0, 1fr))` }}
-          >
-            {steps.map((step, idx) => {
-              const tasks = step.tasks || [];
-              const isDone = showProgress && tasks.length > 0 && tasks.every((t) => t.completed);
-              return (
-                <div key={step.id || idx} className="flex flex-col items-center">
-                  <div
-                    className="w-11 h-11 rounded-full inline-flex items-center justify-center font-display font-black text-[15px] leading-none border-2 shadow-sm"
-                    style={{
-                      backgroundColor: isDone ? theme.accentHex : theme.cardBgHex,
-                      color: isDone ? theme.accentTextHex : theme.textPrimaryHex,
-                      borderColor: theme.accentHex
-                    }}
-                  >
-                    {isDone ? <Check className="w-4 h-4 stroke-[3]" /> : String(idx + 1).padStart(2, '0')}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            className="relative z-10 h-10 px-5 rounded-full text-[15px] font-extrabold uppercase leading-none inline-flex items-center justify-center gap-2 shadow-sm ml-4 shrink-0"
+            className="absolute -top-1 -right-10 z-20 h-10 px-5 rounded-full text-[15px] font-extrabold uppercase leading-none inline-flex items-center justify-center gap-2 shadow-sm"
             style={{ backgroundColor: theme.finishBadgeBgHex, color: theme.finishBadgeTextHex }}
           >
             <Trophy className="w-4 h-4 shrink-0" />
             <span>Finish</span>
           </div>
+
+          <div className="relative z-10 h-full grid items-center" style={trackGridStyle}>
+            {steps.map((step, idx) => {
+              const tasks = step.tasks || [];
+              const isDone = showProgress && tasks.length > 0 && tasks.every((t) => t.completed);
+              const trackBadgeShape = getBadgeShapeClass(theme.badgeShape);
+              const trackNumberLabel = String(idx + 1).padStart(2, '0');
+              const trackRingShadow =
+                theme.numberStyle === 'ring'
+                  ? { boxShadow: `0 0 0 2px ${theme.trackLineHex}, 0 0 0 4px ${theme.accentHex}` }
+                  : {};
+              return (
+                <div key={step.id || idx} style={{ gridColumn: idx + 1 }} className="flex flex-col items-center">
+                  <div
+                    className={`${trackBadgeShape.sizeClass === 'h-8 px-5' ? 'h-11 px-5' : 'w-11 h-11'} ${trackBadgeShape.shapeClass} ${trackBadgeShape.rotate ? 'rotate-45' : ''} inline-flex items-center justify-center font-display font-black text-[15px] leading-none border-2 shadow-sm`}
+                    style={{
+                      backgroundColor: isDone ? theme.accentHex : theme.cardBgHex,
+                      color: isDone ? theme.accentTextHex : theme.textPrimaryHex,
+                      borderColor: theme.accentHex,
+                      ...trackRingShadow
+                    }}
+                  >
+                    <span className={trackBadgeShape.rotate ? '-rotate-45 inline-block' : 'inline-block'}>
+                      {isDone ? <Check className="w-4 h-4 stroke-[3]" /> : renderStepNumber(trackNumberLabel, theme)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Bottom Row Band (Even steps + Finish Line Card) */}
-        <div
-          className="grid gap-5 items-stretch flex-1"
-          style={{ gridTemplateColumns: `repeat(${Math.max(1, bottomItems.length)}, minmax(0, 1fr))` }}
-        >
-          {bottomItems.map((item) => (
-            <div key={item.type === 'finish' ? 'zigzag-finish' : item.step.id || item.idx} className="flex flex-col">
-              <div className="flex flex-col items-center pb-1.5 shrink-0">
-                <div
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{
-                    backgroundColor: item.type === 'finish' ? theme.finishBadgeBgHex : theme.accentHex
-                  }}
-                />
-                <div
-                  className="w-0.5 h-5"
-                  style={{
-                    backgroundColor: item.type === 'finish' ? theme.finishBadgeBgHex : theme.accentHex
-                  }}
-                />
+        {/* Bottom Row Band: odd-position steps get a card; even get a spacer */}
+        <div className="grid gap-5 items-stretch flex-1" style={trackGridStyle}>
+          {steps.map((step, idx) => {
+            const isBottomSlot = idx % 2 === 1;
+            return (
+              <div key={step.id || idx} style={{ gridColumn: idx + 1 }} className="flex flex-col">
+                {isBottomSlot ? (
+                  <>
+                    <div className="flex flex-col items-center pb-1.5 shrink-0">
+                      <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: theme.accentHex }} />
+                      <div className="w-0.5 h-5" style={{ backgroundColor: theme.accentHex }} />
+                    </div>
+                    <div className="flex-1">{renderPosterCard(step, idx, bandDensity)}</div>
+                  </>
+                ) : (
+                  <div className="flex-1" aria-hidden="true" />
+                )}
               </div>
-              <div className="flex-1">
-                {item.type === 'finish'
-                  ? renderFinishCard('h-full')
-                  : renderPosterCard(item.step, item.idx, bandDensity)}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+
+        {/* Finish Line Card: its own full-width row — doesn't correspond to a single step column */}
+        <div className="pt-1 shrink-0">{renderFinishCard('w-full')}</div>
       </div>
     );
   };
@@ -1191,21 +1454,51 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
     );
   };
 
+  // 4. MOZAIK DINAMIS (ONE FEATURED FOCUS CARD AT 2X SIZE, DENSE AUTO-FLOW AROUND IT)
+  const renderMosaicPosterBody = () => {
+    const firstIncompleteIdx = steps.findIndex((s) => (s.tasks || []).some((t) => !t.completed));
+    const focusIdx = firstIncompleteIdx >= 0 ? firstIncompleteIdx : 0;
+    const totalItems = stepCount + 1;
+    const cols = totalItems <= 5 ? 3 : totalItems <= 8 ? 4 : 5;
+    const mosaicDensity = cols >= 5 ? 'dense' : 'normal';
+
+    return (
+      <div
+        className="flex-1 grid gap-5 py-2 items-stretch"
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoFlow: 'dense' }}
+      >
+        {steps.map((step, idx) => {
+          const isFocus = idx === focusIdx;
+          return (
+            <div
+              key={step.id || idx}
+              className="min-w-0"
+              style={isFocus ? { gridColumn: 'span 2 / span 2', gridRow: 'span 2 / span 2' } : undefined}
+            >
+              {renderPosterCard(step, idx, isFocus ? 'spacious' : mosaicDensity)}
+            </div>
+          );
+        })}
+        {renderFinishCard('min-w-0', { gridColumn: `span ${Math.min(2, cols)} / span ${Math.min(2, cols)}` })}
+      </div>
+    );
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white rounded-3xl w-full max-w-6xl h-[94vh] flex flex-col overflow-hidden shadow-2xl border border-stone-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-ink-900/75 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-paper-50 rounded-3xl w-full max-w-6xl h-[94vh] flex flex-col overflow-hidden shadow-pop border-2 border-ink-900">
         {/* STUDIO MODAL HEADER */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2 bg-surface-50 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-pine-900 text-emerald-300 flex items-center justify-center shadow-sm shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 border-b-2 border-ink-900/15 flex items-center justify-between gap-2 bg-pine-950 text-white shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-marigold-300 border-2 border-ink-900 text-ink-900 flex items-center justify-center shadow-edge-sm shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-sm sm:text-lg font-extrabold text-pine-950 leading-tight">
+              <h2 className="font-display text-sm sm:text-lg font-extrabold text-white leading-tight">
                 Pratinjau & Simpan Gambar Rencana
               </h2>
-              <p className="text-[11px] text-stone-500 leading-snug">
-                Pilih tata letak dan warna kesukaanmu sebelum menyimpan atau membagikan gambar.
+              <p className="text-[11px] text-leaf-200 leading-snug">
+                Pilih tata letak dan tema warna kesukaanmu sebelum menyimpan PNG HD atau PDF A3.
               </p>
             </div>
           </div>
@@ -1213,17 +1506,41 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-stone-200/70 text-stone-400 hover:text-stone-800 transition-colors shrink-0"
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors shrink-0"
+            aria-label="Tutup pratinjau"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* STUDIO CUSTOMIZATION TOOLBAR */}
-        <div className="px-4 sm:px-6 py-3 bg-white border-b border-stone-100 space-y-2.5 shrink-0">
-          {/* Top Bar: Layout Options + Toggles + Zoom */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-1 bg-surface-100 p-1 rounded-2xl border border-stone-200/70">
+        <div className="px-4 sm:px-6 py-3 bg-paper-50 border-b-2 border-ink-900/10 space-y-2.5 shrink-0">
+          {/* Export Mode Toggle: Template Klasik vs AI Generated */}
+          <div className="flex items-center gap-1 bg-paper-200 p-1 rounded-2xl border border-ink-900/15 w-fit">
+            {EXPORT_MODES.map((mode) => {
+              const Icon = mode.icon;
+              const active = exportMode === mode.id;
+              return (
+                <button
+                  type="button"
+                  key={mode.id}
+                  onClick={() => setExportMode(mode.id)}
+                  className={`whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
+                    active ? 'sm-press bg-pine-900 text-white' : 'text-ink-700 hover:text-ink-900 hover:bg-white'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-marigold-300' : 'text-ink-500'}`} />
+                  <span>{mode.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {exportMode === 'template' && (
+          <>
+          {/* Layout picker + Opsi Tampilan trigger */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 relative">
+            <div className="flex flex-wrap items-center gap-1 bg-paper-200 p-1 rounded-2xl border border-ink-900/15">
               {LAYOUT_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
                 const active = layoutStyle === opt.id;
@@ -1232,112 +1549,301 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
                     type="button"
                     key={opt.id}
                     onClick={() => setLayoutStyle(opt.id)}
-                    className={`whitespace-nowrap flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    className={`whitespace-nowrap flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
                       active
-                        ? 'bg-pine-900 text-white shadow-sm'
-                        : 'text-stone-600 hover:text-pine-950 hover:bg-white'
+                        ? 'sm-press bg-pine-900 text-white'
+                        : 'text-ink-700 hover:text-ink-900 hover:bg-white'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-marigold-300' : 'text-ink-500'}`} />
                     <span>{opt.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setShowProgress(!showProgress)}
-                className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
-                  showProgress
-                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                    : 'bg-white text-stone-500 border-stone-200'
-                }`}
-              >
-                <Check className="w-3 h-3 shrink-0" />
-                <span>Progres</span>
-              </button>
+            <button
+              type="button"
+              onClick={() => setOptionsPanelOpen((v) => !v)}
+              className={`whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all ${
+                optionsPanelOpen ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-700 border-ink-900/20 hover:border-ink-900/40'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              <span>Opsi Tampilan</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setShowDescriptions(!showDescriptions)}
-                className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
-                  showDescriptions
-                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                    : 'bg-white text-stone-500 border-stone-200'
-                }`}
-              >
-                <Eye className="w-3 h-3 shrink-0" />
-                <span>Deskripsi</span>
-              </button>
+            {optionsPanelOpen && (
+              <div className="sm-live-rise absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-1.5 z-30 w-auto sm:w-[420px] max-w-[calc(100vw-2rem)] p-3.5 rounded-2xl border-2 border-ink-900/15 bg-white shadow-float grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowProgress(!showProgress)}
+                  className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-extrabold border-2 flex items-center justify-center gap-1.5 transition-all ${
+                    showProgress ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-500 border-ink-900/20'
+                  }`}
+                >
+                  <Check className="w-3 h-3 shrink-0" />
+                  <span>Progres</span>
+                </button>
 
-              <div className="inline-flex items-center rounded-xl bg-surface-100 p-0.5 border border-stone-200/70 text-[11px] font-bold">
-                <ZoomIn className="w-3 h-3 text-stone-400 mx-1.5 shrink-0" />
-                {[
-                  { id: 'fit', label: 'Pas' },
-                  { id: 0.45, label: '45%' },
-                  { id: 0.65, label: '65%' }
-                ].map((z) => (
-                  <button
-                    type="button"
-                    key={z.id}
-                    onClick={() => setZoomMode(z.id)}
-                    className={`whitespace-nowrap px-2 py-1 rounded-lg transition-all ${
-                      zoomMode === z.id ? 'bg-white text-pine-950 shadow-sm' : 'text-stone-500'
-                    }`}
-                  >
-                    {z.label}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowDescriptions(!showDescriptions)}
+                  className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-extrabold border-2 flex items-center justify-center gap-1.5 transition-all ${
+                    showDescriptions ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-500 border-ink-900/20'
+                  }`}
+                >
+                  <Eye className="w-3 h-3 shrink-0" />
+                  <span>Deskripsi</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowChecklist(!showChecklist)}
+                  className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-extrabold border-2 flex items-center justify-center gap-1.5 transition-all ${
+                    showChecklist ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-500 border-ink-900/20'
+                  }`}
+                >
+                  <Check className="w-3 h-3 shrink-0" />
+                  <span>Checklist</span>
+                </button>
+
+                <div className="col-span-2 sm:col-span-1 inline-flex items-center rounded-xl bg-paper-200 p-0.5 border border-ink-900/15 text-[11px] font-extrabold justify-center">
+                  {[
+                    { id: 'detail', label: 'Detail' },
+                    { id: 'simple', label: 'Simple' }
+                  ].map((d) => (
+                    <button
+                      type="button"
+                      key={d.id}
+                      onClick={() => setContentDensity(d.id)}
+                      className={`whitespace-nowrap px-2.5 py-1 rounded-lg transition-all ${
+                        contentDensity === d.id ? 'bg-white text-ink-900 border border-ink-900/20 shadow-sm' : 'text-ink-600'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="col-span-1 inline-flex items-center rounded-xl bg-paper-200 p-0.5 border border-ink-900/15 text-[11px] font-extrabold justify-center">
+                  <ZoomIn className="w-3 h-3 text-ink-500 mx-1 shrink-0" />
+                  {[
+                    { id: 'fit', label: 'Pas' },
+                    { id: 0.45, label: '45%' },
+                    { id: 0.65, label: '65%' }
+                  ].map((z) => (
+                    <button
+                      type="button"
+                      key={z.id}
+                      onClick={() => setZoomMode(z.id)}
+                      className={`whitespace-nowrap px-1.5 py-1 rounded-lg transition-all ${
+                        zoomMode === z.id ? 'bg-white text-ink-900 border border-ink-900/20 shadow-sm' : 'text-ink-600'
+                      }`}
+                    >
+                      {z.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Custom background upload */}
+                <div className="col-span-2 sm:col-span-3 pt-2.5 mt-1 border-t border-ink-900/10">
+                  <label className="text-[11px] font-extrabold text-ink-600 uppercase tracking-wider block mb-1">
+                    Background Kustom
+                  </label>
+                  <p className="text-[10.5px] text-ink-500 mb-2 leading-snug">
+                    Rekomendasi ukuran: {A3_WIDTH}×{A3_MIN_HEIGHT}px (rasio ≈1.41:1) agar pas tanpa distorsi.
+                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (customBgUrl) URL.revokeObjectURL(customBgUrl);
+                        setCustomBgUrl(URL.createObjectURL(file));
+                      }}
+                      className="text-[11px] font-semibold max-w-full"
+                    />
+                    {customBgUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          URL.revokeObjectURL(customBgUrl);
+                          setCustomBgUrl(null);
+                        }}
+                        className="px-3 py-1 rounded-full text-[11px] font-extrabold border-2 border-ink-900/20 bg-white text-ink-700 hover:border-ink-900/40"
+                      >
+                        Hapus Background
+                      </button>
+                    )}
+                  </div>
+                  {customBgUrl && (
+                    <div className="mt-2.5 space-y-2">
+                      <label className="block text-[10.5px] font-bold text-ink-600">
+                        Posisi Horizontal: {customBgPosX}%
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={customBgPosX}
+                          onChange={(e) => setCustomBgPosX(Number(e.target.value))}
+                          className="w-full"
+                        />
+                      </label>
+                      <label className="block text-[10.5px] font-bold text-ink-600">
+                        Posisi Vertikal: {customBgPosY}%
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={customBgPosY}
+                          onChange={(e) => setCustomBgPosY(Number(e.target.value))}
+                          className="w-full"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Dedicated Color Theme Picker Bar (18 Curated Themes) */}
-          <div className="flex items-start gap-2 pt-1.5 border-t border-stone-100">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-stone-500 uppercase tracking-wider whitespace-nowrap shrink-0 mt-1.5">
-              <Palette className="w-3.5 h-3.5 text-pine-700" />
-              <span className="hidden sm:inline">Tema ({Object.keys(POSTER_THEMES).length}):</span>
+          {/* Compact Theme Swatch Grid (18 Curated Themes) */}
+          <div className="pt-2 border-t border-ink-900/10">
+            <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-extrabold text-ink-600 uppercase tracking-wider">
+              <Palette className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
+              <span>Tema: {theme.name}</span>
             </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap py-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
               {Object.values(POSTER_THEMES).map((t) => {
                 const active = themeId === t.id;
                 return (
                   <button
                     type="button"
                     key={t.id}
+                    title={t.name}
                     onClick={() => setThemeId(t.id)}
-                    className={`whitespace-nowrap shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-all btn-press ${
-                      active
-                        ? 'border-pine-900 bg-emerald-50 text-pine-950 ring-2 ring-emerald-400/30 font-bold shadow-sm'
-                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 hover:border-stone-300'
+                    className={`w-7 h-7 rounded-full bg-gradient-to-br ${t.swatch} border-2 shrink-0 transition-all btn-press ${
+                      active ? 'border-ink-900 ring-2 ring-marigold-300 ring-offset-1' : 'border-black/20 hover:border-ink-900/50'
                     }`}
-                  >
-                    <span
-                      className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${t.swatch} border border-black/15 shrink-0`}
-                    />
-                    <span>{t.name}</span>
-                  </button>
+                  />
                 );
               })}
             </div>
           </div>
+          </>
+          )}
+
         </div>
 
         {/* RESPONSIVE SCALED CANVAS VIEWPORT (Exact 1:1 Parity with Exported PNG, Printable A3) */}
         <div
           ref={previewViewportRef}
-          className="flex-1 overflow-auto p-4 sm:p-6 bg-stone-200/80 flex"
+          className="flex-1 overflow-auto p-4 sm:p-6 bg-paper-200/90 flex"
         >
+          {exportMode === 'prompt' && (
+            <div className="m-auto w-full max-w-2xl bg-white rounded-3xl border-2 border-ink-900/15 shadow-float p-5 sm:p-7 flex flex-col gap-5">
+              <div>
+                <h3 className="text-base font-extrabold text-ink-900 mb-1">Generate Gambar Roadmap dengan AI</h3>
+                <p className="text-xs text-ink-500 leading-relaxed">
+                  Atur gaya, warna, dan isi di bawah, lalu klik tombol untuk langsung generate gambar roadmap ini di ChatGPT. Pengaturan ini otomatis tersimpan untuk sesi berikutnya.
+                </p>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-extrabold text-ink-600 uppercase tracking-wider block mb-2">Gaya Gambar</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {Object.values(STYLE_PRESETS).map((s) => {
+                    const active = promptStyleId === s.id;
+                    return (
+                      <button
+                        type="button"
+                        key={s.id}
+                        onClick={() => setPromptStyleId(s.id)}
+                        title={s.description}
+                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border-2 text-[11px] font-extrabold transition-all btn-press ${
+                          active
+                            ? 'border-ink-900 bg-marigold-200 text-ink-900 shadow-edge-sm'
+                            : 'border-ink-900/15 bg-white text-ink-700 hover:border-ink-900/40'
+                        }`}
+                      >
+                        <span className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${s.swatch} border border-black/20 shrink-0`} />
+                        <span>{s.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-start gap-6">
+                <div>
+                  <label className="text-[11px] font-extrabold text-ink-600 uppercase tracking-wider block mb-2">Warna Dominan</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={promptAccentColor}
+                      onChange={(e) => setPromptAccentColor(e.target.value)}
+                      className="w-9 h-9 rounded-lg border-2 border-ink-900/20 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-mono font-bold text-ink-600">{promptAccentColor}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-extrabold text-ink-600 uppercase tracking-wider block mb-2">Isi Prompt</label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPromptIncludeDescriptions(!promptIncludeDescriptions)}
+                      className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-extrabold border-2 flex items-center gap-1.5 transition-all ${
+                        promptIncludeDescriptions ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-500 border-ink-900/20'
+                      }`}
+                    >
+                      <Eye className="w-3 h-3 shrink-0" />
+                      <span>Deskripsi</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPromptIncludeTasks(!promptIncludeTasks)}
+                      className={`whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-extrabold border-2 flex items-center gap-1.5 transition-all ${
+                        promptIncludeTasks ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-500 border-ink-900/20'
+                      }`}
+                    >
+                      <Check className="w-3 h-3 shrink-0" />
+                      <span>Checklist</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const prompt = `${buildExternalPrompt(roadmap, promptStyleId, promptAccentColor, {
+                    includeDescriptions: promptIncludeDescriptions,
+                    includeTasks: promptIncludeTasks
+                  })}\n\n@create image`;
+                  window.open(`https://chatgpt.com?q=${encodeURIComponent(prompt)}`, '_blank', 'noopener,noreferrer');
+                  onExportSuccess?.('chatgpt');
+                }}
+                className="sm-press self-start px-6 py-3 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-sm font-extrabold flex items-center gap-2"
+              >
+                <ExternalLink className="w-4 h-4 shrink-0" />
+                <span>Generate di ChatGPT</span>
+              </button>
+            </div>
+          )}
+
+          {exportMode === 'template' && (
           <div
             data-export-wrapper="true"
             className="m-auto relative shadow-2xl rounded-2xl overflow-hidden border border-stone-300/80 shrink-0 transition-all duration-200"
             style={{
               width: `${A3_WIDTH * activePreviewScale}px`,
               height: `${canvasHeight * activePreviewScale}px`,
-              backgroundColor: theme.bgHex
+              backgroundColor: customBgUrl ? '#FFFFFF' : theme.bgHex
             }}
           >
             {/* TRUE A3 LANDSCAPE EXPORTABLE CANVAS (2200x1556+ non-clipping) */}
@@ -1347,20 +1853,40 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
               className="export-canvas-clean w-[2200px] min-h-[1556px] h-auto p-12 flex flex-col justify-between gap-6 origin-top-left font-sans select-none relative"
               style={{
                 transform: `scale(${activePreviewScale})`,
-                backgroundColor: theme.bgHex,
-                backgroundImage: theme.canvasGradient,
+                backgroundColor: customBgUrl ? '#FFFFFF' : theme.bgHex,
+                backgroundImage: customBgUrl ? `url(${customBgUrl})` : theme.canvasGradient,
+                backgroundSize: customBgUrl ? 'cover' : undefined,
+                backgroundPosition: customBgUrl ? `${customBgPosX}% ${customBgPosY}%` : undefined,
                 color: theme.textPrimaryHex
               }}
             >
-              {/* Separate Dot Grid Overlay so canvasGradient stays 100% intact */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  backgroundImage: `radial-gradient(${theme.dotColor} 1.5px, transparent 1.5px)`,
-                  backgroundSize: '28px 28px'
-                }}
-              />
+              {/* Separate Dot Grid Overlay so canvasGradient stays 100% intact (skipped over a custom photo) */}
+              {!customBgUrl && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    backgroundImage: `radial-gradient(${theme.dotColor} 1.5px, transparent 1.5px)`,
+                    backgroundSize: '28px 28px'
+                  }}
+                />
+              )}
+
+              {/* Decorative accent blobs — gives the canvas depth beyond a flat gradient */}
+              {!customBgUrl && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="absolute -top-32 -left-20 w-[480px] h-[480px] rounded-full blur-3xl pointer-events-none"
+                    style={{ backgroundColor: theme.accentHex, opacity: 0.1 }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute -bottom-40 -right-16 w-[560px] h-[560px] rounded-full blur-3xl pointer-events-none"
+                    style={{ backgroundColor: theme.accentHex, opacity: 0.08 }}
+                  />
+                </>
+              )}
 
               {/* Poster Header */}
               <div
@@ -1426,6 +1952,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
                 {layoutStyle === 'snake' && renderSnakePosterBody()}
                 {layoutStyle === 'zigzag' && renderZigZagPosterBody()}
                 {layoutStyle === 'bento' && renderBentoPosterBody()}
+                {layoutStyle === 'mosaic' && renderMosaicPosterBody()}
               </div>
 
               {/* Clean Poster Footer (Non-overlapping with cards) */}
@@ -1462,18 +1989,20 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
               </div>
             </div>
           </div>
+          )}
         </div>
 
-        {/* STUDIO MODAL FOOTER */}
-        <div className="px-4 sm:px-6 py-3.5 bg-surface-50 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 text-xs text-stone-600">
-            <span className="font-medium whitespace-nowrap">Ukuran & Kualitas A3:</span>
-            <div className="inline-flex rounded-xl bg-stone-200/70 p-0.5 text-xs font-semibold">
+        {/* STUDIO MODAL FOOTER (hidden entirely for the Image Generation tab — nothing to export as an image) */}
+        {exportMode === 'template' && (
+        <div className="px-4 sm:px-6 py-3.5 bg-paper-50 border-t-2 border-ink-900/15 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 text-xs text-ink-700">
+            <span className="font-extrabold whitespace-nowrap">Kualitas Cetak A3:</span>
+            <div className="inline-flex rounded-xl bg-paper-200 p-0.5 border border-ink-900/15 text-xs font-extrabold">
               <button
                 type="button"
                 onClick={() => setScale(3)}
                 className={`whitespace-nowrap px-3 py-1 rounded-lg transition-all ${
-                  scale === 3 ? 'bg-white text-pine-950 shadow-soft' : 'text-stone-600 hover:text-pine-900'
+                  scale === 3 ? 'bg-white text-ink-900 border border-ink-900/20 shadow-sm' : 'text-ink-600 hover:text-ink-900'
                 }`}
               >
                 A3 HD (3x)
@@ -1482,7 +2011,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
                 type="button"
                 onClick={() => setScale(3.5)}
                 className={`whitespace-nowrap px-3 py-1 rounded-lg transition-all ${
-                  scale === 3.5 ? 'bg-white text-pine-950 shadow-soft' : 'text-stone-600 hover:text-pine-900'
+                  scale === 3.5 ? 'bg-white text-ink-900 border border-ink-900/20 shadow-sm' : 'text-ink-600 hover:text-ink-900'
                 }`}
               >
                 A3 Ultra HD
@@ -1495,16 +2024,16 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
               type="button"
               onClick={handleCopyImage}
               disabled={isCopying || isDownloading || isDownloadingPdf}
-              className="whitespace-nowrap flex-1 sm:flex-none px-4 py-2.5 rounded-full border border-stone-200 bg-white hover:bg-emerald-50 text-pine-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-all btn-press disabled:opacity-50"
+              className="sm-press-soft whitespace-nowrap flex-1 sm:flex-none px-4 py-2.5 rounded-full bg-white text-ink-900 text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               {copiedSuccess ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
                   <span>Gambar Disalin!</span>
                 </>
               ) : isCopying ? (
                 <>
-                  <div className="w-3.5 h-3.5 border-2 border-pine-900/30 border-t-pine-900 rounded-full animate-spin shrink-0" />
+                  <div className="w-3.5 h-3.5 border-2 border-ink-900/30 border-t-ink-900 rounded-full animate-spin shrink-0" />
                   <span>Menyalin...</span>
                 </>
               ) : (
@@ -1519,11 +2048,11 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
               type="button"
               onClick={handleDownloadPdf}
               disabled={isDownloadingPdf || isDownloading || isCopying}
-              className="whitespace-nowrap flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-full border border-pine-900/20 bg-emerald-50 hover:bg-emerald-100 text-pine-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-soft transition-all btn-press disabled:opacity-50"
+              className="sm-press-soft whitespace-nowrap flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-full bg-leaf-100 hover:bg-leaf-200 text-ink-900 text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               {isDownloadingPdf ? (
                 <>
-                  <div className="w-3.5 h-3.5 border-2 border-pine-900/30 border-t-pine-900 rounded-full animate-spin shrink-0" />
+                  <div className="w-3.5 h-3.5 border-2 border-ink-900/30 border-t-ink-900 rounded-full animate-spin shrink-0" />
                   <span>Membuat PDF...</span>
                 </>
               ) : (
@@ -1538,11 +2067,11 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
               type="button"
               onClick={handleDownload}
               disabled={isDownloading || isDownloadingPdf || isCopying}
-              className="whitespace-nowrap flex-1 sm:flex-none px-5 sm:px-6 py-2.5 rounded-full bg-pine-900 hover:bg-pine-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-card transition-all btn-press disabled:opacity-50"
+              className="sm-press whitespace-nowrap flex-1 sm:flex-none px-5 sm:px-6 py-2.5 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isDownloading ? (
                 <>
-                  <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
+                  <div className="w-3.5 h-3.5 border-2 border-ink-900/30 border-t-ink-900 rounded-full animate-spin shrink-0" />
                   <span>Menyiapkan PNG...</span>
                 </>
               ) : (
@@ -1554,6 +2083,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap }) {
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

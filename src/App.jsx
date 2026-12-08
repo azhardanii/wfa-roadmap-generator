@@ -1,63 +1,123 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Header from './components/Header';
 import RoadmapForm from './components/RoadmapForm';
 import RoadmapView from './components/RoadmapView';
 import ExportPreviewModal from './components/ExportPreviewModal';
-import SettingsModal from './components/SettingsModal';
 import HistoryDrawer from './components/HistoryDrawer';
 import DeleteConfirmModal from './components/DeleteConfirmModal';
-import { 
-  getStoredRoadmap, 
-  saveActiveRoadmap, 
-  getStoredSettings, 
-  saveStoredSettings, 
+import FeedbackModal from './components/FeedbackModal';
+import { DioramaLoadingScene } from './components/StopMotionWidgets';
+import { MessageSquareHeart } from 'lucide-react';
+import {
+  getStoredRoadmap,
+  saveActiveRoadmap,
   getRoadmapHistory,
   deleteRoadmapFromHistory,
+  exportAllDataAsJSON,
   INITIAL_DEMO_ROADMAP
 } from './services/storage';
 import { generateRoadmapAI, refineStepWithAI } from './services/gemini';
 
+const FEEDBACK_META_KEY = 'jalur_feedback_meta';
+const FEEDBACK_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days between dismissed auto-prompts
+
+function readFeedbackMeta() {
+  try {
+    return JSON.parse(localStorage.getItem(FEEDBACK_META_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function writeFeedbackMeta(patch) {
+  try {
+    const next = { ...readFeedbackMeta(), ...patch };
+    localStorage.setItem(FEEDBACK_META_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
 export default function App() {
   const [activeRoadmap, setActiveRoadmap] = useState(null);
-  const [settings, setSettings] = useState(getStoredSettings());
   const [history, setHistory] = useState([]);
   const [viewMode, setViewMode] = useState('roadmap'); // 'roadmap' | 'form'
   const [isLoading, setIsLoading] = useState(false);
+  const [generatingGoal, setGeneratingGoal] = useState('');
   const [isRefining, setIsRefining] = useState(false);
   const [apiError, setApiError] = useState('');
 
   // Modals state
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState({
     isOpen: false,
     title: '',
     message: '',
-    onConfirm: () => {}
+    onConfirm: () => { }
   });
+  const [feedbackModal, setFeedbackModal] = useState({
+    isOpen: false,
+    reason: 'manual'
+  });
+
+  const autoFeedbackTriggeredRef = useRef(false);
+  const feedbackTimerRef = useRef(null);
+
+  // Clean up pending feedback timer on unmount
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
+  const scheduleAutoFeedback = (reason, delayMs = 1500) => {
+    if (autoFeedbackTriggeredRef.current) return;
+    const meta = readFeedbackMeta();
+    if (meta.submittedAt) return;
+    if ((meta.dismissCount || 0) >= 2) return;
+    if (meta.dismissedAt && Date.now() - meta.dismissedAt < FEEDBACK_COOLDOWN_MS) return;
+
+    autoFeedbackTriggeredRef.current = true;
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => {
+      setFeedbackModal({ isOpen: true, reason });
+    }, delayMs);
+  };
 
   // Load initial data on mount
   useEffect(() => {
     const loadedRoadmap = getStoredRoadmap();
-    const loadedSettings = getStoredSettings();
     const loadedHistory = getRoadmapHistory();
 
     setActiveRoadmap(loadedRoadmap || INITIAL_DEMO_ROADMAP);
-    setSettings(loadedSettings);
     setHistory(loadedHistory);
   }, []);
 
-  // Save active roadmap on changes
+  // Save active roadmap on changes & detect milestone completion
   const handleUpdateRoadmap = (updated) => {
+    const prevSteps = activeRoadmap?.steps || [];
+    const nextSteps = updated?.steps || [];
+    const prevDoneSteps = prevSteps.filter(
+      (s) => (s.tasks?.length || 0) > 0 && s.tasks.every((t) => t.completed)
+    ).length;
+    const nextDoneSteps = nextSteps.filter(
+      (s) => (s.tasks?.length || 0) > 0 && s.tasks.every((t) => t.completed)
+    ).length;
+
     setActiveRoadmap(updated);
     saveActiveRoadmap(updated);
     setHistory(getRoadmapHistory());
+
+    if (nextDoneSteps > prevDoneSteps) {
+      scheduleAutoFeedback('milestone', 1800);
+    }
   };
 
   // Generate new roadmap from Form
   const handleGenerate = async ({ goal, finishLine, detailLevel, timeframe }) => {
     setIsLoading(true);
+    setGeneratingGoal(goal);
     setApiError('');
 
     try {
@@ -65,36 +125,29 @@ export default function App() {
         goal,
         finishLine,
         detailLevel,
-        timeframe,
-        apiKey: settings.apiKey,
-        modelChain: settings.models
+        timeframe
       });
 
       handleUpdateRoadmap(result.roadmap);
       setViewMode('roadmap');
+      scheduleAutoFeedback('generated', 2800);
     } catch (err) {
       console.error('Generation error:', err);
       setApiError(err.message || 'Terjadi kesalahan saat memproses roadmap.');
     } finally {
       setIsLoading(false);
+      setGeneratingGoal('');
     }
   };
 
   // AI Refine Step (Pecah Lebih Detail, Sederhanakan, Tambah Tugas)
   const handleRefineStep = async (step, action) => {
-    if (!settings.apiKey) {
-      setIsSettingsOpen(true);
-      return;
-    }
-
     setIsRefining(true);
     try {
       const updatedStep = await refineStepWithAI({
         step,
         action,
-        goal: activeRoadmap.goal || activeRoadmap.title,
-        apiKey: settings.apiKey,
-        modelChain: settings.models
+        goal: activeRoadmap.goal || activeRoadmap.title
       });
 
       const updatedSteps = activeRoadmap.steps.map(s => s.id === step.id ? updatedStep : s);
@@ -183,31 +236,27 @@ export default function App() {
     });
   };
 
-  // Save updated settings
-  const handleSaveSettings = (newSettings) => {
-    setSettings(newSettings);
-    saveStoredSettings(newSettings);
-  };
-
   return (
-    <div className="min-h-screen bg-[#F7FAF8] flex flex-col font-sans selection:bg-emerald-200 selection:text-pine-950">
+    <div className="min-h-screen paper-craft-bg flex flex-col font-sans selection:bg-marigold-200 selection:text-ink-900">
       {/* Top Navbar */}
       <Header
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onBackupData={exportAllDataAsJSON}
+        onOpenFeedback={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onNewRoadmap={() => setViewMode('form')}
-        hasApiKey={Boolean(settings.apiKey)}
+        onViewRoadmap={() => setViewMode('roadmap')}
+        viewMode={viewMode}
+        hasActiveRoadmap={Boolean(activeRoadmap)}
         historyCount={history.length}
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-16">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-6 sm:pt-8 pb-16">
         {viewMode === 'form' ? (
           <RoadmapForm
             onGenerate={handleGenerate}
             isLoading={isLoading}
             error={apiError}
-            hasApiKey={Boolean(settings.apiKey)}
           />
         ) : (
           activeRoadmap && (
@@ -225,31 +274,70 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-emerald-950/5 py-6 text-center text-xs text-stone-500 bg-white/50 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <footer className="border-t-2 border-ink-900/15 py-5 text-center text-xs text-ink-600 bg-paper-50/90 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-pine-950">Jalur</span>
-            <span className="text-stone-400">|</span>
-            <span>Perencana Langkah Tujuan</span>
+            <span className="font-display font-extrabold text-ink-900">Jalur Studio</span>
+            <span className="text-ink-300">|</span>
+            <span className="font-semibold">Perencana Langkah Visual</span>
           </div>
-          <div className="text-stone-400 text-[11px]">
-            <span>Teman merencanakan tujuan dan langkah harianmu</span>
+          <div className="flex items-center gap-3 text-[11px] font-medium text-ink-500">
+            <span>Teman merancang langkah nyata hingga garis finish</span>
+            <span className="text-ink-300">•</span>
+            <button
+              type="button"
+              onClick={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
+              className="font-extrabold text-leaf-700 hover:text-ink-900 hover:underline inline-flex items-center gap-1"
+            >
+              <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
+              <span>Beri Masukan</span>
+            </button>
           </div>
         </div>
       </footer>
+
+      {/* High-Visibility Floating Feedback Pill (always visible with label on mobile & desktop) */}
+      {!isLoading && !isExportModalOpen && !isHistoryOpen && !deleteConfirm.isOpen && !feedbackModal.isOpen && (
+        <button
+          type="button"
+          onClick={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
+          className="sm-press fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold"
+          title="Bantu kami tingkatkan Jalur Studio dengan memberi masukan singkat"
+        >
+          <span className="w-2 h-2 rounded-full bg-coral-600 sm-beacon shrink-0" />
+          <MessageSquareHeart className="w-4 h-4 text-ink-900 shrink-0" />
+          <span>Beri Masukan</span>
+        </button>
+      )}
+
+      {/* Crafting Overlay while Generating Roadmap */}
+      {isLoading && <DioramaLoadingScene goal={generatingGoal} />}
 
       {/* Modals & Drawers */}
       <ExportPreviewModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         roadmap={activeRoadmap}
+        onExportSuccess={() => scheduleAutoFeedback('export', 1200)}
       />
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
+      <FeedbackModal
+        isOpen={feedbackModal.isOpen}
+        triggerReason={feedbackModal.reason}
+        onClose={() => setFeedbackModal((prev) => ({ ...prev, isOpen: false }))}
+        onDismissLater={() => {
+          const meta = readFeedbackMeta();
+          writeFeedbackMeta({
+            dismissedAt: Date.now(),
+            dismissCount: (meta.dismissCount || 0) + 1
+          });
+        }}
+        onMarkSubmitted={(reaction) => {
+          writeFeedbackMeta({
+            submittedAt: Date.now(),
+            reaction: reaction || null
+          });
+        }}
       />
 
       <HistoryDrawer

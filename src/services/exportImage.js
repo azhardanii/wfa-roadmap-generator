@@ -93,26 +93,39 @@ async function renderRoadmapCanvas(containerElement, scale = 3.5, backgroundColo
 }
 
 /**
- * Generates and downloads an Ultra-HD A3 printable PNG image of the roadmap
+ * Downloads any canvas as a PNG file.
  */
-export async function downloadRoadmapImage(roadmap, containerElement, scale = 3.5, backgroundColor = '#071B14') {
-  const canvas = await renderRoadmapCanvas(containerElement, scale, backgroundColor);
-  const filename = buildExportFilename(roadmap, 'png');
-
+export function downloadCanvasAsPng(canvas, filename) {
   const link = document.createElement('a');
   link.download = filename;
   link.href = canvas.toDataURL('image/png');
   link.click();
-
   return filename;
 }
 
 /**
- * Generates and downloads a print-ready A3 Landscape PDF containing the Ultra-HD rendered roadmap
+ * Copies any canvas to the clipboard as PNG.
  */
-export async function downloadRoadmapPDF(roadmap, containerElement, scale = 3.5, backgroundColor = '#071B14') {
-  const canvas = await renderRoadmapCanvas(containerElement, scale, backgroundColor);
+export async function copyCanvasToClipboard(canvas) {
+  if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+    throw new Error('Browser Anda belum mendukung penyalinan gambar langsung ke clipboard.');
+  }
 
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((b) => {
+      if (b) resolve(b);
+      else reject(new Error('Gagal mengonversi kanvas ke blob PNG.'));
+    }, 'image/png');
+  });
+
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+  return true;
+}
+
+/**
+ * Hand-builds a minimal single-image-page PDF (ISO A3 Landscape) from any canvas.
+ */
+export function buildPdfBlobFromCanvas(canvas, backgroundColor = '#FFFFFF') {
   const pdfCanvas = document.createElement('canvas');
   pdfCanvas.width = canvas.width;
   pdfCanvas.height = canvas.height;
@@ -181,7 +194,24 @@ export async function downloadRoadmapPDF(roadmap, containerElement, scale = 3.5,
   pushText(xref);
   pushText(`trailer\n<< /Size ${objOffsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
 
-  const blob = new Blob(chunks, { type: 'application/pdf' });
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+/**
+ * Generates and downloads an Ultra-HD A3 printable PNG image of the roadmap
+ */
+export async function downloadRoadmapImage(roadmap, containerElement, scale = 3.5, backgroundColor = '#071B14') {
+  const canvas = await renderRoadmapCanvas(containerElement, scale, backgroundColor);
+  const filename = buildExportFilename(roadmap, 'png');
+  return downloadCanvasAsPng(canvas, filename);
+}
+
+/**
+ * Generates and downloads a print-ready A3 Landscape PDF containing the Ultra-HD rendered roadmap
+ */
+export async function downloadRoadmapPDF(roadmap, containerElement, scale = 3.5, backgroundColor = '#071B14') {
+  const canvas = await renderRoadmapCanvas(containerElement, scale, backgroundColor);
+  const blob = buildPdfBlobFromCanvas(canvas, backgroundColor);
   const blobUrl = URL.createObjectURL(blob);
   const filename = buildExportFilename(roadmap, 'pdf');
 
@@ -198,20 +228,8 @@ export async function downloadRoadmapPDF(roadmap, containerElement, scale = 3.5,
  * Renders A3 printable roadmap poster and copies PNG directly to clipboard
  */
 export async function copyRoadmapImageToClipboard(containerElement, backgroundColor = '#071B14') {
-  if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-    throw new Error('Browser Anda belum mendukung penyalinan gambar langsung ke clipboard.');
-  }
-
   const canvas = await renderRoadmapCanvas(containerElement, 2.5, backgroundColor);
-  const blob = await new Promise((resolve, reject) => {
-    canvas.toBlob((b) => {
-      if (b) resolve(b);
-      else reject(new Error('Gagal mengonversi kanvas ke blob PNG.'));
-    }, 'image/png');
-  });
-
-  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-  return true;
+  return copyCanvasToClipboard(canvas);
 }
 
 /**

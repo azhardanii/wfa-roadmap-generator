@@ -1,9 +1,10 @@
-// Gemini API Client with Multi-Model Fallback Chain & Defensive JSON Parsing
+// Gemini API Client via Server Proxy (/api/gemini) — Zero Credentials in Frontend
 
 const DEFAULT_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash'
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite'
 ];
 
 /**
@@ -106,30 +107,52 @@ function sanitizeRoadmapSchema(data) {
 }
 
 /**
- * Call Gemini API endpoint with model fallback
+ * Call backend /api/gemini proxy (handles primary/backup keys & 4-model fallback securely on server)
+ */
+async function callGeminiProxy({ prompt, temperature = 0.4, responseMimeType = 'application/json' }) {
+  const response = await fetch('/api/gemini', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      prompt,
+      temperature,
+      responseMimeType
+    })
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error || `HTTP ${response.status}: Gagal menghubungi layanan AI.`);
+  }
+
+  if (!data?.text) {
+    throw new Error('Respons AI kosong. Silakan coba kembali.');
+  }
+
+  return data;
+}
+
+/**
+ * Generate roadmap via secure server-side Gemini fallback chain
  */
 export async function generateRoadmapAI({
   goal,
   finishLine,
   detailLevel = 'standar',
-  timeframe = '',
-  apiKey,
-  modelChain = DEFAULT_MODELS
+  timeframe = ''
 }) {
   if (!goal?.trim() || !finishLine?.trim()) {
     throw new Error('Harap isi Tujuan dan Garis Finish terlebih dahulu.');
   }
 
-  // If no API Key is supplied, offer intelligent fallback simulation with high quality data
-  if (!apiKey || apiKey.trim() === '') {
-    return generateSmartMockRoadmap({ goal, finishLine, detailLevel, timeframe });
-  }
-
-  const modelsToTry = Array.isArray(modelChain) && modelChain.length > 0 
-    ? modelChain 
-    : DEFAULT_MODELS;
-
-  const targetStepsCount = detailLevel === 'ringkas' ? '5 langkah' : detailLevel === 'mendalam' ? '8 hingga 9 langkah' : '6 hingga 7 langkah';
+  const targetStepsCount =
+    detailLevel === 'ringkas'
+      ? '5 langkah'
+      : detailLevel === 'mendalam'
+      ? '8 hingga 9 langkah'
+      : '6 hingga 7 langkah';
 
   const systemInstruction = `Kamu adalah perencana langkah hidup dan strategi tujuan yang ramah, praktis, dan mudah dipahami siapa saja.
 Tugasmu adalah mengubah dua input pengguna ("Apa yang ingin dilakukan" dan "Seperti apa garis finish-nya") menjadi roadmap terstruktur yang jelas, realistis, membumi, dan bebas dari istilah teknis yang membingungkan jika topiknya bersifat umum.
@@ -167,93 +190,33 @@ ${timeframe ? `Target Jangka Waktu: ${timeframe}` : ''}
 
 Buat roadmap JSON sesuai instruksi sekarang.`;
 
-  let lastError = null;
+  const { text, modelUsed } = await callGeminiProxy({
+    prompt: `${systemInstruction}\n\n${userPrompt}`,
+    temperature: 0.4,
+    responseMimeType: 'application/json'
+  });
 
-  for (const model of modelsToTry) {
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
-      
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.4
-        }
-      };
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const status = response.status;
-        const errMsg = errorData?.error?.message || `HTTP ${status}`;
-        console.warn(`Model ${model} gagal (${status}): ${errMsg}. Mencoba model cadangan...`);
-        lastError = new Error(`Model ${model} error: ${errMsg}`);
-        continue; // Fallback to next model
-      }
-
-      const data = await response.json();
-      const generatedText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      if (!generatedText) {
-        console.warn(`Model ${model} mengembalikan respons kosong. Mencoba fallback...`);
-        lastError = new Error(`Model ${model} tidak mengembalikan teks.`);
-        continue;
-      }
-
-      const parsedRoadmap = parseDefensiveJSON(generatedText);
-      return {
-        roadmap: {
-          ...parsedRoadmap,
-          goal: goal.trim(),
-          finishLine: finishLine.trim(),
-          modelUsed: model,
-          startDate: new Date().toISOString().split('T')[0],
-        },
-        modelUsed: model
-      };
-    } catch (err) {
-      console.warn(`Error saat memanggil ${model}:`, err);
-      lastError = err;
-    }
-  }
-
-  // If all models in the fallback chain failed
-  throw new Error(
-    `Semua model (${modelsToTry.join(', ')}) gagal dijalankan. ${
-      lastError ? lastError.message : 'Silakan periksa API Key atau koneksi internet Anda.'
-    }`
-  );
+  const parsedRoadmap = parseDefensiveJSON(text);
+  return {
+    roadmap: {
+      ...parsedRoadmap,
+      goal: goal.trim(),
+      finishLine: finishLine.trim(),
+      modelUsed: modelUsed || DEFAULT_MODELS[0],
+      startDate: new Date().toISOString().split('T')[0]
+    },
+    modelUsed: modelUsed || DEFAULT_MODELS[0]
+  };
 }
 
 /**
- * AI Step Action: Expand step or Simplify step
+ * AI Step Action: Expand step, Simplify step, or Add tasks via secure server proxy
  */
 export async function refineStepWithAI({
   step,
-  action, // 'expand' | 'simplify' | 'add_tasks'
-  goal,
-  apiKey,
-  modelChain = DEFAULT_MODELS
+  action,
+  goal
 }) {
-  if (!apiKey) {
-    throw new Error('API Key diperlukan untuk menggunakan fitur AI per langkah.');
-  }
-
-  const model = modelChain[0] || 'gemini-2.5-flash';
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
-
   let instruction = '';
   if (action === 'expand') {
     instruction = `Pecah langkah berikut menjadi lebih detail dengan sub-tugas yang lebih spesifik, taktis, dan terurai. Pertahankan konteks tujuan umum: "${goal}".`;
@@ -281,22 +244,15 @@ Keluarkan HANYA JSON dengan format:
   ]
 }`;
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.3 }
-    })
+  const { text } = await callGeminiProxy({
+    prompt,
+    temperature: 0.3,
+    responseMimeType: 'application/json'
   });
 
-  if (!response.ok) {
-    throw new Error('Gagal memperbarui langkah dengan AI.');
-  }
-
-  const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  const parsed = JSON.parse(rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, ''));
+  const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const jsonText = cleaned.match(/\{[\s\S]*\}/)?.[0] || cleaned;
+  const parsed = JSON.parse(jsonText);
 
   return {
     ...step,
@@ -309,38 +265,6 @@ Keluarkan HANYA JSON dengan format:
       completed: false
     }))
   };
-}
-
-/**
- * Ping test to verify user's API Key
- */
-export async function testGeminiKey(apiKey, model = 'gemini-2.5-flash') {
-  if (!apiKey || apiKey.trim() === '') {
-    return { success: false, message: 'API Key tidak boleh kosong.' };
-  }
-
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: 'Ping! Jawab hanya kata "OK".' }] }]
-      })
-    });
-
-    if (response.ok) {
-      return { success: true, message: `Koneksi berhasil! Model ${model} aktif dan siap digunakan.` };
-    } else {
-      const errData = await response.json().catch(() => ({}));
-      return {
-        success: false,
-        message: errData?.error?.message || `HTTP ${response.status}: Gagal terhubung ke Gemini.`
-      };
-    }
-  } catch (err) {
-    return { success: false, message: err.message || 'Koneksi jaringan gagal.' };
-  }
 }
 
 /**

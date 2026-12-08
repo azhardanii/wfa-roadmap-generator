@@ -7,48 +7,86 @@
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
-  
+
   body {
-    font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, sans-serif;
+    background-color: #FAF5EA;
+    color: #10241D;
   }
 }
 
-/* Custom glassmorphism and crystal sphere styling inspired by reference design */
-.crystal-orb {
-  position: relative;
-  border-radius: 9999px;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95) 0%, rgba(195, 235, 225, 0.8) 25%, rgba(110, 195, 175, 0.6) 50%, rgba(22, 59, 48, 0.85) 85%, rgba(12, 34, 27, 0.95) 100%);
-  box-shadow: 
-    0 15px 35px -5px rgba(12, 34, 27, 0.45),
-    inset 0 -8px 20px rgba(12, 34, 27, 0.6),
-    inset 0 8px 18px rgba(255, 255, 255, 0.8),
-    0 0 45px rgba(95, 168, 142, 0.35);
-  backdrop-filter: blur(8px);
+/* Tactile studio craft mat & drafting paper surfaces */
+.paper-craft-bg {
+  background-color: #FAF5EA;
+  background-image:
+    radial-gradient(rgba(16, 36, 29, 0.08) 1.2px, transparent 1.2px),
+    radial-gradient(rgba(34, 160, 107, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px, 48px 48px;
+  background-position: 0 0, 12px 12px;
 }
 
-.crystal-orb::before {
-  content: '';
-  position: absolute;
-  top: 14%;
-  left: 20%;
-  width: 32%;
-  height: 22%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.1) 75%, transparent 100%);
-  transform: rotate(-30deg);
-  filter: blur(0.5px);
+.paper-sheet-grid {
+  background-color: #FFFDF7;
+  background-image:
+    linear-gradient(to right, rgba(16, 36, 29, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 36, 29, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
-.crystal-orb::after {
-  content: '';
-  position: absolute;
-  bottom: 18%;
-  right: 22%;
-  width: 25%;
-  height: 18%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(160, 235, 215, 0.6) 0%, rgba(95, 168, 142, 0.05) 80%, transparent 100%);
-  filter: blur(1px);
+/* Display typography */
+.font-display {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+}
+
+/* Tactile Papercraft Physical Button & Card Motion */
+.btn-press {
+  transition: transform 0.12s steps(2, end), box-shadow 0.12s steps(2, end), background-color 0.15s ease;
+}
+.btn-press:hover {
+  transform: translateY(-1px);
+}
+.btn-press:active {
+  transform: translateY(2px) scale(0.985);
+}
+
+.sm-press {
+  border: 2px solid #10241D;
+  box-shadow: 0 3px 0 0 #10241D;
+  transition: transform 0.1s steps(2, end), box-shadow 0.1s steps(2, end), background-color 0.15s ease;
+}
+.sm-press:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 4.5px 0 0 #10241D;
+}
+.sm-press:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow: 0 0 0 0 #10241D;
+}
+
+.sm-press-soft {
+  border: 2px solid rgba(16, 36, 29, 0.16);
+  box-shadow: 0 3px 0 0 rgba(16, 36, 29, 0.1);
+  transition: transform 0.12s steps(2, end), box-shadow 0.12s steps(2, end), border-color 0.15s ease;
+}
+.sm-press-soft:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: rgba(16, 36, 29, 0.45);
+  box-shadow: 0 4px 0 0 rgba(16, 36, 29, 0.16);
+}
+.sm-press-soft:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 0 rgba(16, 36, 29, 0.1);
+}
+
+.sm-card-tactile {
+  background-color: #FFFDF7;
+  border: 2px solid #10241D;
+  box-shadow: 0 4px 0 0 rgba(16, 36, 29, 0.12), 0 14px 28px -18px rgba(16, 36, 29, 0.35);
+}
+
+/* Custom checkbox pop */
+.custom-checkbox {
+  transition: transform 0.15s steps(3, end), background-color 0.15s ease, border-color 0.15s ease;
 }
 
 /* Smooth custom scrollbars */
@@ -62,44 +100,27 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(22, 59, 48, 0.18);
+  background: rgba(16, 36, 29, 0.2);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(22, 59, 48, 0.35);
-}
-
-/* Subtle ripple / button active press */
-.btn-press {
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
-}
-.btn-press:active {
-  transform: scale(0.97);
-}
-
-/* Checkbox smooth check animation */
-.custom-checkbox {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Display typography for roadmap titles, milestone numbers, and poster headers */
-.font-display {
-  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  background: rgba(16, 36, 29, 0.38);
 }
 
 /* Subtle dot-matrix background for interactive roadmap boards and poster canvases */
 .roadmap-grid-bg {
-  background-image: radial-gradient(rgba(22, 59, 48, 0.14) 1.25px, transparent 1.25px);
+  background-color: #FFFDF7;
+  background-image: radial-gradient(rgba(16, 36, 29, 0.16) 1.3px, transparent 1.3px);
   background-size: 22px 22px;
 }
 
 .roadmap-grid-bg-dark {
-  background-image: radial-gradient(rgba(148, 199, 179, 0.18) 1.25px, transparent 1.25px);
+  background-image: radial-gradient(rgba(181, 234, 208, 0.18) 1.25px, transparent 1.25px);
   background-size: 24px 24px;
 }
 
-/* Animated SVG flow stroke for active paths */
+/* Animated SVG flow stroke for active paths (stop-motion stepped cadence) */
 @keyframes roadmapFlowDash {
   to {
     stroke-dashoffset: -48;
@@ -108,13 +129,7 @@
 
 .roadmap-path-animated {
   stroke-dasharray: 8 8;
-  animation: roadmapFlowDash 2.2s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .roadmap-path-animated {
-    animation: none;
-  }
+  animation: roadmapFlowDash 1.8s linear infinite;
 }
 
 /* Hide scrollbars cleanly on horizontal step rail */
@@ -124,6 +139,311 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ==================== STOP-MOTION KEYFRAME SYSTEM ==================== */
+@keyframes smEnterPop {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.96) rotate(-0.8deg); }
+  35%  { opacity: 0.75; transform: translateY(-3px) scale(1.01) rotate(0.4deg); }
+  70%  { opacity: 1; transform: translateY(1px) scale(0.995) rotate(-0.2deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+@keyframes fadeIn {
+  0%   { opacity: 0; transform: scale(0.97); }
+  50%  { opacity: 0.9; transform: scale(1.01); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes smCardFrame {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  25% { transform: translateY(-2.5px) rotate(0.9deg); }
+  50% { transform: translateY(0px) rotate(-0.5deg); }
+  75% { transform: translateY(-3px) rotate(1.1deg); }
+}
+
+@keyframes smStickerBob {
+  0%, 100% { transform: translateY(0px) rotate(-1.8deg); }
+  50% { transform: translateY(-3px) rotate(1.8deg); }
+}
+
+@keyframes smPathStep {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -24; }
+}
+
+@keyframes smTravelerHop {
+  0%   { transform: translate(22px, 68px) scale(1); }
+  14%  { transform: translate(36px, 50px) scale(1.18, 0.88); }
+  28%  { transform: translate(54px, 56px) scale(0.95, 1.08); }
+  42%  { transform: translate(71px, 38px) scale(1.18, 0.88); }
+  56%  { transform: translate(88px, 42px) scale(0.95, 1.08); }
+  70%  { transform: translate(103px, 26px) scale(1.2, 0.86); }
+  84%  { transform: translate(114px, 25px) scale(1.06, 1.06); }
+  94%  { transform: translate(114px, 25px) scale(1); }
+}
+
+@keyframes smPinPulse1 {
+  0%, 12% { transform: scale(1.2) translateY(-2px); }
+  20%, 100% { transform: scale(1) translateY(0px); }
+}
+
+@keyframes smPinPulse2 {
+  0%, 24% { transform: scale(1) translateY(0px); }
+  28%, 40% { transform: scale(1.22) translateY(-2.5px); }
+  48%, 100% { transform: scale(1) translateY(0px); }
+}
+
+@keyframes smPinPulse3 {
+  0%, 52% { transform: scale(1) translateY(0px); }
+  56%, 68% { transform: scale(1.22) translateY(-2.5px); }
+  76%, 100% { transform: scale(1) translateY(0px); }
+}
+
+@keyframes smFlagWave {
+  0%, 100% { transform: rotate(0deg) skewY(0deg) scaleX(1); }
+  25% { transform: rotate(-5deg) skewY(-6deg) scaleX(0.94); }
+  50% { transform: rotate(3deg) skewY(5deg) scaleX(1.04); }
+  75% { transform: rotate(-3deg) skewY(-4deg) scaleX(0.97); }
+}
+
+@keyframes smSparkPop {
+  0%, 68% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  74% { opacity: 1; transform: scale(1.25) rotate(18deg); }
+  86% { opacity: 0.9; transform: scale(0.95) rotate(-8deg); }
+  96%, 100% { opacity: 0; transform: scale(0.5) rotate(12deg); }
+}
+
+@keyframes smHeaderDot {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  33% { transform: translate(5px, -3px) scale(1.15); }
+  66% { transform: translate(10px, -6px) scale(1.05); }
+}
+
+@keyframes smBeacon {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.72; }
+}
+
+@keyframes smCheckStamp {
+  0% { transform: scale(0.75) rotate(-10deg); }
+  50% { transform: scale(1.2) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes smCraftBounce {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-6px) rotate(3deg); }
+}
+
+.sm-enter {
+  animation: smEnterPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sm-card-frame {
+  animation: smCardFrame 3.2s ease-in-out infinite;
+}
+
+.sm-sticker-bob {
+  animation: smStickerBob 2.4s ease-in-out infinite;
+}
+
+.sm-path-step {
+  animation: smPathStep 1.6s linear infinite;
+}
+
+.sm-traveler {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: smTravelerHop 3.2s ease-in-out infinite;
+}
+
+@keyframes smTravelerHopWide {
+  0%   { transform: translate(60px, 102px) scale(1); }
+  14%  { transform: translate(110px, 78px) scale(1.18, 0.88); }
+  28%  { transform: translate(180px, 78px) scale(0.95, 1.08); }
+  42%  { transform: translate(240px, 60px) scale(1.18, 0.88); }
+  56%  { transform: translate(320px, 60px) scale(0.95, 1.08); }
+  70%  { transform: translate(400px, 38px) scale(1.2, 0.86); }
+  84%  { transform: translate(460px, 38px) scale(1.06, 1.06); }
+  94%  { transform: translate(580px, 18px) scale(1); }
+}
+
+.sm-traveler-wide {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: smTravelerHopWide 3.6s ease-in-out infinite;
+}
+
+.sm-pin-1 {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: smPinPulse1 3.2s ease-in-out infinite;
+}
+
+.sm-pin-2 {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: smPinPulse2 3.2s ease-in-out infinite;
+}
+
+.sm-pin-3 {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: smPinPulse3 3.2s ease-in-out infinite;
+}
+
+.sm-flag {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: smFlagWave 1.2s ease-in-out infinite;
+}
+
+.sm-spark-a {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: smSparkPop 3.2s ease-out infinite;
+}
+
+.sm-spark-b {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: smSparkPop 3.2s ease-out infinite 0.15s;
+}
+
+.sm-header-dot {
+  animation: smHeaderDot 2.4s ease-in-out infinite;
+}
+
+.sm-beacon {
+  animation: smBeacon 1.4s ease-in-out infinite;
+}
+
+.sm-check-stamp {
+  animation: smCheckStamp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sm-craft-bounce {
+  animation: smCraftBounce 1.2s ease-in-out infinite;
+}
+
+/* ================== SMOOTH INTERACTIVE SYSTEM (sm-live-*) ==================
+   Second, deliberately distinct animation language from the sm-* claymation
+   system above: real cubic-bezier easing for hover feedback, panel/list
+   entrances, and state-change pops. Never mix sm-live-* timing into the
+   steps()-based idle loops above, and vice versa. */
+
+.sm-live-fade {
+  transition: background-color 0.18s cubic-bezier(0.33, 1, 0.68, 1),
+              color 0.18s cubic-bezier(0.33, 1, 0.68, 1),
+              border-color 0.18s cubic-bezier(0.33, 1, 0.68, 1),
+              fill 0.18s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes smLiveSlideIn {
+  0%   { opacity: 0; transform: translateX(32px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.sm-live-slide-in {
+  animation: smLiveSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes smLiveRise {
+  0%   { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.sm-live-rise {
+  animation: smLiveRise 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sm-live-rise-list > * {
+  animation: smLiveRise 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sm-live-rise-list > *:nth-child(1) { animation-delay: 0ms; }
+.sm-live-rise-list > *:nth-child(2) { animation-delay: 55ms; }
+.sm-live-rise-list > *:nth-child(3) { animation-delay: 110ms; }
+.sm-live-rise-list > *:nth-child(4) { animation-delay: 165ms; }
+.sm-live-rise-list > *:nth-child(5) { animation-delay: 220ms; }
+.sm-live-rise-list > *:nth-child(6) { animation-delay: 275ms; }
+.sm-live-rise-list > *:nth-child(7) { animation-delay: 330ms; }
+.sm-live-rise-list > *:nth-child(8) { animation-delay: 385ms; }
+.sm-live-rise-list > *:nth-child(9) { animation-delay: 440ms; }
+.sm-live-rise-list > *:nth-child(n+10) { animation-delay: 480ms; }
+
+@keyframes smLivePop {
+  0%   { opacity: 0; transform: scale(0.85) translateY(4px); }
+  60%  { opacity: 1; transform: scale(1.04) translateY(-1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.sm-live-pop {
+  animation: smLivePop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes smLiveIconShake {
+  0%   { opacity: 0; transform: scale(0.5) rotate(0deg); }
+  40%  { opacity: 1; transform: scale(1.15) rotate(-8deg); }
+  60%  { transform: scale(1.05) rotate(6deg); }
+  80%  { transform: scale(1) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.sm-live-icon-shake {
+  animation: smLiveIconShake 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sm-live-node {
+  transition: transform 0.18s cubic-bezier(0.33, 1, 0.68, 1), filter 0.18s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.sm-live-node:hover {
+  transform: scale(1.12);
+  filter: brightness(1.08);
+}
+
+.sm-live-ring {
+  transition: stroke-dashoffset 0.4s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes smChipPulse {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.04); }
+}
+.sm-chip-pulse {
+  animation: smChipPulse 2.4s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roadmap-path-animated,
+  .sm-enter,
+  .animate-fadeIn,
+  .sm-card-frame,
+  .sm-sticker-bob,
+  .sm-traveler,
+  .sm-traveler-wide,
+  .sm-pin-1,
+  .sm-pin-2,
+  .sm-pin-3,
+  .sm-flag,
+  .sm-spark-a,
+  .sm-spark-b,
+  .sm-path-step,
+  .sm-header-dot,
+  .sm-beacon,
+  .sm-check-stamp,
+  .sm-craft-bounce,
+  .sm-chip-pulse {
+    animation: none !important;
+  }
+
+  .sm-live-slide-in,
+  .sm-live-rise,
+  .sm-live-rise-list > *,
+  .sm-live-pop,
+  .sm-live-icon-shake {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+  }
 }
 
 /* Fix html2canvas FontMetrics baseline measurement broken by Tailwind img { display: block } */
@@ -143,4 +463,3 @@ body > div[style*="visibility: hidden"] > img {
   font-kerning: normal !important;
   -webkit-font-smoothing: antialiased;
 }
-
