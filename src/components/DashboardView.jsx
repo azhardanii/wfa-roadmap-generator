@@ -401,6 +401,15 @@ export default function DashboardView({
 
   return (
     <div className="space-y-5 sm:space-y-6 pb-6">
+      <GettingStarted
+        items={items}
+        onNewVision={onNewVision}
+        onNewRoadmap={onNewRoadmap}
+        onOpenItem={onOpenItem}
+        onNavigate={onNavigate}
+        onOpenCalendar={() => onOpenCalendar(today)}
+      />
+
       {/* HERO */}
       <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 sm:min-h-[270px] flex flex-col justify-between gap-4 sm:gap-6">
         <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" aria-hidden="true" />
@@ -466,15 +475,6 @@ export default function DashboardView({
           </div>
         </div>
       </section>
-
-      <GettingStarted
-        items={items}
-        onNewVision={onNewVision}
-        onNewRoadmap={onNewRoadmap}
-        onOpenItem={onOpenItem}
-        onNavigate={onNavigate}
-        onOpenCalendar={() => onOpenCalendar(today)}
-      />
 
       {/* STATS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
