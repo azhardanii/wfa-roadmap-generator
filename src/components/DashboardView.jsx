@@ -402,26 +402,42 @@ export default function DashboardView({
   return (
     <div className="space-y-5 sm:space-y-6 pb-6">
       {/* HERO */}
-      <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 min-h-[250px] sm:min-h-[270px]">
+      <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 sm:min-h-[270px] flex flex-col justify-between gap-4 sm:gap-6">
         <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" aria-hidden="true" />
         <div className="absolute -top-20 -right-10 w-72 h-72 rounded-full bg-leaf-400/20 blur-3xl pointer-events-none" aria-hidden="true" />
         {/* Animated journey map (same scene as the "Buat roadmap" header) as the card background */}
         {/* Full-width journey scene at its natural ratio (never cropped), fading in smoothly from the left */}
-        <div
-          className="absolute inset-x-0 bottom-0 pointer-events-none"
-          style={{
+        {/* Tablet/desktop: full width at natural ratio */}
+        <div className="hidden sm:block absolute inset-x-0 bottom-0 pointer-events-none" style={{
             WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.9) 75%, #000 100%)',
             maskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.9) 75%, #000 100%)'
-          }}
-          aria-hidden="true"
-        >
+          }} aria-hidden="true">
           <OrbVisual size="banner" fit="width" showSun={false} className="w-full" />
         </div>
 
-        <div className="relative max-w-2xl [text-shadow:0_1px_10px_rgba(8,28,21,0.85)]">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-marigold-300">{longDate(today)}</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-tight mt-1">{greeting()}!</h1>
-          <p className="inline-block text-sm sm:text-base text-white font-semibold mt-2.5 px-3 py-1.5 rounded-xl bg-pine-950/70 backdrop-blur-sm border border-white/10">
+        {/* Top: date + greeting */}
+        <div className="relative [text-shadow:0_1px_10px_rgba(8,28,21,0.85)]">
+          <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.2em] text-marigold-300">{longDate(today)}</p>
+          <h1 className="font-display text-[28px] sm:text-4xl font-extrabold leading-tight mt-1">{greeting()}!</h1>
+        </div>
+
+        {/* Phones: the scene gets its own band between greeting and actions, so nothing covers it */}
+        <div
+          className="sm:hidden relative -mx-5 -my-2 h-36 pointer-events-none"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.35) 22%, #000 60%), linear-gradient(to bottom, #000 70%, transparent 100%)',
+            WebkitMaskComposite: 'source-in',
+            maskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.35) 22%, #000 60%), linear-gradient(to bottom, #000 70%, transparent 100%)',
+            maskComposite: 'intersect'
+          }}
+          aria-hidden="true"
+        >
+          <OrbVisual size="banner" fit="cover" showSun={false} className="w-full h-full" />
+        </div>
+
+        {/* Bottom: status line + actions (same type size) */}
+        <div className="relative flex flex-col items-start gap-2.5 max-w-full sm:max-w-2xl">
+          <p className="max-w-full text-xs sm:text-sm text-white font-bold leading-snug px-3.5 py-2 rounded-2xl bg-pine-950/70 backdrop-blur-sm border border-white/10">
             {data.events.length === 0
               ? 'Atur jangka waktu di roadmap-mu, lalu tugas harianmu muncul di sini otomatis.'
               : pendingToday
@@ -430,12 +446,12 @@ export default function DashboardView({
               ? `Tugas hari ini beres. Masih ada ${data.overdue.length} tugas terlambat untuk dikejar.`
               : 'Tugas hari ini sudah beres. Mantap!'}
           </p>
-          <div className="flex flex-wrap gap-2 mt-4">
+          <div className="flex flex-wrap gap-2 max-w-full">
             {lastRoadmap && (
               <button
                 type="button"
                 onClick={() => onOpenItem(lastRoadmap.id)}
-                className="sm-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold max-w-full"
+                className="sm-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs sm:text-sm font-bold leading-snug max-w-full"
               >
                 <MapIcon className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Lanjutkan: {lastRoadmap.title}</span>
@@ -443,7 +459,7 @@ export default function DashboardView({
               </button>
             )}
             {runningJobs > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-leaf-700/60 border border-leaf-300/40 text-[11px] font-extrabold">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-leaf-700/70 border border-leaf-300/40 text-xs sm:text-sm font-bold">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> {runningJobs} roadmap sedang dibuat
               </span>
             )}
