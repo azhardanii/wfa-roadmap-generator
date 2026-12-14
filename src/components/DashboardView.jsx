@@ -406,16 +406,22 @@ export default function DashboardView({
         <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" aria-hidden="true" />
         <div className="absolute -top-20 -right-10 w-72 h-72 rounded-full bg-leaf-400/20 blur-3xl pointer-events-none" aria-hidden="true" />
         {/* Animated journey map (same scene as the "Buat roadmap" header) as the card background */}
-        <div className="absolute right-0 bottom-0 w-full h-[34%] sm:h-[60%] lg:h-[66%] pointer-events-none" aria-hidden="true">
-          <OrbVisual size="banner" fit="corner" className="w-full h-full" />
+        {/* Full-width journey scene at its natural ratio (never cropped), fading in smoothly from the left */}
+        <div
+          className="absolute inset-x-0 bottom-0 pointer-events-none"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.9) 75%, #000 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.15) 25%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.9) 75%, #000 100%)'
+          }}
+          aria-hidden="true"
+        >
+          <OrbVisual size="banner" fit="width" showSun={false} className="w-full" />
         </div>
-        {/* Keeps the text readable where it meets the scene */}
-        <div className="absolute inset-0 bg-gradient-to-r from-pine-950/80 via-pine-950/20 to-transparent pointer-events-none" aria-hidden="true" />
 
-        <div className="relative max-w-2xl">
+        <div className="relative max-w-2xl [text-shadow:0_1px_10px_rgba(8,28,21,0.85)]">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-marigold-300">{longDate(today)}</p>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-tight mt-1">{greeting()}!</h1>
-          <p className="text-sm sm:text-base text-paper-100/90 font-medium mt-2">
+          <p className="inline-block text-sm sm:text-base text-white font-semibold mt-2.5 px-3 py-1.5 rounded-xl bg-pine-950/70 backdrop-blur-sm border border-white/10">
             {data.events.length === 0
               ? 'Atur jangka waktu di roadmap-mu, lalu tugas harianmu muncul di sini otomatis.'
               : pendingToday
@@ -436,13 +442,6 @@ export default function DashboardView({
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onOpenCalendar(today)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/12 hover:bg-white/20 border border-white/20 text-xs font-extrabold"
-            >
-              <CalendarDays className="w-3.5 h-3.5" /> Lihat kalender
-            </button>
             {runningJobs > 0 && (
               <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-leaf-700/60 border border-leaf-300/40 text-[11px] font-extrabold">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> {runningJobs} roadmap sedang dibuat

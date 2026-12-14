@@ -1,8 +1,23 @@
-import React, { useMemo } from 'react';
-import { Check, ArrowRight, Sparkles, Map as MapIcon, CalendarDays, CheckSquare, BarChart3 } from 'lucide-react';
+import React, { useEffect, useMemo } from 'react';
+import { Check, ArrowRight } from 'lucide-react';
 import { isValidTimeframe } from '../services/timeframe';
 
 const DEMO_ID = 'demo-sehat-90-hari';
+const GUIDE_KEY = 'jalur_guide_state'; // 'active' once shown, 'done' after all steps
+const readGuide = () => {
+  try {
+    return localStorage.getItem(GUIDE_KEY);
+  } catch {
+    return null;
+  }
+};
+const writeGuide = (v) => {
+  try {
+    localStorage.setItem(GUIDE_KEY, v);
+  } catch {
+    // ignore
+  }
+};
 
 /**
  * First-run guide on the dashboard. Shown while the user has no vision board or no roadmap
@@ -29,61 +44,65 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
     };
   }, [items]);
 
-  if (state.hasVision && state.hasRoadmap) return null;
+  const allDone = state.hasVision && state.hasRoadmap && state.hasDated && state.hasDone && state.hasInsight;
+  const guideState = readGuide();
+  // Shown to new users (no vision or no roadmap yet) and kept until all five steps are done.
+  const visible = !allDone && guideState !== 'done' && (guideState === 'active' || !state.hasVision || !state.hasRoadmap);
+
+  useEffect(() => {
+    if (allDone) {
+      if (readGuide() === 'active') writeGuide('done');
+    } else if (visible && readGuide() !== 'active') writeGuide('active');
+  }, [allDone, visible]);
+
+  if (!visible) return null;
 
   const firstVision = state.visions[0];
   const steps = [
     {
       key: 'vision',
-      icon: Sparkles,
       emoji: '🌈',
-      title: 'Tulis impianmu di vision board',
-      desc: 'Mulai dari gambaran besar: apa yang ingin kamu capai tahun ini, per area hidup (karier, kesehatan, keuangan, dll). Wizard akan memandumu langkah demi langkah.',
+      title: 'Tulis impianmu',
+      desc: 'Apa saja yang ingin kamu capai tahun ini?',
       done: state.hasVision,
       actions: state.hasVision
-        ? [{ label: 'Buka vision board', onClick: () => onOpenItem(firstVision.id) }]
-        : [{ label: 'Buat vision board', primary: true, onClick: onNewVision }]
+        ? [{ label: 'Lihat impian', onClick: () => onOpenItem(firstVision.id) }]
+        : [{ label: 'Mulai tulis', primary: true, onClick: onNewVision }]
     },
     {
       key: 'roadmap',
-      icon: MapIcon,
       emoji: '🗺️',
-      title: 'Ubah impian jadi roadmap',
-      desc: state.hasVision
-        ? 'Di vision board, klik "Generate Roadmap": AI menyusun fase dan tugas harian untuk tiap impian, sekaligus menyimpannya di satu folder.'
-        : 'Punya satu target yang jelas? Buat roadmap langsung: tulis tujuan, pilih jangka waktu, AI menyusun fase dan tugasnya.',
+      title: 'Buat rencananya',
+      desc: 'AI memecah impianmu jadi langkah-langkah kecil.',
       done: state.hasRoadmap,
       actions: state.hasVision
         ? [
-            { label: 'Generate dari vision', primary: true, onClick: () => onOpenItem(firstVision.id) },
-            { label: 'Roadmap manual', onClick: onNewRoadmap }
+            { label: 'Buat dari impian', primary: true, onClick: () => onOpenItem(firstVision.id) },
+            { label: 'Buat sendiri', onClick: onNewRoadmap }
           ]
-        : [{ label: 'Buat roadmap', primary: !state.hasRoadmap && state.hasVision, onClick: onNewRoadmap }]
+        : [{ label: 'Buat rencana', onClick: onNewRoadmap }]
     },
     {
       key: 'calendar',
-      icon: CalendarDays,
       emoji: '📅',
-      title: 'Cek jadwal di kalender',
-      desc: 'Setiap tugas otomatis dapat tanggal dari jangka waktu roadmap. Kalau ada yang terlalu padat, ubah durasinya di kalender atau di kartu tugas.',
+      title: 'Lihat jadwalmu',
+      desc: 'Cek tugas yang perlu dikerjakan tiap hari.',
       done: state.hasDated,
       actions: [{ label: 'Buka kalender', onClick: onOpenCalendar }]
     },
     {
       key: 'task',
-      icon: CheckSquare,
       emoji: '✅',
-      title: 'Centang tugas pertamamu',
-      desc: 'Agenda hari ini ada di Beranda. Centang tugas yang selesai: progres, streak, dan status jadwal ikut terupdate, dan impian tercentang sendiri saat roadmap-nya tuntas.',
+      title: 'Kerjakan tugas pertama',
+      desc: 'Centang tugas yang sudah selesai.',
       done: state.hasDone,
-      actions: []
+      actions: [{ label: 'Tugas hari ini', onClick: onOpenCalendar }]
     },
     {
       key: 'insight',
-      icon: BarChart3,
       emoji: '🔮',
-      title: 'Minta insight AI',
-      desc: 'Setelah ada progres, buka Insight untuk ringkasan kebiasaan dan prediksi pola, atau "Evaluasi Roadmap" di vision board.',
+      title: 'Lihat kemajuanmu',
+      desc: 'Dapatkan saran dari AI.',
       done: state.hasInsight,
       actions: [{ label: 'Buka Insight', onClick: () => onNavigate('insights') }]
     }
@@ -97,11 +116,8 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
       <div className="relative flex flex-wrap items-end justify-between gap-3 mb-4">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-leaf-700">Mulai dari sini</p>
-          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-ink-900 leading-tight mt-0.5">Panduan langkah pertama</h2>
-          <p className="text-xs font-semibold text-ink-500 mt-1">
-            Alurnya: Impian → Roadmap → Kalender → Centang tugas → Insight.
-            {state.demo && !state.hasRoadmap && ' Roadmap contoh "Hidup Lebih Sehat" boleh dipakai untuk coba-coba.'}
-          </p>
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-ink-900 leading-tight mt-0.5">Yuk, mulai!</h2>
+          <p className="text-xs font-semibold text-ink-500 mt-1">Ikuti 5 langkah ini, satu per satu.</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-28 h-2.5 rounded-full bg-paper-200 border border-ink-900/15 overflow-hidden">
@@ -129,21 +145,26 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
             >
               <div className="flex md:items-center gap-2 shrink-0">
                 <span
-                  className={`relative w-10 h-10 rounded-2xl border-2 border-ink-900 flex items-center justify-center text-lg ${
-                    s.done ? 'bg-leaf-400' : current ? 'bg-marigold-300' : 'bg-paper-100'
+                  className={`relative w-10 h-10 rounded-2xl border-2 border-ink-900 flex items-center justify-center text-lg shadow-edge-sm ${
+                    s.done ? 'bg-leaf-300' : current ? 'bg-marigold-300' : 'bg-paper-100'
                   }`}
                 >
-                  {s.done ? <Check className="w-5 h-5 text-ink-900 sm-check-stamp" /> : <span className={current ? 'sm-sticker-bob inline-block' : ''}>{s.emoji}</span>}
+                  <span className={current ? 'sm-sticker-bob inline-block' : ''}>{s.emoji}</span>
+                  {s.done && (
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-leaf-700 border-2 border-white flex items-center justify-center sm-check-stamp">
+                      <Check className="w-3 h-3 text-white stroke-[3]" />
+                    </span>
+                  )}
                   {current && <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-coral-500 border-2 border-white sm-beacon" />}
                 </span>
-                <span className="hidden md:inline text-[10px] font-extrabold uppercase tracking-wider text-ink-400">Langkah {i + 1}</span>
+                <span className={`hidden md:inline text-[10px] font-extrabold uppercase tracking-wider ${s.done ? 'text-leaf-700' : 'text-ink-400'}`}>{s.done ? 'Selesai' : `Langkah ${i + 1}`}</span>
               </div>
               <div className="min-w-0 flex-1 flex flex-col">
-                <p className={`text-sm font-extrabold leading-snug ${s.done ? 'text-ink-500 line-through decoration-leaf-600' : 'text-ink-900'}`}>
+                <p className={`text-sm font-extrabold leading-snug ${s.done ? 'text-ink-600' : 'text-ink-900'}`}>
                   <span className="md:hidden text-ink-400 mr-1">{i + 1}.</span>
                   {s.title}
                 </p>
-                {!s.done && <p className="text-[11px] font-semibold text-ink-600 leading-snug mt-1">{s.desc}</p>}
+                <p className="text-[11px] font-semibold text-ink-500 leading-snug mt-1">{s.done ? 'Sudah beres 👍' : s.desc}</p>
                 {!s.done && s.actions.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2.5 md:mt-auto md:pt-2.5">
                     {s.actions.map((a) => (

@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 
-export default function OrbVisual({ size = 'md', className = '', fit = 'contain' }) {
+export default function OrbVisual({ size = 'md', className = '', fit = 'contain', showSun = true }) {
   const uid = useId().replace(/:/g, '');
   const mapGradId = `jalur-map-${uid}`;
   const hillGradId = `jalur-hill-${uid}`;
@@ -37,8 +37,8 @@ export default function OrbVisual({ size = 'md', className = '', fit = 'contain'
           viewBox="0 0 640 150"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          preserveAspectRatio={fit === 'cover' ? 'xMaxYMax slice' : fit === 'corner' ? 'xMaxYMax meet' : 'xMidYMid meet'}
-          className={fit !== 'contain' ? 'w-full h-full' : `${sizeConfig.box} w-full h-full`}
+          preserveAspectRatio={fit === 'cover' ? 'xMaxYMax slice' : fit === 'corner' || fit === 'width' ? 'xMaxYMax meet' : 'xMidYMid meet'}
+          className={fit === 'width' ? 'block w-full h-auto' : fit !== 'contain' ? 'w-full h-full' : `${sizeConfig.box} w-full h-full`}
           aria-hidden="true"
         >
           <defs>
@@ -54,7 +54,7 @@ export default function OrbVisual({ size = 'md', className = '', fit = 'contain'
           </defs>
 
           {/* Sun / Horizon Sticker */}
-          <circle cx="48" cy="34" r="16" fill="#FFE29A" stroke="#10241D" strokeOpacity="0.18" strokeWidth="1.4" />
+          {showSun && <circle cx="48" cy="34" r="16" fill="#FFE29A" stroke="#10241D" strokeOpacity="0.18" strokeWidth="1.4" />}
 
           {/* Layered paper-cutout terrain hills */}
           <path d="M0 118 Q 160 92, 320 112 T 640 92 L 640 150 L 0 150 Z" fill="#CEE9D9" />
