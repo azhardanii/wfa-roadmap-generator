@@ -236,7 +236,6 @@ export function ProgressTerrainGauge({
   currentFocusStepId = null,
   onSelectStep
 }) {
-  const count = Math.max(steps.length, 2);
   const width = 620;
   const height = 104;
 
@@ -266,22 +265,10 @@ export function ProgressTerrainGauge({
 
   return (
     <div className="mt-4 rounded-2xl bg-pine-950/65 border-2 border-white/15 p-3 sm:p-4 backdrop-blur-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-leaf-300 flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-marigold-300 shrink-0" />
-          <span>Peta Progres Perjalanan ({count} Pos)</span>
-        </span>
-        <span className="text-[11px] font-bold text-paper-100/80">
-          {progressPercentage === 100
-            ? 'Semua Pos Tercapai!'
-            : 'Klik pos mana saja untuk melihat tahapnya'}
-        </span>
-      </div>
-
       <div className="w-full">
         <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-28 block overflow-visible"
+          viewBox={`0 -26 ${width} ${height + 26}`}
+          className="w-full h-auto max-h-36 block overflow-visible"
           role="img"
           aria-label="Visualisasi jalur progres milestone"
         >
@@ -366,11 +353,13 @@ export function ProgressTerrainGauge({
 
           {/* Bouncing Traveler Badge over current focus node */}
           {nodes.length > 0 && (
-            <g transform={`translate(${travelerNode.x}, ${travelerNode.y - 22})`} className="sm-sticker-bob pointer-events-none">
-              <rect x="-18" y="-11" width="36" height="15" rx="7.5" fill="#F08060" stroke="#10241D" strokeWidth="1.6" />
-              <text x="0" y="-1" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#FFFFFF">
+            <g transform={`translate(${travelerNode.x}, ${travelerNode.y - 26})`} className="pointer-events-none">
+              <g className="sm-sticker-bob" style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+              <rect x="-31" y="-12" width="62" height="22" rx="7" fill="#F08060" stroke="#10241D" strokeWidth="2" />
+              <text x="0" y="3.6" textAnchor="middle" fontSize="11" fontWeight="900" letterSpacing="0.6" fill="#FFFFFF">
                 {progressPercentage === 100 ? 'JUARA' : 'POSISI'}
               </text>
+              </g>
             </g>
           )}
         </svg>

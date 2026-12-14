@@ -1,25 +1,54 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Header from './components/Header';
 import RoadmapForm from './components/RoadmapForm';
 import RoadmapView from './components/RoadmapView';
 import ExportPreviewModal from './components/ExportPreviewModal';
-import HistoryDrawer from './components/HistoryDrawer';
+import LibraryDrawer from './components/LibraryDrawer';
 import DeleteConfirmModal from './components/DeleteConfirmModal';
 import FeedbackModal from './components/FeedbackModal';
+import VisionWizard from './components/VisionWizard';
+import VisionBoardView from './components/VisionBoardView';
+import GlobalInsightView from './components/GlobalInsightView';
+import VisionRoadmapFlow from './components/VisionRoadmapFlow';
+import DashboardView from './components/DashboardView';
+import CalendarView from './components/CalendarView';
+import RoadmapQueuePanel from './components/RoadmapQueuePanel';
+import LibraryListView from './components/LibraryListView';
+import ActivityLogView from './components/ActivityLogView';
+import { useRoadmapQueue } from './hooks/useRoadmapQueue';
 import { DioramaLoadingScene } from './components/StopMotionWidgets';
-import { MessageSquareHeart } from 'lucide-react';
+import { MessageSquareHeart, Loader2, ArrowLeft } from 'lucide-react';
+import { exportAllDataAsJSON, INITIAL_DEMO_ROADMAP } from './services/storage';
 import {
-  getStoredRoadmap,
-  saveActiveRoadmap,
-  getRoadmapHistory,
-  deleteRoadmapFromHistory,
-  exportAllDataAsJSON,
-  INITIAL_DEMO_ROADMAP
-} from './services/storage';
+  migrateFromLocalStorage,
+  listItems,
+  listFolders,
+  getItem,
+  saveItem,
+  deleteItem,
+  duplicateItem,
+  moveItem,
+  createFolder,
+  renameFolder,
+  deleteFolder,
+  moveFolder,
+  summarizeItem,
+  getActiveId,
+  setActiveId,
+  getImage
+} from './services/library';
+import { logActivity, diffRoadmapProgress, diffRoadmapEdits, diffVisionEdits, logAppOpened } from './services/activity';
 import { generateRoadmapAI, refineStepWithAI } from './services/gemini';
+import { getPhaseInsight, getVisionInsight, getVisionRoadmapsInsight, summarizeRoadmapForAI } from './services/insights';
+import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals } from './services/visionRoadmap';
+import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe } from './services/timeframe';
+import { createEmptyVision, AREA_LABELS } from './services/visionImageGen';
+import { blobToBase64 } from './services/imageCompress';
+import { makeId } from './services/db';
 
 const FEEDBACK_META_KEY = 'jalur_feedback_meta';
 const FEEDBACK_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days between dismissed auto-prompts
+const MAX_INSIGHT_PHOTOS = 4;
 
 function readFeedbackMeta() {
   try {
@@ -38,14 +67,74 @@ function writeFeedbackMeta(patch) {
   }
 }
 
+const isStepDone = (s) => (s.tasks?.length || 0) > 0 && s.tasks.every((t) => t.completed);
+const isRoadmapComplete = (r) => {
+  const tasks = (r?.steps || []).flatMap((s) => s.tasks || []);
+  return tasks.length > 0 && tasks.every((t) => t.completed);
+};
+
+/** Vision goals linked to a roadmap follow it: 100% done = achieved, otherwise open again. */
+function syncBoardGoals(board, roadmapsById) {
+  let changed = false;
+  const events = [];
+  const areas = (board.areas || []).map((a) => ({
+    ...a,
+    goals: (a.goals || []).map((g) => {
+      const r = g.roadmapId ? roadmapsById.get(g.roadmapId) : null;
+      if (!r || (g.period || 'mendatang') === 'lalu') return g;
+      const done = isRoadmapComplete(r);
+      if (done && g.status !== 'tercapai') {
+        changed = true;
+        events.push({ type: 'vision_goal_achieved', meta: { goal: g.text, title: board.title, roadmap: r.title } });
+        return { ...g, status: 'tercapai', achievedAt: new Date().toISOString() };
+      }
+      if (!done && g.status === 'tercapai') {
+        changed = true;
+        events.push({ type: 'vision_goal_reopened', meta: { goal: g.text, title: board.title } });
+        const { achievedAt, ...rest } = g;
+        return { ...rest, status: 'rencana' };
+      }
+      return g;
+    })
+  }));
+  return { board: changed ? { ...board, areas } : board, changed, events };
+}
+
+// The library drawer owns folder placement; documents saved from the editors keep their folder.
+const persistDoc = (doc) => {
+  const { folderId, ...rest } = doc;
+  return saveItem(rest).catch((e) => console.error('Gagal menyimpan:', e));
+};
+
+function BackLink({ label, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group mb-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold text-ink-600 hover:text-ink-900 hover:bg-paper-200/80 transition-colors"
+    >
+      <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" /> {label}
+    </button>
+  );
+}
+
 export default function App() {
-  const [activeRoadmap, setActiveRoadmap] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [viewMode, setViewMode] = useState('roadmap'); // 'roadmap' | 'form'
+  const [ready, setReady] = useState(false);
+  const [activeItem, setActiveItem] = useState(null);
+  const [librarySummaries, setLibrarySummaries] = useState([]);
+  const [libraryItems, setLibraryItems] = useState([]);
+  const [calendarFocus, setCalendarFocus] = useState(null); // { date, nonce }
+  const [folders, setFolders] = useState([]);
+  const [viewMode, setViewMode] = useState('dashboard'); // 'dashboard' | 'roadmap' | 'form' | 'vision' | 'vision-wizard' | 'calendar' | 'insights'
   const [isLoading, setIsLoading] = useState(false);
   const [generatingGoal, setGeneratingGoal] = useState('');
   const [isRefining, setIsRefining] = useState(false);
   const [apiError, setApiError] = useState('');
+  const [formPrefill, setFormPrefill] = useState(null);
+  const [insightRefreshKey, setInsightRefreshKey] = useState(0);
+  const [roadmapFlow, setRoadmapFlow] = useState(null); // { boardId, goalIds|null, nonce }
+  const [openFolderRequest, setOpenFolderRequest] = useState(null);
+  const [activityKey, setActivityKey] = useState(0);
 
   // Modals state
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -63,6 +152,11 @@ export default function App() {
 
   const autoFeedbackTriggeredRef = useRef(false);
   const feedbackTimerRef = useRef(null);
+  const activeRef = useRef(null);
+
+  useEffect(() => {
+    activeRef.current = activeItem;
+  }, [activeItem]);
 
   // Clean up pending feedback timer on unmount
   useEffect(() => {
@@ -85,31 +179,94 @@ export default function App() {
     }, delayMs);
   };
 
-  // Load initial data on mount
-  useEffect(() => {
-    const loadedRoadmap = getStoredRoadmap();
-    const loadedHistory = getRoadmapHistory();
-
-    setActiveRoadmap(loadedRoadmap || INITIAL_DEMO_ROADMAP);
-    setHistory(loadedHistory);
+  const refreshLibrary = useCallback(async () => {
+    try {
+      const [items, fs] = await Promise.all([listItems(), listFolders()]);
+      setLibrarySummaries(items.map(summarizeItem));
+      setLibraryItems(items.filter((i) => !i.isLegacyStub));
+      setFolders(fs);
+      return items;
+    } catch (e) {
+      console.error('Gagal memuat library:', e);
+      return [];
+    }
   }, []);
 
-  // Save active roadmap on changes & detect milestone completion
-  const handleUpdateRoadmap = (updated) => {
-    const prevSteps = activeRoadmap?.steps || [];
-    const nextSteps = updated?.steps || [];
-    const prevDoneSteps = prevSteps.filter(
-      (s) => (s.tasks?.length || 0) > 0 && s.tasks.every((t) => t.completed)
-    ).length;
-    const nextDoneSteps = nextSteps.filter(
-      (s) => (s.tasks?.length || 0) > 0 && s.tasks.every((t) => t.completed)
-    ).length;
+  const activate = useCallback((item) => {
+    setActiveItem(item);
+    activeRef.current = item;
+    setActiveId(item?.id || null);
+  }, []);
 
-    setActiveRoadmap(updated);
-    saveActiveRoadmap(updated);
-    setHistory(getRoadmapHistory());
+  const syncAllVisionGoals = useCallback(
+    async (onlyRoadmapId = null) => {
+      const all = await listItems();
+      const roadmapsById = new Map(all.filter((i) => i.type !== 'vision').map((i) => [i.id, i]));
+      // The active roadmap may be newer in memory than in the DB.
+      if (activeRef.current && activeRef.current.type !== 'vision') roadmapsById.set(activeRef.current.id, activeRef.current);
+      let any = false;
+      for (const raw of all.filter((i) => i.type === 'vision')) {
+        const base = activeRef.current?.id === raw.id ? activeRef.current : raw;
+        if (onlyRoadmapId && !(base.areas || []).some((a) => (a.goals || []).some((g) => g.roadmapId === onlyRoadmapId))) continue;
+        const { board, changed, events } = syncBoardGoals(base, roadmapsById);
+        if (!changed) continue;
+        any = true;
+        const next = { ...board, updatedAt: new Date().toISOString() };
+        await persistDoc(next);
+        if (activeRef.current?.id === next.id) activate(next);
+        events.forEach((ev) => logActivity(ev.type, next.id, ev.meta));
+      }
+      if (any) await refreshLibrary();
+    },
+    [activate, refreshLibrary]
+  );
 
-    if (nextDoneSteps > prevDoneSteps) {
+  // Load library on mount (migrating the old localStorage layout once)
+  useEffect(() => {
+    (async () => {
+      try {
+        await migrateFromLocalStorage();
+        const items = await refreshLibrary();
+        const savedId = getActiveId();
+        let active = savedId ? await getItem(savedId) : null;
+        if (!active || active.isLegacyStub) active = items.find((i) => !i.isLegacyStub) || null;
+        if (!active) {
+          active = { ...INITIAL_DEMO_ROADMAP, type: 'roadmap' };
+          await persistDoc(active);
+          await refreshLibrary();
+        }
+        await syncAllVisionGoals();
+        activate(active?.id ? (await getItem(active.id)) || active : active);
+        setViewMode('dashboard');
+        logAppOpened();
+      } catch (e) {
+        console.error('Gagal inisialisasi:', e);
+        activate({ ...INITIAL_DEMO_ROADMAP, type: 'roadmap' });
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [refreshLibrary, activate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------------- Roadmap ----------------
+
+  const handleUpdateRoadmap = (updated, opts = {}) => {
+    const prev = activeRef.current;
+    const { roadmap: diffed, events } = diffRoadmapProgress(prev, { ...updated, type: 'roadmap' });
+    const next = ensureSchedule(diffed);
+
+    const prevDone = (prev?.id === next.id ? prev.steps || [] : []).filter(isStepDone).length;
+    const nextDone = (next.steps || []).filter(isStepDone).length;
+    const completionFlipped = prev?.id === next.id && isRoadmapComplete(prev) !== isRoadmapComplete(next);
+
+    activate(next);
+    persistDoc(next)
+      .then(refreshLibrary)
+      .then(() => completionFlipped && syncAllVisionGoals(next.id));
+    events.forEach((ev) => logActivity(ev.type, next.id, ev.meta));
+    if (!opts.skipEditLog) diffRoadmapEdits(prev, next).forEach((ev) => logActivity(ev.type, next.id, ev.meta, { coalesce: ev.coalesce }));
+
+    if (prev?.id === next.id && nextDone > prevDone) {
       scheduleAutoFeedback('milestone', 1800);
     }
   };
@@ -121,14 +278,17 @@ export default function App() {
     setApiError('');
 
     try {
-      const result = await generateRoadmapAI({
-        goal,
-        finishLine,
-        detailLevel,
-        timeframe
-      });
-
-      handleUpdateRoadmap(result.roadmap);
+      const result = await generateRoadmapAI({ goal, finishLine, detailLevel, timeframe });
+      const roadmap = {
+        ...result.roadmap,
+        type: 'roadmap',
+        ...(formPrefill?.sourceVisionId ? { sourceVisionId: formPrefill.sourceVisionId } : {})
+      };
+      activate(roadmap);
+      await persistDoc(roadmap);
+      await refreshLibrary();
+      logActivity('item_created', roadmap.id, { type: 'roadmap', title: roadmap.title });
+      setFormPrefill(null);
       setViewMode('roadmap');
       scheduleAutoFeedback('generated', 2800);
     } catch (err) {
@@ -144,24 +304,38 @@ export default function App() {
   const handleRefineStep = async (step, action) => {
     setIsRefining(true);
     try {
+      const current = activeRef.current;
       const updatedStep = await refineStepWithAI({
         step,
         action,
-        goal: activeRoadmap.goal || activeRoadmap.title
+        goal: current.goal || current.title
       });
-
-      const updatedSteps = activeRoadmap.steps.map(s => s.id === step.id ? updatedStep : s);
-      handleUpdateRoadmap({
-        ...activeRoadmap,
-        steps: updatedSteps,
-        updatedAt: new Date().toISOString()
-      });
+      const latest = activeRef.current;
+      const updatedSteps = latest.steps.map((s) =>
+        s.id === step.id
+          ? { ...updatedStep, insights: s.insights, durationDays: s.durationDays, duration: s.duration, plannedStart: s.plannedStart, plannedEnd: s.plannedEnd }
+          : s
+      );
+      handleUpdateRoadmap({ ...latest, steps: updatedSteps, updatedAt: new Date().toISOString() }, { skipEditLog: true });
+      logActivity('ai_refine_step', latest.id, { step: step.title, action: { detail: 'memecah', simplify: 'menyederhanakan', add: 'menambah tugas di' }[action] || action });
     } catch (err) {
       console.error('Refine step error:', err);
       alert('Gagal menyempurnakan langkah: ' + err.message);
     } finally {
       setIsRefining(false);
     }
+  };
+
+  // AI insight for a fully-checked phase (mood + note)
+  const handlePhaseInsight = async (step, { mood, note }) => {
+    const roadmap = activeRef.current;
+    const { result, modelUsed } = await getPhaseInsight({ roadmap, stepId: step.id, mood, note });
+    const latest = activeRef.current;
+    if (!latest || latest.id !== roadmap.id) return;
+    const record = { id: makeId('ins'), createdAt: new Date().toISOString(), mood, note, result, modelUsed };
+    const steps = latest.steps.map((s) => (s.id === step.id ? { ...s, insights: [...(s.insights || []), record] } : s));
+    handleUpdateRoadmap({ ...latest, steps, updatedAt: new Date().toISOString() }, { skipEditLog: true });
+    logActivity('phase_insight', roadmap.id, { mood, stepId: step.id, step: step.title });
   };
 
   // Request Delete Step with modal confirmation
@@ -171,105 +345,461 @@ export default function App() {
       title: 'Hapus Langkah?',
       message: `Apakah Anda yakin ingin menghapus "${stepTitle || 'langkah ini'}" beserta seluruh checklist tugasnya?`,
       onConfirm: () => {
-        const updatedSteps = activeRoadmap.steps.filter(s => s.id !== stepId);
+        const latest = activeRef.current;
         handleUpdateRoadmap({
-          ...activeRoadmap,
-          steps: updatedSteps,
+          ...latest,
+          steps: (() => {
+            const kept = latest.steps.filter((s) => s.id !== stepId);
+            const tf = cleanTimeframe(latest.timeframe);
+            return tf ? scheduleSteps(kept, tf) : kept;
+          })(),
           updatedAt: new Date().toISOString()
         });
       }
     });
   };
 
-  // Select roadmap from history
-  const handleSelectHistoryRoadmap = (id) => {
-    if (activeRoadmap?.id === id) {
-      setViewMode('roadmap');
-      return;
-    }
-    // Check if it's the demo or load from storage
-    if (id === INITIAL_DEMO_ROADMAP.id) {
-      setActiveRoadmap(INITIAL_DEMO_ROADMAP);
-    } else {
-      // In localStorage, check active roadmap or reload
-      const current = getStoredRoadmap();
-      if (current && current.id === id) {
-        setActiveRoadmap(current);
+  // ---------------- Vision board ----------------
+
+  const handleNewVision = async () => {
+    const board = createEmptyVision();
+    activate(board);
+    await persistDoc(board);
+    await refreshLibrary();
+    logActivity('item_created', board.id, { type: 'vision', title: board.title });
+    setViewMode('vision-wizard');
+  };
+
+  const handleUpdateVision = (board, event = null, opts = {}) => {
+    const prev = activeRef.current;
+    const next = { ...board, type: 'vision', updatedAt: new Date().toISOString() };
+    activate(next);
+    persistDoc(next).then(refreshLibrary);
+    if (event) logActivity(event.type, next.id, event);
+    if (!opts.skipEditLog) diffVisionEdits(prev, next).forEach((ev) => logActivity(ev.type, next.id, ev.meta, { coalesce: ev.coalesce }));
+  };
+
+  const handleFinishWizard = () => {
+    const board = activeRef.current;
+    if (board?.type === 'vision') handleUpdateVision({ ...board, isDraft: false });
+    setViewMode('vision');
+  };
+
+  const handleVisionInsight = async (board, { focusAreaKey = null } = {}) => {
+    let images = [];
+    if (!focusAreaKey) {
+      const order = { lalu: 0, mendatang: 1, inspirasi: 2 };
+      const photos = [...(board.photos || [])].sort((a, b) => (order[a.role] ?? 3) - (order[b.role] ?? 3)).slice(0, MAX_INSIGHT_PHOTOS);
+      for (const p of photos) {
+        const rec = await getImage(p.imageId).catch(() => null);
+        if (rec?.blob) {
+          images.push({ photoId: p.id, role: p.role, caption: p.caption, mimeType: rec.mimeType || 'image/jpeg', data: await blobToBase64(rec.blob) });
+        }
       }
     }
-    setViewMode('roadmap');
+
+    const { result, modelUsed } = await getVisionInsight({ board, areaLabels: AREA_LABELS, images, focusAreaKey });
+    const record = { id: makeId('vins'), createdAt: new Date().toISOString(), result, modelUsed };
+
+    const latest = activeRef.current?.id === board.id ? activeRef.current : board;
+    const readings = new Map((result.photoReadings || []).filter((p) => p.extractedText).map((p) => [p.photoId, p.extractedText]));
+    const photos = (latest.photos || []).map((p) => (readings.has(p.id) ? { ...p, extractedText: readings.get(p.id) } : p));
+    handleUpdateVision({ ...latest, photos, insights: [...(latest.insights || []), record] }, null, { skipEditLog: true });
+    logActivity('vision_insight', board.id, { score: result.overallScore, focusAreaKey });
+    return record;
   };
 
-  // Duplicate roadmap
-  const handleDuplicateRoadmap = (id) => {
-    const duplicated = {
-      ...activeRoadmap,
-      id: `roadmap-${Date.now()}`,
-      title: `${activeRoadmap.title} (Salinan)`,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      steps: activeRoadmap.steps.map((s, idx) => ({
-        ...s,
-        id: `step-${Date.now()}-${idx}`,
-        tasks: s.tasks.map((t, tIdx) => ({
-          ...t,
-          id: `task-${Date.now()}-${idx}-${tIdx}`
-        }))
-      }))
-    };
-    handleUpdateRoadmap(duplicated);
+  // ---------------- Vision -> roadmaps (chained forms + persistent queue) ----------------
+
+  /** Open the chained-form flow. goalIds = null shows the goal picker first. */
+  const openRoadmapFlow = (goalIds = null) => {
+    const board = activeRef.current;
+    if (board?.type !== 'vision') return;
+    setRoadmapFlow({ boardId: board.id, goalIds, nonce: Date.now() });
   };
 
-  // Delete roadmap from history
-  const handleDeleteRoadmap = (id, title) => {
+  /** Runs one submitted job. Idempotent per job id (safe after a reload mid-job). */
+  const runVisionJob = useCallback(
+    async (job) => {
+      const all = await listItems();
+      const existing = all.find((i) => i.sourceJobId === job.id);
+      if (existing) return { roadmapId: existing.id, roadmapTitle: existing.title };
+
+      // Folder "🎯 <board>" is created on the first submitted job and reused afterwards.
+      let folderId = null;
+      const boardNow = activeRef.current?.id === job.boardId ? activeRef.current : await getItem(job.boardId);
+      if (boardNow) {
+        const ensured = await ensureVisionFolder(boardNow);
+        folderId = ensured.folderId;
+        if (activeRef.current?.id === job.boardId) {
+          activate({ ...activeRef.current, roadmapFolderId: ensured.board.roadmapFolderId, folderId: ensured.board.folderId });
+        }
+      }
+
+      const { roadmap: generated } = await generateRoadmapAI({
+        goal: job.goalText,
+        detailLevel: job.detailLevel,
+        timeframe: job.timeframe,
+        context: job.context,
+        note: job.note
+      });
+      const roadmap = {
+        ...generated,
+        type: 'roadmap',
+        sourceVisionId: job.boardId,
+        sourceGoalId: job.goalId,
+        sourceAreaKey: job.areaKey,
+        sourceJobId: job.id,
+        folderId
+      };
+      await saveItem(roadmap);
+
+      // Link the goal back to its roadmap on the freshest copy of the board.
+      if (job.boardId && job.goalId) {
+        if (activeRef.current?.id === job.boardId) {
+          const linked = linkGoalToRoadmap(activeRef.current, job.goalId, roadmap.id);
+          activate({ ...linked, updatedAt: new Date().toISOString() });
+          await persistDoc(linked);
+        } else {
+          const stored = await getItem(job.boardId);
+          if (stored) await saveItem(linkGoalToRoadmap(stored, job.goalId, roadmap.id));
+          // The user may have opened the board while we were saving: keep its in-memory copy linked too.
+          if (activeRef.current?.id === job.boardId) activate(linkGoalToRoadmap(activeRef.current, job.goalId, roadmap.id));
+        }
+      }
+
+      logActivity('item_created', roadmap.id, { type: 'roadmap', title: roadmap.title, fromVision: job.boardId });
+      await refreshLibrary();
+      return { roadmapId: roadmap.id, roadmapTitle: roadmap.title };
+    },
+    [activate, refreshLibrary]
+  );
+
+  const queue = useRoadmapQueue(runVisionJob, ready);
+
+  const openFolderInLibrary = (folderId) => {
+    setOpenFolderRequest({ folderId, nonce: Date.now() });
+    setIsHistoryOpen(true);
+  };
+
+  /** Evaluate every roadmap linked to a vision board. */
+  const handleVisionRoadmapsInsight = async (board) => {
+    const goals = listFutureGoals(board);
+    const roadmaps = [];
+    const without = [];
+    for (const g of goals) {
+      const r = g.roadmapId ? await getItem(g.roadmapId) : null;
+      if (r) roadmaps.push(summarizeRoadmapForAI(r, { goalText: g.text, areaLabel: g.areaLabel }));
+      else without.push({ text: g.text, area: g.areaLabel });
+    }
+    if (!roadmaps.length) throw new Error('Belum ada roadmap yang terhubung ke vision board ini.');
+    const { result, modelUsed } = await getVisionRoadmapsInsight({ board, roadmaps, goalsWithoutRoadmap: without });
+    const record = { id: makeId('vrins'), createdAt: new Date().toISOString(), result, modelUsed };
+    const latest = activeRef.current?.id === board.id ? activeRef.current : board;
+    handleUpdateVision({ ...latest, roadmapInsights: [...(latest.roadmapInsights || []), record] }, null, { skipEditLog: true });
+    logActivity('vision_roadmap_insight', board.id, { score: result.overallScore, roadmaps: roadmaps.length });
+    return record;
+  };
+
+  /** Set or change a roadmap's date range; phases are rescheduled proportionally. */
+  const handleSetTimeframe = (tf) => {
+    const clean = cleanTimeframe(tf);
+    const latest = activeRef.current;
+    if (!clean || !latest || latest.type === 'vision') return;
+    handleUpdateRoadmap({
+      ...latest,
+      timeframe: clean,
+      startDate: clean.start,
+      steps: scheduleSteps(clearManualDurations(latest.steps || []), clean),
+      updatedAt: new Date().toISOString()
+    }, { skipEditLog: true });
+    logActivity('timeframe_set', latest.id, { range: formatTimeframe(clean), title: latest.title });
+  };
+
+  /** Check/uncheck a task in any roadmap, active or not. */
+  const handleToggleTask = async (roadmapId, stepId, taskId) => {
+    const isActive = activeRef.current?.id === roadmapId;
+    const doc = isActive ? activeRef.current : await getItem(roadmapId);
+    if (!doc) return;
+    const steps = (doc.steps || []).map((st) =>
+      st.id !== stepId ? st : { ...st, tasks: (st.tasks || []).map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)) }
+    );
+    const updated = { ...doc, steps, updatedAt: new Date().toISOString() };
+    if (isActive) {
+      handleUpdateRoadmap(updated);
+      return;
+    }
+    const { roadmap: diffed, events } = diffRoadmapProgress(doc, updated);
+    await persistDoc(ensureSchedule(diffed));
+    events.forEach((ev) => logActivity(ev.type, roadmapId, ev.meta));
+    await refreshLibrary();
+    if (isRoadmapComplete(doc) !== isRoadmapComplete(diffed)) await syncAllVisionGoals(roadmapId);
+  };
+
+  /** Set a timeframe on any roadmap (calendar "atur jangka waktu"). */
+  const handleSetTimeframeFor = async (roadmapId, tf) => {
+    const clean = cleanTimeframe(tf);
+    if (!clean) return;
+    if (activeRef.current?.id === roadmapId) {
+      handleSetTimeframe(clean);
+      return;
+    }
+    const doc = await getItem(roadmapId);
+    if (!doc) return;
+    await persistDoc({ ...doc, timeframe: clean, startDate: clean.start, steps: scheduleSteps(clearManualDurations(doc.steps || []), clean), updatedAt: new Date().toISOString() });
+    logActivity('timeframe_set', roadmapId, { range: formatTimeframe(clean), title: doc.title });
+    await refreshLibrary();
+  };
+
+  /** Change one task's duration (days) or reset it to automatic (null), in any roadmap. */
+  const handleSetTaskDuration = async (roadmapId, stepId, taskId, days) => {
+    const isActive = activeRef.current?.id === roadmapId;
+    const doc = isActive ? activeRef.current : await getItem(roadmapId);
+    if (!doc) return;
+    const next = { ...setTaskDuration(doc, stepId, taskId, days), updatedAt: new Date().toISOString() };
+    if (isActive) {
+      handleUpdateRoadmap(next);
+      return;
+    }
+    await persistDoc(next);
+    diffRoadmapEdits(doc, next).forEach((ev) => logActivity(ev.type, roadmapId, ev.meta));
+    await refreshLibrary();
+  };
+
+  const navigate = async (tab) => {
+    if (tab === 'dashboard') {
+      await refreshLibrary();
+      setViewMode('dashboard');
+    } else if (tab === 'roadmap' || tab === 'vision' || tab === 'activity') {
+      await refreshLibrary();
+      if (tab === 'activity') setActivityKey((k) => k + 1);
+      setViewMode(tab === 'roadmap' ? 'roadmap-list' : tab === 'vision' ? 'vision-list' : 'activity');
+    }
+    else if (tab === 'calendar') {
+      await refreshLibrary();
+      setViewMode('calendar');
+    } else if (tab === 'insights') handleViewInsights();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openCalendarAt = (date) => {
+    setCalendarFocus({ date, nonce: Date.now() });
+    setViewMode('calendar');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ---------------- Navigation ----------------
+
+  const openItem = async (id) => {
+    const item = await getItem(id);
+    if (!item || item.isLegacyStub) return;
+    activate(item);
+    setViewMode(item.type === 'vision' ? (item.isDraft ? 'vision-wizard' : 'vision') : 'roadmap');
+  };
+
+  const handleViewInsights = () => {
+    setInsightRefreshKey((k) => k + 1);
+    setViewMode('insights');
+  };
+
+  // ---------------- Library actions ----------------
+
+  const handleDuplicateItem = async (id) => {
+    const copy = await duplicateItem(id);
+    await refreshLibrary();
+    if (copy) logActivity('item_duplicated', copy.id, { type: copy.type, title: copy.title, duplicateOf: id });
+  };
+
+  const handleDeleteItem = (id, title) => {
     setDeleteConfirm({
       isOpen: true,
-      title: 'Hapus Roadmap?',
-      message: `Apakah Anda yakin ingin menghapus roadmap "${title}" dari riwayat?`,
-      onConfirm: () => {
-        deleteRoadmapFromHistory(id);
-        setHistory(getRoadmapHistory());
-        if (activeRoadmap?.id === id) {
-          setActiveRoadmap(INITIAL_DEMO_ROADMAP);
+      title: 'Hapus dari Riwayat?',
+      message: `Apakah Anda yakin ingin menghapus "${title}"? Tindakan ini tidak bisa dibatalkan.`,
+      onConfirm: async () => {
+        const doomed = await getItem(id);
+        await deleteItem(id);
+        logActivity('item_deleted', id, { title, type: doomed?.type || 'roadmap' });
+        const items = await refreshLibrary();
+        if (activeRef.current?.id === id) {
+          const fallback = items.find((i) => !i.isLegacyStub && i.type === doomed?.type) || null;
+          activate(fallback);
+          setViewMode(doomed?.type === 'vision' ? 'vision-list' : 'roadmap-list');
         }
       }
     });
   };
 
+  const handleMoveItem = async (id, folderId) => {
+    const item = await getItem(id);
+    if (!item) return;
+    await moveItem(item, folderId);
+    logActivity('item_moved', id, { title: item.title, folder: folders.find((x) => x.id === folderId)?.name || null });
+    if (activeRef.current?.id === id) activate({ ...activeRef.current, folderId: folderId || null });
+    await refreshLibrary();
+  };
+
+  const handleMoveFolder = async (id, parentId) => {
+    const all = await listFolders();
+    const folder = all.find((f) => f.id === id);
+    if (!folder) return;
+    await moveFolder(folder, parentId, all);
+    logActivity('folder_moved', null, { name: folder.name });
+    await refreshLibrary();
+  };
+
+  const handleDeleteFolder = (folder) => {
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Hapus Folder?',
+      message: `Folder "${folder.name}" akan dihapus. Semua isinya (rencana & subfolder) dipindah ke folder di atasnya, tidak ikut terhapus.`,
+      onConfirm: async () => {
+        await deleteFolder(folder);
+        logActivity('folder_deleted', null, { name: folder.name });
+        await refreshLibrary();
+      }
+    });
+  };
+
+  const isRoadmapActive = activeItem && activeItem.type !== 'vision';
+  const openFeedback = () => {
+    setFeedbackModal({ isOpen: true, reason: 'manual' });
+    logActivity('feedback_opened', null, {});
+  };
+
   return (
-    <div className="min-h-screen paper-craft-bg flex flex-col font-sans overflow-x-clip selection:bg-marigold-200 selection:text-ink-900">
+    <div className="min-h-screen paper-craft-bg flex flex-col font-sans overflow-x-clip pb-[76px] md:pb-0 selection:bg-marigold-200 selection:text-ink-900">
       {/* Top Navbar */}
       <Header
-        onBackupData={exportAllDataAsJSON}
-        onOpenFeedback={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
+        onNavigate={navigate}
         onOpenHistory={() => setIsHistoryOpen(true)}
-        onNewRoadmap={() => setViewMode('form')}
-        onViewRoadmap={() => setViewMode('roadmap')}
+        onNewRoadmap={() => {
+          setFormPrefill(null);
+          setViewMode('form');
+        }}
+        onNewVision={handleNewVision}
         viewMode={viewMode}
-        hasActiveRoadmap={Boolean(activeRoadmap)}
-        historyCount={history.length}
+        historyCount={librarySummaries.length}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-6 pt-5 sm:pt-8 pb-12">
-        {viewMode === 'form' ? (
+        {!ready ? (
+          <div className="flex items-center justify-center gap-2 py-24 text-sm font-semibold text-ink-600">
+            <Loader2 className="w-4 h-4 animate-spin" /> Memuat rencanamu...
+          </div>
+        ) : viewMode === 'dashboard' ? (
+          <DashboardView
+            items={libraryItems}
+            summaries={librarySummaries}
+            folders={folders}
+            activeItem={activeItem}
+            queueJobs={queue.jobs}
+            onOpenItem={openItem}
+            onToggleTask={handleToggleTask}
+            onOpenCalendar={openCalendarAt}
+            onNavigate={navigate}
+            onNewRoadmap={() => {
+              setFormPrefill(null);
+              setViewMode('form');
+            }}
+            onNewVision={handleNewVision}
+            onOpenHistory={() => setIsHistoryOpen(true)}
+            onOpenFolder={openFolderInLibrary}
+            onBackupData={async () => {
+              await exportAllDataAsJSON();
+              logActivity('backup_exported', null, {});
+            }}
+            onOpenFeedback={() => openFeedback()}
+          />
+        ) : viewMode === 'calendar' ? (
+          <CalendarView
+            items={libraryItems}
+            focus={calendarFocus}
+            onToggleTask={handleToggleTask}
+            onOpenItem={openItem}
+            onSetTimeframe={handleSetTimeframeFor}
+            onSetTaskDuration={handleSetTaskDuration}
+          />
+        ) : viewMode === 'form' ? (
           <RoadmapForm
+            key={formPrefill?.nonce || 'blank'}
             onGenerate={handleGenerate}
             isLoading={isLoading}
             error={apiError}
+            prefill={formPrefill}
           />
+        ) : viewMode === 'insights' ? (
+          <GlobalInsightView refreshKey={insightRefreshKey} onOpenActivity={() => navigate('activity')} />
+        ) : viewMode === 'activity' ? (
+          <ActivityLogView refreshKey={activityKey} existingIds={new Set(librarySummaries.map((x) => x.id))} onOpenItem={openItem} />
+        ) : viewMode === 'roadmap-list' || viewMode === 'vision-list' ? (
+          <LibraryListView
+            key={viewMode}
+            type={viewMode === 'vision-list' ? 'vision' : 'roadmap'}
+            items={libraryItems}
+            folders={folders}
+            onOpen={openItem}
+            onNew={() => {
+              if (viewMode === 'vision-list') handleNewVision();
+              else {
+                setFormPrefill(null);
+                setViewMode('form');
+              }
+            }}
+            onDuplicate={handleDuplicateItem}
+            onDelete={handleDeleteItem}
+          />
+        ) : viewMode === 'vision-wizard' && activeItem?.type === 'vision' ? (
+          <VisionWizard
+            key={activeItem.id}
+            board={activeItem}
+            onChange={(b) => handleUpdateVision(b)}
+            onFinish={handleFinishWizard}
+            onCancel={handleFinishWizard}
+            onRequestInsight={handleVisionInsight}
+            onFinishAndMakeRoadmaps={() => {
+              handleFinishWizard();
+              openRoadmapFlow(null);
+            }}
+          />
+        ) : viewMode === 'vision' && activeItem?.type === 'vision' ? (
+          <>
+          <BackLink label="Semua vision board" onClick={() => navigate('vision')} />
+          <VisionBoardView
+            board={activeItem}
+            onUpdate={handleUpdateVision}
+            onEdit={() => setViewMode('vision-wizard')}
+            onRequestInsight={handleVisionInsight}
+            librarySummaries={librarySummaries}
+            queueJobs={queue.jobs}
+            onMakeRoadmaps={openRoadmapFlow}
+            onOpenRoadmap={openItem}
+            onRequestRoadmapsInsight={handleVisionRoadmapsInsight}
+            onConfirm={(cfg) => setDeleteConfirm({ isOpen: true, ...cfg })}
+            onLogActivity={logActivity}
+          />
+          </>
+        ) : isRoadmapActive ? (
+          <>
+          <BackLink label="Semua roadmap" onClick={() => navigate('roadmap')} />
+          <RoadmapView
+            roadmap={activeItem}
+            onUpdateRoadmap={handleUpdateRoadmap}
+            onOpenExportModal={() => setIsExportModalOpen(true)}
+            onBackToForm={() => setViewMode('form')}
+            onRefineStep={handleRefineStep}
+            isRefining={isRefining}
+            onRequestDeleteStep={handleRequestDeleteStep}
+            onRequestPhaseInsight={handlePhaseInsight}
+            onSetTimeframe={handleSetTimeframe}
+            sourceVision={
+              activeItem.sourceVisionId ? librarySummaries.find((x) => x.id === activeItem.sourceVisionId) || null : null
+            }
+            onOpenVision={openItem}
+          />
+          </>
         ) : (
-          activeRoadmap && (
-            <RoadmapView
-              roadmap={activeRoadmap}
-              onUpdateRoadmap={handleUpdateRoadmap}
-              onOpenExportModal={() => setIsExportModalOpen(true)}
-              onBackToForm={() => setViewMode('form')}
-              onRefineStep={handleRefineStep}
-              isRefining={isRefining}
-              onRequestDeleteStep={handleRequestDeleteStep}
-            />
-          )
+          <RoadmapForm onGenerate={handleGenerate} isLoading={isLoading} error={apiError} />
         )}
       </main>
 
@@ -284,7 +814,7 @@ export default function App() {
           </div>
           <button
             type="button"
-            onClick={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
+            onClick={() => openFeedback()}
             className="sm-press inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold whitespace-nowrap shrink-0"
           >
             <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
@@ -306,7 +836,7 @@ export default function App() {
             <span className="text-ink-300">•</span>
             <button
               type="button"
-              onClick={() => setFeedbackModal({ isOpen: true, reason: 'manual' })}
+              onClick={() => openFeedback()}
               className="font-extrabold text-leaf-700 hover:text-ink-900 hover:underline inline-flex items-center gap-1"
             >
               <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
@@ -320,11 +850,53 @@ export default function App() {
       {isLoading && <DioramaLoadingScene goal={generatingGoal} />}
 
       {/* Modals & Drawers */}
+      {roadmapFlow && (
+        <VisionRoadmapFlow
+          key={roadmapFlow.nonce}
+          board={activeItem?.id === roadmapFlow.boardId ? activeItem : null}
+          initialGoalIds={roadmapFlow.goalIds}
+          librarySummaries={librarySummaries}
+          jobs={queue.jobs}
+          online={queue.online}
+          onSubmitJob={queue.enqueue}
+          onRetryJob={queue.retry}
+          onOpenRoadmap={(id) => {
+            setRoadmapFlow(null);
+            openItem(id);
+          }}
+          onOpenFolder={(folderId) => {
+            setRoadmapFlow(null);
+            openFolderInLibrary(folderId);
+          }}
+          onClose={(settledBatchId) => {
+            if (settledBatchId) queue.clearSettled(settledBatchId);
+            setRoadmapFlow(null);
+          }}
+        />
+      )}
+
+      {!roadmapFlow && (
+        <RoadmapQueuePanel
+          jobs={queue.jobs}
+          online={queue.online}
+          folders={folders}
+          librarySummaries={librarySummaries}
+          onOpenRoadmap={openItem}
+          onOpenFolder={openFolderInLibrary}
+          onRetryJob={queue.retry}
+          onRemoveJob={queue.remove}
+          onClear={queue.clearSettled}
+        />
+      )}
+
       <ExportPreviewModal
-        isOpen={isExportModalOpen}
+        isOpen={isExportModalOpen && Boolean(isRoadmapActive)}
         onClose={() => setIsExportModalOpen(false)}
-        roadmap={activeRoadmap}
-        onExportSuccess={() => scheduleAutoFeedback('export', 1200)}
+        roadmap={isRoadmapActive ? activeItem : null}
+        onExportSuccess={() => {
+          scheduleAutoFeedback('export', 1200);
+          if (activeItem) logActivity('roadmap_exported', activeItem.id, { title: activeItem.title });
+        }}
       />
 
       <FeedbackModal
@@ -346,14 +918,29 @@ export default function App() {
         }}
       />
 
-      <HistoryDrawer
+      <LibraryDrawer
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        history={history}
-        activeRoadmapId={activeRoadmap?.id}
-        onSelectRoadmap={handleSelectHistoryRoadmap}
-        onDuplicateRoadmap={handleDuplicateRoadmap}
-        onDeleteRoadmap={handleDeleteRoadmap}
+        items={librarySummaries}
+        folders={folders}
+        activeId={activeItem?.id}
+        onOpenItem={openItem}
+        onDuplicateItem={handleDuplicateItem}
+        onDeleteItem={handleDeleteItem}
+        onCreateFolder={async (name, parentId) => {
+          await createFolder(name, parentId);
+          logActivity('folder_created', null, { name });
+          await refreshLibrary();
+        }}
+        onRenameFolder={async (folder, name) => {
+          await renameFolder(folder, name);
+          logActivity('folder_renamed', null, { name });
+          await refreshLibrary();
+        }}
+        onDeleteFolder={handleDeleteFolder}
+        onMoveItem={handleMoveItem}
+        onMoveFolder={handleMoveFolder}
+        openFolderRequest={openFolderRequest}
       />
 
       <DeleteConfirmModal
@@ -366,4 +953,3 @@ export default function App() {
     </div>
   );
 }
-

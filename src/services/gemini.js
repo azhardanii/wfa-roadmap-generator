@@ -1,4 +1,6 @@
 // Gemini API Client via Server Proxy (/api/gemini) — Zero Credentials in Frontend
+import { makeId } from './db';
+import { cleanTimeframe, formatDate, scheduleSteps, toYMD } from './timeframe';
 
 const DEFAULT_MODELS = [
   'gemini-4-hydrogen',
@@ -87,19 +89,22 @@ function sanitizeRoadmapSchema(data) {
       });
     }
 
+    const durationDays = Math.round(Number(step.durationDays));
     return {
       id: stepId,
       title: stepTitle,
       duration,
+      ...(Number.isFinite(durationDays) && durationDays > 0 ? { durationDays } : {}),
       description,
       tasks
     };
   });
 
   return {
-    id: `roadmap-${Date.now()}`,
+    id: makeId('roadmap'),
     title,
     summary,
+    ...(typeof data.finishLine === 'string' && data.finishLine.trim() ? { finishLine: data.finishLine.trim() } : {}),
     steps,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -109,7 +114,7 @@ function sanitizeRoadmapSchema(data) {
 /**
  * Call backend /api/gemini proxy (handles primary/backup keys & 4-model fallback securely on server)
  */
-async function callGeminiProxy({ prompt, temperature = 0.4, responseMimeType = 'application/json' }) {
+async function callGeminiProxy({ prompt, temperature = 0.4, responseMimeType = 'application/json', images }) {
   const response = await fetch('/api/gemini', {
     method: 'POST',
     headers: {
@@ -118,7 +123,8 @@ async function callGeminiProxy({ prompt, temperature = 0.4, responseMimeType = '
     body: JSON.stringify({
       prompt,
       temperature,
-      responseMimeType
+      responseMimeType,
+      ...(images && images.length ? { images } : {})
     })
   });
 
@@ -135,17 +141,24 @@ async function callGeminiProxy({ prompt, temperature = 0.4, responseMimeType = '
 }
 
 /**
- * Generate roadmap via secure server-side Gemini fallback chain
+ * Generate roadmap via secure server-side Gemini fallback chain.
+ * timeframe: { start, end, days, label } (date based) or a legacy string.
+ * context / note: optional extra info (vision board context, user notes).
+ * finishLine is optional when the caller lets AI propose one.
  */
 export async function generateRoadmapAI({
   goal,
-  finishLine,
+  finishLine = '',
   detailLevel = 'standar',
-  timeframe = ''
+  timeframe = null,
+  context = '',
+  note = ''
 }) {
-  if (!goal?.trim() || !finishLine?.trim()) {
-    throw new Error('Harap isi Tujuan dan Garis Finish terlebih dahulu.');
+  if (!goal?.trim()) {
+    throw new Error('Harap isi Tujuan terlebih dahulu.');
   }
+  const finish = (finishLine || '').trim();
+  const tf = cleanTimeframe(timeframe);
 
   const targetStepsCount =
     detailLevel === 'ringkas'
@@ -154,8 +167,18 @@ export async function generateRoadmapAI({
       ? '8 hingga 9 langkah'
       : '6 hingga 7 langkah';
 
+  const finishSchema = finish ? '' : '\n  "finishLine": "Indikator berhasil yang konkret dan terukur, 1 kalimat",';
+  const timeRules = tf
+    ? `
+8. Jangka waktu roadmap TEPAT ${tf.days} hari kalender, dari ${formatDate(tf.start)} sampai ${formatDate(tf.end)}. Isi "durationDays" (bilangan bulat hari) untuk tiap langkah, dan JUMLAH seluruh durationDays HARUS sama dengan ${tf.days}. Sesuaikan ambisi dan jumlah tugas dengan waktu yang tersedia: kalau waktunya pendek, fokus ke hasil paling penting yang realistis dicapai dalam ${tf.days} hari.`
+    : '';
+  const finishRule = finish
+    ? ''
+    : `
+9. Pengguna belum menulis garis finish. Tentukan sendiri "finishLine" yang konkret, terukur, dan realistis untuk jangka waktunya.`;
+
   const systemInstruction = `Kamu adalah perencana langkah hidup dan strategi tujuan yang ramah, praktis, dan mudah dipahami siapa saja.
-Tugasmu adalah mengubah dua input pengguna ("Apa yang ingin dilakukan" dan "Seperti apa garis finish-nya") menjadi roadmap terstruktur yang jelas, realistis, membumi, dan bebas dari istilah teknis yang membingungkan jika topiknya bersifat umum.
+Tugasmu adalah mengubah input pengguna ("Apa yang ingin dilakukan" dan "Seperti apa garis finish-nya") menjadi roadmap terstruktur yang jelas, realistis, membumi, dan bebas dari istilah teknis yang membingungkan jika topiknya bersifat umum.
 
 ATURAN WAJIB:
 1. Bahasa: Gunakan bahasa yang sama dengan input pengguna (jika Indonesia, jawab dalam bahasa Indonesia yang hangat, lugas, dan mudah dipraktikkan orang awam).
@@ -164,12 +187,12 @@ ATURAN WAJIB:
 4. Skema JSON harus tepat seperti ini:
 {
   "title": "Judul roadmap yang memikat dan spesifik",
-  "summary": "Ringkasan strategi 1-2 kalimat padat yang menjelaskan arah eksekusi",
+  "summary": "Ringkasan strategi 1-2 kalimat padat yang menjelaskan arah eksekusi",${finishSchema}
   "steps": [
     {
       "id": "step-1",
       "title": "Nama langkah tindakan konkret",
-      "duration": "Estimasi durasi (misal: '2 Minggu' atau '5 Hari')",
+      "duration": "Estimasi durasi (misal: '2 Minggu' atau '5 Hari')",${tf ? '\n      "durationDays": 14,' : ''}
       "description": "Deskripsi singkat 1-2 kalimat tentang fokus dan tujuan langkah ini",
       "tasks": [
         { "id": "t1-1", "text": "Aksi spesifik yang bisa dicentang", "completed": false }
@@ -179,15 +202,16 @@ ATURAN WAJIB:
 }
 5. Jumlah langkah: buat tepat ${targetStepsCount}.
 6. Tugas per langkah: buat 3 sampai 5 aksi checklist per langkah.
-7. Setiap tugas harus berupa kata kerja tindakan nyata yang langsung bisa dikerjakan hari ini.`;
+7. Setiap tugas harus berupa kata kerja tindakan nyata yang langsung bisa dikerjakan hari ini.${timeRules}${finishRule}
+10. Jika ada KONTEKS atau CATATAN PENGGUNA, pakai untuk menyesuaikan titik awal, batasan, dan tingkat kesulitan. Catatan pengguna lebih penting daripada asumsi umum.`;
 
   const userPrompt = `Tujuan / Apa yang ingin dicapai:
 "${goal.trim()}"
 
 Garis Finish / Indikator Berhasil:
-"${finishLine.trim()}"
-${timeframe ? `Target Jangka Waktu: ${timeframe}` : ''}
-
+${finish ? `"${finish}"` : '(belum ditulis, tentukan sendiri)'}
+${tf ? `Jangka Waktu: ${formatDate(tf.start)} sampai ${formatDate(tf.end)} (${tf.days} hari)` : typeof timeframe === 'string' && timeframe ? `Target Jangka Waktu: ${timeframe}` : ''}
+${context ? `\nKONTEKS:\n${context}\n` : ''}${note?.trim() ? `\nCATATAN PENGGUNA:\n"${note.trim()}"\n` : ''}
 Buat roadmap JSON sesuai instruksi sekarang.`;
 
   const { text, modelUsed } = await callGeminiProxy({
@@ -197,13 +221,18 @@ Buat roadmap JSON sesuai instruksi sekarang.`;
   });
 
   const parsedRoadmap = parseDefensiveJSON(text);
+  const steps = tf ? scheduleSteps(parsedRoadmap.steps, tf) : parsedRoadmap.steps;
   return {
     roadmap: {
       ...parsedRoadmap,
+      steps,
       goal: goal.trim(),
-      finishLine: finishLine.trim(),
+      finishLine: finish || parsedRoadmap.finishLine || '',
+      ...(tf ? { timeframe: tf } : {}),
+      ...(note?.trim() ? { userNote: note.trim() } : {}),
+      detailLevel,
       modelUsed: modelUsed || DEFAULT_MODELS[0],
-      startDate: new Date().toISOString().split('T')[0]
+      startDate: tf ? tf.start : toYMD(new Date())
     },
     modelUsed: modelUsed || DEFAULT_MODELS[0]
   };

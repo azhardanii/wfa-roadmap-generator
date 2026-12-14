@@ -18,9 +18,14 @@ import {
   Trophy,
   Play,
   ChevronsDownUp,
-  ChevronsUpDown
+  ChevronsUpDown,
+  Sparkles as VisionIcon,
+  CalendarClock
 } from 'lucide-react';
 import { formatRoadmapAsMarkdown } from '../services/exportImage';
+import TimeframePicker from './TimeframePicker';
+import { PaceBadge } from './VisionRoadmapsInsightPanel';
+import { computePace, formatRange, formatTimeframe, isValidTimeframe, resolveTimeframe, scheduleSteps } from '../services/timeframe';
 
 export default function RoadmapView({
   roadmap,
@@ -29,8 +34,19 @@ export default function RoadmapView({
   onBackToForm,
   onRefineStep,
   isRefining,
-  onRequestDeleteStep
+  onRequestDeleteStep,
+  onRequestPhaseInsight,
+  onSetTimeframe,
+  sourceVision = null,
+  onOpenVision
 }) {
+  const [tfEditing, setTfEditing] = useState(false);
+  const [tfDraft, setTfDraft] = useState(null);
+  const hasTimeframe = isValidTimeframe(roadmap.timeframe);
+  const pace = computePace(roadmap);
+  // Structural step changes keep the phases inside the roadmap's date range.
+  const withSchedule = (r) => (isValidTimeframe(r.timeframe) ? { ...r, steps: scheduleSteps(r.steps || [], r.timeframe) } : r);
+
   const [isEditingHeader, setIsEditingHeader] = useState(false);
   const [title, setTitle] = useState(roadmap.title || '');
   const [summary, setSummary] = useState(roadmap.summary || '');
@@ -96,11 +112,11 @@ export default function RoadmapView({
         { id: `task-${Date.now()}-2`, text: 'Mulai eksekusi tugas utama tahap ini', completed: false }
       ]
     };
-    onUpdateRoadmap({
+    onUpdateRoadmap(withSchedule({
       ...roadmap,
       steps: [...steps, newStep],
       updatedAt: new Date().toISOString()
-    });
+    }));
     setActiveStepId(newStep.id);
   };
 
@@ -111,7 +127,7 @@ export default function RoadmapView({
     const temp = newSteps[index];
     newSteps[index] = newSteps[index - 1];
     newSteps[index - 1] = temp;
-    onUpdateRoadmap({ ...roadmap, steps: newSteps, updatedAt: new Date().toISOString() });
+    onUpdateRoadmap(withSchedule({ ...roadmap, steps: newSteps, updatedAt: new Date().toISOString() }));
   };
 
   // Move step down
@@ -121,7 +137,7 @@ export default function RoadmapView({
     const temp = newSteps[index];
     newSteps[index] = newSteps[index + 1];
     newSteps[index + 1] = temp;
-    onUpdateRoadmap({ ...roadmap, steps: newSteps, updatedAt: new Date().toISOString() });
+    onUpdateRoadmap(withSchedule({ ...roadmap, steps: newSteps, updatedAt: new Date().toISOString() }));
   };
 
   // Save title and summary inline edit
@@ -168,6 +184,8 @@ export default function RoadmapView({
 
   // Compute estimated calendar ranges per step based on roadmap.startDate
   const computeStepDateRange = (stepIndex) => {
+    const planned = steps[stepIndex];
+    if (hasTimeframe && planned?.plannedStart && planned?.plannedEnd) return formatRange(planned.plannedStart, planned.plannedEnd);
     if (!roadmap.startDate) return null;
     try {
       const start = new Date(roadmap.startDate);
@@ -243,17 +261,100 @@ export default function RoadmapView({
           {/* Left: Badge + Editable Title/Summary + Goal->Finish + Interactive Terrain Gauge */}
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-3">
-              <div className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] text-paper-50">
-                <Calendar className="w-3 h-3 text-marigold-300 shrink-0" />
-                <span>Mulai:</span>
-                <input
-                  type="date"
-                  value={roadmap.startDate || ''}
-                  onChange={(e) => onUpdateRoadmap({ ...roadmap, startDate: e.target.value })}
-                  className="bg-transparent text-white font-bold outline-none cursor-pointer [color-scheme:dark]"
-                />
-              </div>
+              {sourceVision && (
+                <button
+                  type="button"
+                  onClick={() => onOpenVision?.(sourceVision.id)}
+                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-marigold-300 text-ink-900 border border-ink-900 text-[11px] font-extrabold hover:bg-marigold-200"
+                  title="Buka vision board asal roadmap ini"
+                >
+                  <VisionIcon className="w-3 h-3 shrink-0" />
+                  <span className="truncate max-w-[220px]">Bagian dari {sourceVision.title}</span>
+                </button>
+              )}
+              {hasTimeframe ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTfDraft(resolveTimeframe('custom', { start: roadmap.timeframe.start, end: roadmap.timeframe.end }));
+                    setTfEditing((v) => !v);
+                  }}
+                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] text-paper-50 hover:bg-white/20"
+                  title="Ubah jangka waktu"
+                >
+                  <Calendar className="w-3 h-3 text-marigold-300 shrink-0" />
+                  <span className="font-bold">{formatTimeframe(roadmap.timeframe)}</span>
+                  <Edit3 className="w-3 h-3 text-marigold-200 shrink-0" />
+                </button>
+              ) : (
+                <>
+                  <div className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] text-paper-50">
+                    <Calendar className="w-3 h-3 text-marigold-300 shrink-0" />
+                    <span>Mulai:</span>
+                    <input
+                      type="date"
+                      value={roadmap.startDate || ''}
+                      onChange={(e) => onUpdateRoadmap({ ...roadmap, startDate: e.target.value })}
+                      className="bg-transparent text-white font-bold outline-none cursor-pointer [color-scheme:dark]"
+                    />
+                  </div>
+                  {onSetTimeframe && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTfDraft(resolveTimeframe('3m'));
+                        setTfEditing((v) => !v);
+                      }}
+                      className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-marigold-300 text-ink-900 border border-ink-900 text-[11px] font-extrabold hover:bg-marigold-200"
+                    >
+                      <CalendarClock className="w-3 h-3 shrink-0" /> Atur jangka waktu
+                    </button>
+                  )}
+                </>
+              )}
+              {pace && <PaceBadge status={pace.status} />}
             </div>
+
+            {tfEditing && onSetTimeframe && (
+              <div className="mb-4 p-3 rounded-2xl bg-paper-50 text-ink-900 border-2 border-ink-900 shadow-edge-sm space-y-2.5 sm-enter">
+                <p className="text-[11px] font-extrabold text-ink-700">
+                  Jangka waktu roadmap. Fase-fase akan dijadwalkan ulang secara proporsional, centang tugasmu tidak berubah.
+                </p>
+                <TimeframePicker value={tfDraft} onChange={setTfDraft} />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={!tfDraft || Boolean(tfDraft.error)}
+                    onClick={() => {
+                      onSetTimeframe(tfDraft);
+                      setTfEditing(false);
+                    }}
+                    className="sm-press px-4 py-1.5 rounded-full bg-leaf-700 hover:bg-leaf-600 text-white text-xs font-extrabold disabled:opacity-40"
+                  >
+                    Simpan jangka waktu
+                  </button>
+                  <button type="button" onClick={() => setTfEditing(false)} className="px-4 py-1.5 rounded-full bg-paper-200 text-ink-800 text-xs font-bold">
+                    Batal
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {pace && pace.status !== 'selesai' && (
+              <div className="mb-4 max-w-xl space-y-1.5">
+                <div className="relative h-2.5 rounded-full bg-white/15 border border-white/20 overflow-hidden">
+                  <div className="absolute inset-y-0 left-0 bg-leaf-400" style={{ width: `${pace.actualPct}%` }} />
+                  <div className="absolute inset-y-0 w-0.5 bg-marigold-300" style={{ left: `calc(${pace.expectedPct}% - 1px)` }} title="Target hari ini" />
+                </div>
+                <p className="text-[11px] text-paper-50/85 font-semibold">
+                  {pace.status === 'belum mulai'
+                    ? `Mulai dalam ${pace.startsInDays} hari lagi.`
+                    : pace.status === 'lewat tenggat'
+                    ? `Lewat tenggat ${pace.overdueDays} hari. Progres ${pace.actualPct}%.`
+                    : `Hari ke-${pace.elapsedDays} dari ${pace.days} · target waktu ${pace.expectedPct}% · progres ${pace.actualPct}% · sisa ${pace.remainingDays} hari`}
+                </p>
+              </div>
+            )}
 
             {isEditingHeader ? (
               <div className="space-y-3 bg-black/25 p-4 rounded-2xl border-2 border-white/15">
@@ -494,6 +595,7 @@ export default function RoadmapView({
           isRefining={isRefining}
           onDeleteStep={onRequestDeleteStep}
           computeStepDateRange={computeStepDateRange}
+          onRequestPhaseInsight={onRequestPhaseInsight}
         />
       ) : (
         /* DEFAULT MODE: PAPERCRAFT WINDING TIMELINE MAP */
@@ -582,6 +684,7 @@ export default function RoadmapView({
                               isActiveStep={isFocus}
                               isCollapsed={Boolean(collapsedMap[step.id])}
                               onToggleCollapse={handleToggleCollapseStep}
+                              onRequestPhaseInsight={onRequestPhaseInsight}
                             />
                           </div>
                         ) : null}
@@ -654,6 +757,7 @@ export default function RoadmapView({
                               isActiveStep={isFocus}
                               isCollapsed={Boolean(collapsedMap[step.id])}
                               onToggleCollapse={handleToggleCollapseStep}
+                              onRequestPhaseInsight={onRequestPhaseInsight}
                             />
                           </div>
                         ) : null}

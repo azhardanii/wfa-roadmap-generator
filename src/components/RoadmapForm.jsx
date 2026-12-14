@@ -1,5 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import OrbVisual from './OrbVisual';
+import TimeframePicker from './TimeframePicker';
+import { presetFromLegacyLabel, resolveTimeframe } from '../services/timeframe';
 import {
   Sparkles,
   ArrowRight,
@@ -302,12 +304,13 @@ const PRESET_TEMPLATES = [
 export default function RoadmapForm({
   onGenerate,
   isLoading,
-  error
+  error,
+  prefill = null
 }) {
-  const [goal, setGoal] = useState('');
-  const [finishLine, setFinishLine] = useState('');
+  const [goal, setGoal] = useState(prefill?.goal || '');
+  const [finishLine, setFinishLine] = useState(prefill?.finishLine || '');
   const [detailLevel, setDetailLevel] = useState('standar');
-  const [timeframe, setTimeframe] = useState('3 Bulan');
+  const [timeframe, setTimeframe] = useState(() => resolveTimeframe('3m'));
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [validationError, setValidationError] = useState('');
   const [activeField, setActiveField] = useState('goal');
@@ -317,6 +320,18 @@ export default function RoadmapForm({
   const inputStageRef = useRef(null);
   const goalInputRef = useRef(null);
 
+  // Prefill from a vision board goal ("Jadikan Roadmap")
+  useEffect(() => {
+    if (!prefill?.goal) return;
+    setGoal(prefill.goal);
+    setFinishLine(prefill.finishLine || '');
+    setJustAppliedTemplate(prefill.label || '');
+    setActiveField(prefill.finishLine ? 'goal' : 'finish');
+    requestAnimationFrame(() => {
+      inputStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [prefill]);
+
   const filteredTemplates = selectedCategory === 'all'
     ? PRESET_TEMPLATES
     : PRESET_TEMPLATES.filter((t) => t.category === selectedCategory);
@@ -324,7 +339,7 @@ export default function RoadmapForm({
   const handleApplyTemplate = (tmpl) => {
     setGoal(tmpl.goal);
     setFinishLine(tmpl.finish);
-    setTimeframe(tmpl.time);
+    setTimeframe(presetFromLegacyLabel(tmpl.time));
     setDetailLevel(tmpl.level);
     setValidationError('');
     setJustAppliedTemplate(tmpl.label);
@@ -357,6 +372,10 @@ export default function RoadmapForm({
     if (!finishLine.trim()) {
       setValidationError('Silakan tentukan seperti apa garis finish atau hasil akhirnya.');
       setActiveField('finish');
+      return;
+    }
+    if (timeframe?.error) {
+      setValidationError(timeframe.error);
       return;
     }
     setValidationError('');
@@ -501,27 +520,9 @@ export default function RoadmapForm({
             <div>
               <label className="text-[11px] font-extrabold text-ink-500 flex items-center gap-1.5 mb-1.5">
                 <Clock className="w-3 h-3 shrink-0" />
-                <span>Durasi</span>
+                <span>Jangka waktu</span>
               </label>
-              <div className="grid grid-cols-4 gap-1.5">
-                {['1 Bulan', '3 Bulan', '6 Bulan', '1 Tahun'].map((time) => {
-                  const selected = timeframe === time;
-                  return (
-                    <button
-                      type="button"
-                      key={time}
-                      onClick={() => setTimeframe(time)}
-                      className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs text-center whitespace-nowrap transition-all ${
-                        selected
-                          ? 'sm-press bg-marigold-300 text-ink-900 font-extrabold'
-                          : 'sm-press-soft bg-white text-ink-700 font-semibold'
-                      }`}
-                    >
-                      {time}
-                    </button>
-                  );
-                })}
-              </div>
+              <TimeframePicker value={timeframe} onChange={setTimeframe} />
             </div>
           </div>
 

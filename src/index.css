@@ -463,3 +463,60 @@ body > div[style*="visibility: hidden"] > img {
   font-kerning: normal !important;
   -webkit-font-smoothing: antialiased;
 }
+
+/* ==================== DASHBOARD & CALENDAR MOTION ==================== */
+@keyframes smGrowY {
+  0%   { transform: scaleY(0); }
+  70%  { transform: scaleY(1.06); }
+  100% { transform: scaleY(1); }
+}
+.sm-grow-y {
+  transform-origin: bottom;
+  animation: smGrowY 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes smGrowX {
+  0%   { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+.sm-grow-x {
+  transform-origin: left;
+  animation: smGrowX 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes smMonthSlideNext {
+  0%   { opacity: 0; transform: translateX(28px) rotate(0.4deg); }
+  100% { opacity: 1; transform: translateX(0) rotate(0deg); }
+}
+@keyframes smMonthSlidePrev {
+  0%   { opacity: 0; transform: translateX(-28px) rotate(-0.4deg); }
+  100% { opacity: 1; transform: translateX(0) rotate(0deg); }
+}
+.sm-month-next { animation: smMonthSlideNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sm-month-prev { animation: smMonthSlidePrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes smTodayPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 128, 96, 0.55); }
+  50%      { box-shadow: 0 0 0 6px rgba(240, 128, 96, 0); }
+}
+.sm-today-pulse { animation: smTodayPulse 2.2s ease-in-out infinite; }
+
+@keyframes smFloatSlow {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50%      { transform: translateY(-6px) rotate(3deg); }
+}
+.sm-float-slow { animation: smFloatSlow 4.5s ease-in-out infinite; }
+
+.sm-stagger > * { animation: smLiveRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sm-stagger > *:nth-child(2) { animation-delay: 60ms; }
+.sm-stagger > *:nth-child(3) { animation-delay: 120ms; }
+.sm-stagger > *:nth-child(4) { animation-delay: 180ms; }
+.sm-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.sm-stagger > *:nth-child(6) { animation-delay: 300ms; }
+.sm-stagger > *:nth-child(n+7) { animation-delay: 340ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-grow-y, .sm-grow-x, .sm-month-next, .sm-month-prev, .sm-today-pulse, .sm-float-slow, .sm-stagger > * {
+    animation: none !important;
+  }
+}

@@ -1,149 +1,200 @@
-import React, { useState } from 'react';
-import { Bookmark, PlusCircle, Download, Check, Map, MessageSquareHeart } from 'lucide-react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { Bookmark, Plus, Map, Sparkles, BarChart3, LayoutDashboard, CalendarDays } from 'lucide-react';
 
-export default function Header({
-  onBackupData,
-  onOpenFeedback,
-  onOpenHistory,
-  onNewRoadmap,
-  onViewRoadmap,
-  viewMode = 'roadmap',
-  hasActiveRoadmap = false,
-  historyCount = 0
-}) {
-  const [backupDone, setBackupDone] = useState(false);
+export const NAV_TABS = [
+  { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard, match: ['dashboard'] },
+  { id: 'roadmap', label: 'Roadmap', icon: Map, match: ['roadmap', 'form', 'roadmap-list'] },
+  { id: 'vision', label: 'Vision', icon: Sparkles, match: ['vision', 'vision-wizard', 'vision-list'] },
+  { id: 'calendar', label: 'Kalender', icon: CalendarDays, match: ['calendar'] },
+  { id: 'insights', label: 'Insight', icon: BarChart3, match: ['insights', 'activity'] }
+];
 
-  const handleBackupClick = () => {
-    onBackupData?.();
-    setBackupDone(true);
-    setTimeout(() => setBackupDone(false), 2000);
-  };
+const activeTabId = (viewMode) => NAV_TABS.find((t) => t.match.includes(viewMode))?.id || 'dashboard';
+
+function Logo({ onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-2 group shrink-0 text-left focus:outline-none" title="Ke Beranda">
+      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-pine-900 via-pine-800 to-pine-950 border-2 border-ink-900 shadow-edge-sm flex items-center justify-center group-hover:-translate-y-0.5 group-active:translate-y-0.5 transition-transform overflow-hidden">
+        <svg viewBox="0 0 28 28" fill="none" className="w-6 h-6 sm:w-7 sm:h-7" aria-hidden="true">
+          <path d="M 6 21 C 6 15, 16 18, 16 12 C 16 8, 20 8, 21 8" stroke="#7FD8AE" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="21" y1="12.5" x2="21" y2="5.5" stroke="#FFF1CC" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M 21 5.5 L 25.5 7.2 L 21 9 Z" fill="#FFD166" />
+          <circle cx="6" cy="21" r="2.2" fill="#FFFDF7" />
+          <circle cx="9" cy="17" r="2.3" fill="#FFD166" stroke="#10241D" strokeWidth="1" className="sm-header-dot" />
+        </svg>
+      </div>
+      <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-ink-900 leading-none">Jalur</span>
+    </button>
+  );
+}
+
+/** Desktop tab strip with a sliding paper indicator. */
+function DesktopTabs({ active, onNavigate }) {
+  const wrapRef = useRef(null);
+  const [pill, setPill] = useState(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = wrapRef.current?.querySelector(`[data-tab="${active}"]`);
+      if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [active]);
 
   return (
-    <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-paper-50/92 border-b-2 border-ink-900/15 transition-all">
-      <div className="max-w-6xl mx-auto px-2.5 sm:px-6 h-16 flex items-center justify-between gap-1 sm:gap-2">
-        {/* Brand / Stop-Motion Logo */}
-        <button
-          type="button"
-          onClick={onNewRoadmap}
-          className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group shrink-0 text-left focus:outline-none"
-          title="Susun rencana baru"
-        >
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-pine-900 via-pine-800 to-pine-950 border-2 border-ink-900 shadow-edge-sm flex items-center justify-center text-white group-hover:-translate-y-0.5 group-active:translate-y-0.5 transition-transform shrink-0 overflow-hidden">
-            <svg viewBox="0 0 28 28" fill="none" className="w-5 h-5 sm:w-7 sm:h-7" aria-hidden="true">
-              <path
-                d="M 6 21 C 6 15, 16 18, 16 12 C 16 8, 20 8, 21 8"
-                stroke="#7FD8AE"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-              />
-              <line x1="21" y1="12.5" x2="21" y2="5.5" stroke="#FFF1CC" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M 21 5.5 L 25.5 7.2 L 21 9 Z" fill="#FFD166" />
-              <circle cx="6" cy="21" r="2.2" fill="#FFFDF7" />
-              <circle cx="9" cy="17" r="2.3" fill="#FFD166" stroke="#10241D" strokeWidth="1" className="sm-header-dot" />
-            </svg>
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5">
-              <span className="font-display font-extrabold text-sm sm:text-lg tracking-tight text-ink-900 leading-none">
-                Jalur
-              </span>
-              <span className="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-marigold-200 border border-ink-900/20 text-[9px] font-extrabold uppercase tracking-wider text-ink-900 leading-none">
-                Studio
-              </span>
-            </div>
-            <span className="text-[11px] font-medium text-ink-500 hidden lg:inline leading-tight mt-0.5">
-              Perencana Langkah Visual
-            </span>
-          </div>
-        </button>
-
-        {/* Right Actions */}
-        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 shrink-0 min-w-0">
-          {/* New Roadmap Button (Leftmost action button) */}
+    <nav ref={wrapRef} className="relative hidden md:flex items-center gap-0.5 p-1 rounded-full bg-paper-200/70 border-2 border-ink-900/10" aria-label="Navigasi utama">
+      {pill && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 bottom-1 rounded-full bg-ink-900 shadow-edge-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)]"
+          style={{ left: pill.left, width: pill.width }}
+        />
+      )}
+      {NAV_TABS.map((t) => {
+        const isActive = t.id === active;
+        return (
           <button
+            key={t.id}
+            data-tab={t.id}
             type="button"
-            onClick={onNewRoadmap}
-            className={`sm-press flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 md:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 ${viewMode === 'form'
-              ? 'bg-marigold-300 text-ink-900'
-              : 'bg-leaf-700 hover:bg-leaf-600 text-white'
-              }`}
-            title="Buat roadmap baru"
+            onClick={() => onNavigate(t.id)}
+            aria-current={isActive ? 'page' : undefined}
+            className={`relative z-10 inline-flex items-center gap-1.5 px-3.5 lg:px-4 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition-colors duration-200 ${
+              isActive ? 'text-white' : 'text-ink-600 hover:text-ink-900'
+            }`}
           >
-            <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-            <span className="md:hidden">Baru</span>
-            <span className="hidden md:inline">Buat Baru</span>
+            <t.icon className={`w-3.5 h-3.5 shrink-0 transition-transform ${isActive ? 'scale-110' : ''}`} />
+            {t.label}
           </button>
+        );
+      })}
+    </nav>
+  );
+}
 
-          {/* Active Map Switcher */}
-          {hasActiveRoadmap && onViewRoadmap && viewMode === 'form' && (
+/** Mobile bottom tab bar (thumb reach). */
+function MobileTabBar({ active, onNavigate }) {
+  return (
+    <nav
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-50/95 backdrop-blur-md border-t-2 border-ink-900/15 px-1.5 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
+      aria-label="Navigasi utama"
+    >
+      <div className="grid grid-cols-5 gap-0.5">
+        {NAV_TABS.map((t) => {
+          const isActive = t.id === active;
+          return (
             <button
+              key={t.id}
               type="button"
-              onClick={onViewRoadmap}
-              className="sm-press flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 md:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-paper-50 hover:bg-leaf-100 text-ink-900 whitespace-nowrap shrink-0"
-              title="Kembali ke peta aktif"
+              onClick={() => onNavigate(t.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className="flex flex-col items-center gap-0.5 py-1 rounded-xl"
             >
-              <Map className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
-              <span className="hidden md:inline lg:hidden">Peta</span>
-              <span className="hidden lg:inline">Peta Aktif</span>
-            </button>
-          )}
-
-          {/* History Button */}
-          <button
-            type="button"
-            onClick={onOpenHistory}
-            className="sm-press-soft flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 md:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-paper-50 text-ink-800 hover:text-ink-900 hover:bg-paper-100 whitespace-nowrap shrink-0"
-            title="Lihat riwayat roadmap tersimpan"
-          >
-            <Bookmark className="w-3.5 h-3.5 text-ink-600 shrink-0" />
-            <span className="hidden md:inline">Riwayat</span>
-            {historyCount > 0 && (
-              <span className="px-1 sm:px-1.5 py-0.5 min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] rounded-full bg-leaf-700 border border-ink-900 text-white text-[9px] sm:text-[10px] flex items-center justify-center font-extrabold leading-none">
-                {historyCount}
+              <span
+                className={`w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                  isActive ? 'bg-ink-900 text-marigold-300 shadow-edge-sm -translate-y-0.5' : 'text-ink-500'
+                }`}
+              >
+                <t.icon className="w-4 h-4" />
               </span>
-            )}
-          </button>
-
-          {/* Feedback Button (always clearly labeled even on narrow mobile) */}
-          {onOpenFeedback && (
-            <button
-              type="button"
-              onClick={onOpenFeedback}
-              className="sm-press-soft flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold bg-marigold-100 hover:bg-marigold-200 text-ink-900 whitespace-nowrap shrink-0"
-              title="Beri masukan untuk Jalur Studio"
-            >
-              <MessageSquareHeart className="w-3.5 h-3.5 text-coral-600 shrink-0" />
-              <span>Masukan</span>
+              <span className={`text-[10px] font-extrabold ${isActive ? 'text-ink-900' : 'text-ink-500'}`}>{t.label}</span>
             </button>
-          )}
-
-          {/* Backup Data JSON Button */}
-          <button
-            type="button"
-            onClick={handleBackupClick}
-            className={`sm-press-soft flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 md:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 ${backupDone
-              ? 'bg-leaf-700 text-white border-ink-900'
-              : 'bg-paper-50 text-ink-900 hover:bg-marigold-100'
-              }`}
-            title="Ekspor seluruh riwayat sebagai file JSON untuk cadangan."
-            aria-label="Ekspor seluruh riwayat sebagai file JSON untuk cadangan."
-          >
-            {backupDone ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-white shrink-0" />
-                <span className="hidden md:inline">Tersimpan!</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-3.5 h-3.5 text-leaf-700 shrink-0" />
-                <span className="hidden md:inline lg:hidden">Backup</span>
-                <span className="hidden lg:inline">Backup Data</span>
-              </>
-            )}
-          </button>
-        </div>
+          );
+        })}
       </div>
-    </header>
+    </nav>
+  );
+}
+
+export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewVision, viewMode = 'dashboard', historyCount = 0 }) {
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const newMenuRef = useRef(null);
+  const active = activeTabId(viewMode);
+
+  useEffect(() => {
+    if (!newMenuOpen) return undefined;
+    const close = (e) => {
+      if (newMenuRef.current && !newMenuRef.current.contains(e.target)) setNewMenuOpen(false);
+    };
+    const onKey = (e) => e.key === 'Escape' && setNewMenuOpen(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [newMenuOpen]);
+
+  return (
+    <>
+      <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-paper-50/92 border-b-2 border-ink-900/15">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <Logo onClick={() => onNavigate('dashboard')} />
+
+          <DesktopTabs active={active} onNavigate={onNavigate} />
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="relative" ref={newMenuRef}>
+              <button
+                type="button"
+                onClick={() => setNewMenuOpen((v) => !v)}
+                aria-expanded={newMenuOpen}
+                aria-haspopup="menu"
+                className="sm-press inline-flex items-center gap-1.5 pl-2.5 pr-3.5 py-2 rounded-full bg-leaf-700 hover:bg-leaf-600 text-white text-xs font-extrabold"
+                title="Buat roadmap atau vision board baru"
+              >
+                <Plus className={`w-4 h-4 transition-transform duration-300 ${newMenuOpen ? 'rotate-45' : ''}`} />
+                Buat
+              </button>
+              {newMenuOpen && (
+                <div role="menu" className="absolute right-0 top-full mt-2 z-40 w-60 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop p-1.5 sm-live-pop">
+                  {[
+                    { label: 'Roadmap baru', hint: 'Langkah demi langkah ke 1 tujuan', icon: Map, tone: 'bg-leaf-100 text-leaf-700', onClick: onNewRoadmap },
+                    { label: 'Vision board baru', hint: 'Semua impian & resolusi tahunmu', icon: Sparkles, tone: 'bg-coral-100 text-coral-600', onClick: onNewVision }
+                  ].map((it) => (
+                    <button
+                      key={it.label}
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        setNewMenuOpen(false);
+                        it.onClick?.();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-paper-200 transition-colors"
+                    >
+                      <span className={`w-8 h-8 rounded-xl border-2 border-ink-900 flex items-center justify-center shrink-0 ${it.tone}`}>
+                        <it.icon className="w-4 h-4" />
+                      </span>
+                      <span>
+                        <span className="block text-xs font-extrabold text-ink-900">{it.label}</span>
+                        <span className="block text-[10px] font-semibold text-ink-500">{it.hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenHistory}
+              className="sm-press-soft relative w-9 h-9 rounded-full bg-paper-50 flex items-center justify-center text-ink-800 hover:bg-marigold-100"
+              title="Riwayat & folder"
+              aria-label={`Riwayat & folder (${historyCount})`}
+            >
+              <Bookmark className="w-4 h-4" />
+              {historyCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-coral-500 border-2 border-paper-50 text-white text-[9px] flex items-center justify-center font-extrabold leading-none">
+                  {historyCount > 99 ? '99+' : historyCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+      <MobileTabBar active={active} onNavigate={onNavigate} />
+    </>
   );
 }

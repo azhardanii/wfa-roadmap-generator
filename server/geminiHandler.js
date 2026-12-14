@@ -50,13 +50,52 @@ export function buildAttemptChain(env = process.env) {
 /**
  * Executes a Gemini generation request across the configured key+model fallback chain.
  */
-export async function executeGeminiFallback({ prompt, temperature = 0.4, responseMimeType = 'application/json' }, env = process.env) {
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGES = 6;
+const MAX_IMAGE_BASE64_TOTAL = 8 * 1024 * 1024;
+
+/**
+ * Validates optional inline images: [{ mimeType, data (base64, no data: prefix) }]
+ */
+function buildImageParts(images) {
+  if (!images) return [];
+  if (!Array.isArray(images)) {
+    const err = new Error('Format gambar tidak valid.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (images.length > MAX_IMAGES) {
+    const err = new Error(`Maksimal ${MAX_IMAGES} gambar per permintaan.`);
+    err.statusCode = 400;
+    throw err;
+  }
+  let total = 0;
+  return images.map((img) => {
+    const mimeType = String(img?.mimeType || '').toLowerCase();
+    const data = String(img?.data || '').replace(/^data:[^;]+;base64,/, '');
+    if (!ALLOWED_IMAGE_MIME.has(mimeType) || !data) {
+      const err = new Error('Gambar harus berformat JPEG, PNG, atau WEBP.');
+      err.statusCode = 400;
+      throw err;
+    }
+    total += data.length;
+    if (total > MAX_IMAGE_BASE64_TOTAL) {
+      const err = new Error('Total ukuran gambar terlalu besar (maks 8 MB).');
+      err.statusCode = 413;
+      throw err;
+    }
+    return { inlineData: { mimeType, data } };
+  });
+}
+
+export async function executeGeminiFallback({ prompt, temperature = 0.4, responseMimeType = 'application/json', images }, env = process.env) {
   if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
     const err = new Error('Prompt tidak boleh kosong.');
     err.statusCode = 400;
     throw err;
   }
 
+  const imageParts = buildImageParts(images);
   const attempts = buildAttemptChain(env);
   if (attempts.length === 0) {
     const err = new Error('Kredensial AI belum dikonfigurasi pada file .env server.');
@@ -73,7 +112,7 @@ export async function executeGeminiFallback({ prompt, temperature = 0.4, respons
         contents: [
           {
             role: 'user',
-            parts: [{ text: prompt }]
+            parts: [...imageParts, { text: prompt }]
           }
         ],
         generationConfig: {
@@ -143,7 +182,7 @@ function readJsonBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 2 * 1024 * 1024) {
+      if (raw.length > 10 * 1024 * 1024) {
         reject(new Error('Payload terlalu besar.'));
       }
     });

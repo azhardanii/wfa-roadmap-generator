@@ -64,7 +64,8 @@ export default function RoadmapCanvasMap({
   onRefineWithAI,
   isRefining,
   onDeleteStep,
-  computeStepDateRange
+  computeStepDateRange,
+  onRequestPhaseInsight
 }) {
   const steps = roadmap?.steps || [];
 
@@ -183,6 +184,7 @@ export default function RoadmapCanvasMap({
               estimatedDateRange={computeStepDateRange?.(resolvedActiveIdx)}
               isActiveStep={true}
               isCollapsed={false}
+onRequestPhaseInsight={onRequestPhaseInsight}
             />
 
             <div className="flex items-center justify-between gap-2 pt-4">
@@ -506,6 +508,7 @@ export default function RoadmapCanvasMap({
             estimatedDateRange={computeStepDateRange?.(resolvedActiveIdx)}
             isActiveStep={true}
             isCollapsed={false}
+onRequestPhaseInsight={onRequestPhaseInsight}
           />
         </div>
       )}

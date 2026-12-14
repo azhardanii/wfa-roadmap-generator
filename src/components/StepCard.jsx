@@ -12,6 +12,8 @@ import {
   Wand2,
   ChevronRight
 } from 'lucide-react';
+import PhaseInsightPanel from './PhaseInsightPanel';
+import TaskDurationEditor from './TaskDurationEditor';
 
 export default function StepCard({
   step,
@@ -26,7 +28,8 @@ export default function StepCard({
   estimatedDateRange,
   isActiveStep = false,
   isCollapsed: controlledCollapsed,
-  onToggleCollapse
+  onToggleCollapse,
+  onRequestPhaseInsight
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [isEditingDesc, setIsEditingDesc] = useState(false);
@@ -78,6 +81,15 @@ export default function StepCard({
     );
     onUpdateStep(step.id, { ...step, tasks: updatedTasks });
     setEditingTaskId(null);
+  };
+
+  const handleSetTaskDays = (taskId, days) => {
+    const updatedTasks = step.tasks.map((t) => {
+      if (t.id !== taskId) return t;
+      const { manualDays, ...rest } = t;
+      return days ? { ...rest, manualDays: days } : rest;
+    });
+    onUpdateStep(step.id, { ...step, tasks: updatedTasks });
   };
 
   const handleDeleteTask = (taskId) => {
@@ -418,6 +430,11 @@ export default function StepCard({
                         {task.text}
                       </p>
                     )}
+                    {task.plannedStart && !isTaskEditing && (
+                      <div className="mt-1">
+                        <TaskDurationEditor task={task} onChange={(days) => handleSetTaskDays(task.id, days)} />
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -452,6 +469,14 @@ export default function StepCard({
           </div>
         )}
       </div>
+
+      {onRequestPhaseInsight && (
+        <PhaseInsightPanel
+          step={step}
+          isAllCompleted={isAllCompleted}
+          onRequestInsight={onRequestPhaseInsight}
+        />
+      )}
     </div>
   );
 }
