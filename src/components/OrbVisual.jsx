@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 
-export default function OrbVisual({ size = 'md', className = '' }) {
+export default function OrbVisual({ size = 'md', className = '', fit = 'contain' }) {
   const uid = useId().replace(/:/g, '');
   const mapGradId = `jalur-map-${uid}`;
   const hillGradId = `jalur-hill-${uid}`;
@@ -37,7 +37,8 @@ export default function OrbVisual({ size = 'md', className = '' }) {
           viewBox="0 0 640 150"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className={`${sizeConfig.box} w-full h-full`}
+          preserveAspectRatio={fit === 'cover' ? 'xMaxYMax slice' : fit === 'corner' ? 'xMaxYMax meet' : 'xMidYMid meet'}
+          className={fit !== 'contain' ? 'w-full h-full' : `${sizeConfig.box} w-full h-full`}
           aria-hidden="true"
         >
           <defs>

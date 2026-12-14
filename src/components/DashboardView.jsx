@@ -36,6 +36,8 @@ import {
 } from '../services/timeframe';
 import { PaceBadge } from './VisionRoadmapsInsightPanel';
 import { JOB_STATUS } from '../services/roadmapQueue';
+import OrbVisual from './OrbVisual';
+import GettingStarted from './GettingStarted';
 
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -400,12 +402,15 @@ export default function DashboardView({
   return (
     <div className="space-y-5 sm:space-y-6 pb-6">
       {/* HERO */}
-      <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7">
+      <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 min-h-[250px] sm:min-h-[270px]">
         <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" aria-hidden="true" />
         <div className="absolute -top-20 -right-10 w-72 h-72 rounded-full bg-leaf-400/20 blur-3xl pointer-events-none" aria-hidden="true" />
-        <div className="absolute -bottom-24 left-10 w-72 h-72 rounded-full bg-marigold-300/15 blur-3xl pointer-events-none" aria-hidden="true" />
-        <span className="absolute right-6 top-5 text-4xl sm:text-5xl sm-float-slow select-none" aria-hidden="true">🗺️</span>
-        <span className="absolute right-24 bottom-5 text-2xl sm:text-3xl sm-sticker-bob select-none hidden sm:block" aria-hidden="true">🚩</span>
+        {/* Animated journey map (same scene as the "Buat roadmap" header) as the card background */}
+        <div className="absolute right-0 bottom-0 w-full h-[34%] sm:h-[60%] lg:h-[66%] pointer-events-none" aria-hidden="true">
+          <OrbVisual size="banner" fit="corner" className="w-full h-full" />
+        </div>
+        {/* Keeps the text readable where it meets the scene */}
+        <div className="absolute inset-0 bg-gradient-to-r from-pine-950/80 via-pine-950/20 to-transparent pointer-events-none" aria-hidden="true" />
 
         <div className="relative max-w-2xl">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-marigold-300">{longDate(today)}</p>
@@ -446,6 +451,15 @@ export default function DashboardView({
           </div>
         </div>
       </section>
+
+      <GettingStarted
+        items={items}
+        onNewVision={onNewVision}
+        onNewRoadmap={onNewRoadmap}
+        onOpenItem={onOpenItem}
+        onNavigate={onNavigate}
+        onOpenCalendar={() => onOpenCalendar(today)}
+      />
 
       {/* STATS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
