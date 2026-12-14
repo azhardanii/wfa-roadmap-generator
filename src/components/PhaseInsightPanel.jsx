@@ -156,7 +156,7 @@ export default function PhaseInsightPanel({ step, isAllCompleted, onRequestInsig
             </button>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5" role="radiogroup" aria-label="Pilih perasaan">
+          <div className="grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Pilih perasaan">
             {MOODS.map((m) => {
               const active = mood === m.id;
               return (
@@ -166,14 +166,15 @@ export default function PhaseInsightPanel({ step, isAllCompleted, onRequestInsig
                   role="radio"
                   aria-checked={active}
                   onClick={() => setMood(m.id)}
-                  className={`flex flex-col items-center gap-0.5 py-2 rounded-xl border-2 transition-all ${
+                  title={m.label}
+                  aria-label={m.label}
+                  className={`flex items-center justify-center py-2 rounded-xl border-2 transition-all ${
                     active
                       ? 'bg-marigold-200 border-ink-900 shadow-edge-sm -translate-y-0.5'
                       : 'bg-white border-ink-900/15 hover:border-ink-900/50'
                   }`}
                 >
-                  <span className={`text-2xl leading-none ${active ? 'sm-live-pop' : ''}`}>{m.emoji}</span>
-                  <span className="text-[10px] font-extrabold text-ink-800 leading-tight text-center">{m.label}</span>
+                  <span className={`text-2xl leading-none ${active ? 'sm-live-pop' : ''}`} aria-hidden="true">{m.emoji}</span>
                 </button>
               );
             })}
