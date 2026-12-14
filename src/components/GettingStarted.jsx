@@ -111,7 +111,7 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
   const currentIdx = steps.findIndex((s) => !s.done);
 
   return (
-    <section className="sm-enter relative overflow-hidden rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4 sm:p-5">
+    <section className="sm-enter relative overflow-hidden rounded-[28px] bg-white/80 ring-1 ring-ink-900/[0.06] shadow-[0_12px_32px_-18px_rgba(16,36,29,0.28)] p-4 sm:p-6">
       <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-marigold-200/50 blur-2xl pointer-events-none" aria-hidden="true" />
       <div className="relative flex flex-wrap items-end justify-between gap-3 mb-4">
         <div>
@@ -135,18 +135,18 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
           return (
             <li
               key={s.key}
-              className={`relative flex md:flex-col gap-3 rounded-2xl border-2 p-3 transition-all ${
+              className={`relative flex md:flex-col gap-3 rounded-2xl p-3 transition-all ${
                 s.done
-                  ? 'bg-leaf-100/70 border-leaf-500/50'
+                  ? 'bg-leaf-100/60'
                   : current
-                  ? 'bg-white border-ink-900 shadow-edge-sm ring-4 ring-marigold-300/40 md:-translate-y-1'
-                  : 'bg-white/70 border-ink-900/15'
+                  ? 'bg-white ring-2 ring-marigold-300 shadow-[0_10px_26px_-14px_rgba(16,36,29,0.4)] md:-translate-y-1'
+                  : 'bg-paper-100/60'
               }`}
             >
               <div className="flex md:items-center gap-2 shrink-0">
                 <span
-                  className={`relative w-10 h-10 rounded-2xl border-2 border-ink-900 flex items-center justify-center text-lg shadow-edge-sm ${
-                    s.done ? 'bg-leaf-300' : current ? 'bg-marigold-300' : 'bg-paper-100'
+                  className={`relative w-10 h-10 rounded-full flex items-center justify-center text-lg ${
+                    s.done ? 'bg-leaf-200' : current ? 'bg-marigold-200' : 'bg-white'
                   }`}
                 >
                   <span className={current ? 'sm-sticker-bob inline-block' : ''}>{s.emoji}</span>

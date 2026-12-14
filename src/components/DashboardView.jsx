@@ -64,8 +64,8 @@ const mondayOf = (ymd) => {
 
 function StatTile({ icon: Icon, label, value, sub, tone, delay = 0 }) {
   return (
-    <div className="sm-live-rise rounded-3xl bg-white border-2 border-ink-900 shadow-edge-sm p-3.5 sm:p-4 flex flex-col gap-2 hover:-translate-y-0.5 transition-transform" style={{ animationDelay: `${delay}ms` }}>
-      <span className={`w-9 h-9 rounded-2xl border-2 border-ink-900 flex items-center justify-center ${tone}`}>
+    <div className="sm-live-rise p-4 sm:p-5 flex items-start gap-3" style={{ animationDelay: `${delay}ms` }}>
+      <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${tone}`}>
         <Icon className="w-[18px] h-[18px]" />
       </span>
       <div>
@@ -79,7 +79,7 @@ function StatTile({ icon: Icon, label, value, sub, tone, delay = 0 }) {
 
 function SectionCard({ title, icon: Icon, action, children, className = '' }) {
   return (
-    <section className={`rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4 sm:p-5 ${className}`}>
+    <section className={`rounded-[28px] bg-white/80 ring-1 ring-ink-900/[0.06] shadow-[0_12px_32px_-18px_rgba(16,36,29,0.28)] p-4 sm:p-6 ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-3">
         <h2 className="font-display text-base sm:text-lg font-extrabold text-ink-900 flex items-center gap-2">
           {Icon && <Icon className="w-[18px] h-[18px]" />} {title}
@@ -242,7 +242,7 @@ function RoadmapTimeline({ roadmaps, today, onOpen }) {
                   onClick={() => onOpen(r.id)}
                   onMouseEnter={() => setHover(r.id)}
                   onMouseLeave={() => setHover(null)}
-                  className="sm-grow-x absolute inset-y-1 flex items-center rounded-lg border-2 border-ink-900 overflow-hidden hover:-translate-y-px transition-transform"
+                  className="sm-grow-x absolute inset-y-1 flex items-center rounded-lg ring-1 ring-ink-900/20 overflow-hidden hover:-translate-y-px transition-transform"
                   style={{ left: `${left}%`, width: `${Math.max(width, 1.5)}%`, background: `${r.color}33`, animationDelay: `${i * 90}ms` }}
                   aria-label={`${r.title}: ${formatRange(r.timeframe.start, r.timeframe.end)}, progres ${r.pct}%`}
                 >
@@ -400,7 +400,7 @@ export default function DashboardView({
   ];
 
   return (
-    <div className="space-y-5 sm:space-y-6 pb-6">
+    <div className="space-y-6 sm:space-y-7 pb-6">
       <GettingStarted
         items={items}
         onNewVision={onNewVision}
@@ -411,7 +411,7 @@ export default function DashboardView({
       />
 
       {/* HERO */}
-      <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 sm:min-h-[270px] flex flex-col justify-between gap-4 sm:gap-6">
+      <section className="sm-enter relative overflow-hidden rounded-[28px] shadow-[0_22px_44px_-22px_rgba(8,28,21,0.7)] bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 sm:min-h-[270px] flex flex-col justify-between gap-4 sm:gap-6">
         <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" aria-hidden="true" />
         <div className="absolute -top-20 -right-10 w-72 h-72 rounded-full bg-leaf-400/20 blur-3xl pointer-events-none" aria-hidden="true" />
         {/* Animated journey map (same scene as the "Buat roadmap" header) as the card background */}
@@ -477,22 +477,22 @@ export default function DashboardView({
       </section>
 
       {/* STATS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="rounded-[28px] bg-white/80 ring-1 ring-ink-900/[0.06] shadow-[0_12px_32px_-18px_rgba(16,36,29,0.28)] grid grid-cols-2 lg:grid-cols-4 divide-ink-900/[0.06] [&>*:nth-child(odd)]:border-r lg:[&>*]:border-r lg:[&>*:last-child]:border-r-0 [&>*:nth-child(-n+2)]:border-b lg:[&>*]:border-b-0 [&>*]:border-ink-900/[0.06]">
         <StatTile
           icon={TrendingUp}
           label="Tugas selesai minggu ini"
           value={data.doneThisWeek}
           sub={weekDelta === 0 ? 'sama dengan minggu lalu' : `${weekDelta > 0 ? '+' : ''}${weekDelta} dari minggu lalu`}
-          tone="bg-leaf-300"
+          tone="bg-leaf-100 text-leaf-700"
           delay={40}
         />
-        <StatTile icon={Flame} label="Hari beruntun" value={data.streak} sub={data.streak ? 'jaga apinya!' : 'centang 1 tugas hari ini'} tone="bg-coral-200" delay={100} />
+        <StatTile icon={Flame} label="Hari beruntun" value={data.streak} sub={data.streak ? 'jaga apinya!' : 'centang 1 tugas hari ini'} tone="bg-coral-100 text-coral-600" delay={100} />
         <StatTile
           icon={Target}
           label="Roadmap aktif"
           value={data.active.length}
           sub={`${onTrack} sesuai jadwal · ${behind} tertinggal`}
-          tone="bg-lake-200"
+          tone="bg-lake-100 text-lake-500"
           delay={160}
         />
         <StatTile
@@ -500,7 +500,7 @@ export default function DashboardView({
           label="Impian tercapai"
           value={`${data.visionGoals.filter((g) => g.status === 'tercapai').length}/${data.visionGoals.length}`}
           sub={`${data.visions.length} vision board`}
-          tone="bg-marigold-200"
+          tone="bg-marigold-100 text-marigold-700"
           delay={220}
         />
       </div>
@@ -525,7 +525,7 @@ export default function DashboardView({
           ) : (
             <div className="space-y-3">
               {data.overdue.length > 0 && (
-                <div className="rounded-2xl bg-coral-100/70 border-2 border-coral-300 p-2">
+                <div className="rounded-2xl bg-coral-100/60 p-2">
                   <p className="px-2 pt-1 text-[10px] font-extrabold uppercase tracking-wider text-coral-600 flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3" /> Terlambat ({data.overdue.length})
                   </p>
@@ -575,7 +575,7 @@ export default function DashboardView({
                 {['lebih cepat', 'sesuai jadwal', 'tertinggal', 'lewat tenggat', 'belum mulai', 'selesai', 'tanpa jadwal']
                   .filter((k) => data.paceCount[k])
                   .map((k) => (
-                    <li key={k} className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl bg-white border-2 border-ink-900/10">
+                    <li key={k} className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-paper-100/70">
                       <PaceBadge status={k} />
                       <span className="font-display text-lg font-extrabold text-ink-900 tabular-nums">{data.paceCount[k]}</span>
                     </li>
@@ -621,7 +621,7 @@ export default function DashboardView({
                   <button
                     type="button"
                     onClick={() => onOpenItem(r.id)}
-                    className="w-full text-left rounded-2xl bg-white border-2 border-ink-900/15 hover:border-ink-900 hover:-translate-y-0.5 transition-all p-3"
+                    className="w-full text-left rounded-2xl bg-paper-100/60 hover:bg-white hover:shadow-[0_8px_24px_-14px_rgba(16,36,29,0.35)] hover:-translate-y-0.5 transition-all p-3"
                   >
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: r.color }} aria-hidden="true" />
@@ -654,7 +654,7 @@ export default function DashboardView({
           }
         >
           {data.visions.length === 0 ? (
-            <button type="button" onClick={onNewVision} className="w-full py-6 rounded-2xl border-2 border-dashed border-ink-900/25 hover:border-ink-900 text-xs font-extrabold text-ink-600">
+            <button type="button" onClick={onNewVision} className="w-full py-6 rounded-2xl bg-paper-100/70 hover:bg-marigold-100 text-xs font-extrabold text-ink-600 transition-colors">
               ✨ Tulis impian tahunmu jadi vision board
             </button>
           ) : (
@@ -669,7 +669,7 @@ export default function DashboardView({
                     <button
                       type="button"
                       onClick={() => onOpenItem(v.id)}
-                      className={`w-full text-left rounded-2xl border-2 border-ink-900 shadow-edge-sm p-3 hover:-translate-y-0.5 transition-transform ${i % 2 ? 'rotate-[0.6deg]' : '-rotate-[0.6deg]'}`}
+                      className={`w-full text-left rounded-2xl ring-1 ring-ink-900/10 shadow-[0_8px_20px_-14px_rgba(16,36,29,0.4)] p-3 hover:-translate-y-0.5 hover:rotate-0 transition-transform ${i % 2 ? 'rotate-[0.6deg]' : '-rotate-[0.6deg]'}`}
                       style={{ background: pal[3] }}
                     >
                       <div className="flex gap-1 mb-2" aria-hidden="true">
@@ -700,9 +700,9 @@ export default function DashboardView({
                 key={q.label}
                 type="button"
                 onClick={q.onClick}
-                className="group flex flex-col items-center gap-1.5 py-3 px-1 rounded-2xl bg-white border-2 border-ink-900/10 hover:border-ink-900 hover:-translate-y-1 transition-all"
+                className="group flex flex-col items-center gap-2 py-3 px-1 rounded-2xl hover:bg-paper-100/80 transition-colors"
               >
-                <span className={`w-10 h-10 rounded-2xl border-2 border-ink-900 flex items-center justify-center ${q.tone} group-hover:rotate-[-6deg] transition-transform`}>
+                <span className={`w-11 h-11 rounded-full flex items-center justify-center ${q.tone} group-hover:-translate-y-1 group-hover:rotate-[-6deg] transition-transform`}>
                   <q.icon className="w-[18px] h-[18px] text-ink-900" />
                 </span>
                 <span className="text-[10px] sm:text-[11px] font-extrabold text-ink-800 text-center leading-tight">{q.label}</span>
@@ -729,7 +729,7 @@ export default function DashboardView({
                   <button
                     type="button"
                     onClick={() => onOpenFolder(f.id)}
-                    className="group w-full flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-white border-2 border-ink-900/10 hover:border-ink-900 transition-colors"
+                    className="group w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl hover:bg-paper-100/80 transition-colors"
                   >
                     <Folder className="w-4 h-4 text-marigold-600 group-hover:hidden" />
                     <FolderOpen className="w-4 h-4 text-marigold-600 hidden group-hover:block" />
