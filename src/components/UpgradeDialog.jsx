@@ -298,7 +298,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
               +{order.credits.toLocaleString('id-ID')} Energy masuk
             </h2>
             <p className="text-sm font-semibold text-ink-600 mt-1">
-              Saldomu sekarang <span className="font-extrabold text-ink-900">{(order.balance ?? balance).toLocaleString('id-ID')} Energy</span>. Terima kasih!
+              Energy Kamu sekarang <span className="font-extrabold text-ink-900">{(order.balance ?? balance).toLocaleString('id-ID')}</span>. Terima kasih!
             </p>
             <button type="button" onClick={onClose} className="sm-press mt-5 px-6 py-2.5 rounded-full bg-ink-900 text-white text-sm font-extrabold">
               Lanjut pakai Ara
@@ -315,7 +315,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                   {dailyHit ? 'Istirahat dulu, ya' : detail.code ? 'Energy kamu kurang' : 'Isi ulang Energy'}
                 </h2>
                 <p className="text-xs font-bold text-ink-500 mt-0.5 inline-flex items-center gap-1">
-                  <BatteryCharging className="w-3.5 h-3.5 text-marigold-600" aria-hidden="true" /> Saldo {balance.toLocaleString('id-ID')} Energy
+                  <BatteryCharging className="w-3.5 h-3.5 text-marigold-600" aria-hidden="true" /> Energy Kamu: {balance.toLocaleString('id-ID')}
                 </p>
               </div>
             </div>
@@ -449,7 +449,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                   {quote?.valid ? `Bayar ${formatRupiah(quote.price + fee)}` : 'Pilih jumlah Energy'}
                 </button>
                 <p className="mt-2 text-[11px] font-semibold text-ink-500 text-center leading-relaxed">
-                  Energy masuk ke akun {options.email}. Tanpa langganan, Energy tidak hangus.
+                  Energy masuk ke akun {options.email}.
                 </p>
 
                 {Object.keys(costs).length > 0 && (

@@ -10,7 +10,9 @@ export const NAV_TABS = [
   { id: 'insights', label: 'Insight', icon: BarChart3, match: ['insights', 'activity'] }
 ];
 
-const activeTabId = (viewMode) => NAV_TABS.find((t) => t.match.includes(viewMode))?.id || 'dashboard';
+const PAGES_WITHOUT_TAB = ['settings', 'admin'];
+const activeTabId = (viewMode) =>
+  PAGES_WITHOUT_TAB.includes(viewMode) ? null : NAV_TABS.find((t) => t.match.includes(viewMode))?.id || 'dashboard';
 
 export function BrandMark({ className = 'w-9 h-9 sm:w-10 sm:h-10' }) {
   return (
@@ -30,7 +32,7 @@ function Logo({ onClick }) {
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-2 group shrink-0 text-left focus:outline-none" title="Ke Beranda">
       <BrandMark />
-      <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-ink-900 leading-none">Ara</span>
+      <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-ink-900 leading-none">ARA</span>
     </button>
   );
 }
@@ -42,8 +44,8 @@ function DesktopTabs({ active, onNavigate }) {
 
   useLayoutEffect(() => {
     const measure = () => {
-      const el = wrapRef.current?.querySelector(`[data-tab="${active}"]`);
-      if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+      const el = active ? wrapRef.current?.querySelector(`[data-tab="${active}"]`) : null;
+      setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
     };
     measure();
     window.addEventListener('resize', measure);

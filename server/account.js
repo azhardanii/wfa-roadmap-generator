@@ -118,13 +118,17 @@ export async function ensureAppUser(admin, identity) {
     if (error.code === '23505') return ensureAppUser(admin, identity);
     throw new HttpError(500, `Gagal membuat akun: ${error.message}`);
   }
-  const balance = await grantWelcome(admin, data.id);
+  const balance = await grantWelcome(admin, data.id, identity.email);
   return { ...data, credit_balance: balance ?? data.credit_balance };
 }
 
 /** One-time welcome credits for a new account (no-op if already given). */
-export async function grantWelcome(admin, userId) {
+export async function grantWelcome(admin, userId, email) {
   if (!CREDITS.welcome) return null;
+  if (email) {
+    const { data: gone } = await admin.selectOne('deleted_accounts', [['email', 'eq', String(email).toLowerCase()]]);
+    if (gone) return null;
+  }
   const { data, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: CREDITS.welcome, p_reason: 'welcome', p_ref: null });
   if (error) console.warn('[account] welcome credits gagal:', error.message);
   return error ? null : data;

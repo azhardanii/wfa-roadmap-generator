@@ -1,0 +1,163 @@
+import { HttpError, getAdmin, verifyUser, ensureAppUser, grantWelcome } from './account.js';
+import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX, ROLES } from './accountRules.js';
+
+const IMAGE_BUCKET = 'user-images';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USER_COLUMNS = 'id,email,full_name,avatar_url,role,credit_balance,created_at,last_login_at,auth_user_id';
+
+function ledgerEntry(row, { withActor = false } = {}) {
+  return {
+    id: row.id,
+    delta: row.delta,
+    reason: row.reason,
+    action: row.action || null,
+    note: row.note || null,
+    balanceAfter: row.balance_after,
+    createdAt: row.created_at,
+    ...(withActor && row.reason === 'admin' ? { by: row.ref || null } : {})
+  };
+}
+
+function publicUser(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.full_name || null,
+    avatar: row.avatar_url || null,
+    role: row.role || 'member',
+    balance: row.credit_balance ?? 0,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at || null,
+    linked: Boolean(row.auth_user_id)
+  };
+}
+
+async function currentUser(request, env) {
+  const identity = await verifyUser(request, env);
+  const admin = getAdmin(env);
+  const user = await ensureAppUser(admin, identity);
+  return { identity, admin, user };
+}
+
+async function readLedger(admin, userId, limit = 100) {
+  const { data, error } = await admin.select('credit_ledger', [['user_id', 'eq', userId]], 'id,delta,reason,action,ref,note,balance_after,created_at', {
+    order: 'created_at.desc,id.desc',
+    limit
+  });
+  if (error) throw new HttpError(500, `Gagal membaca riwayat Energy: ${error.message}`);
+  return data || [];
+}
+
+async function deleteAccount(admin, row) {
+  if (row.auth_user_id) {
+    const { error: imgErr } = await admin.removeFolder(IMAGE_BUCKET, row.auth_user_id);
+    if (imgErr) console.warn('[users] gagal menghapus foto:', imgErr.message);
+    const { error } = await admin.deleteAuthUser(row.auth_user_id);
+    if (error) throw new HttpError(500, `Gagal menghapus login akun: ${error.message}`);
+  }
+  const { error } = await admin.remove('app_users', [['id', 'eq', row.id]]);
+  if (error) throw new HttpError(500, `Gagal menghapus akun: ${error.message}`);
+  if (row.auth_user_id) {
+    const { error: markErr } = await admin.insert('deleted_accounts', { email: row.email, deleted_at: new Date().toISOString() });
+    if (markErr && markErr.code !== '23505') console.warn('[users] gagal mencatat akun terhapus:', markErr.message);
+  }
+}
+
+export async function handleUpdateMe(request, env, body) {
+  const { admin, user } = await currentUser(request, env);
+  if (typeof body.aiContext !== 'string') throw new HttpError(400, 'Isi tentang dirimu tidak valid.');
+  const text = body.aiContext.trim();
+  if (text.length > AI_CONTEXT_MAX) throw new HttpError(400, `Maksimal ${AI_CONTEXT_MAX} karakter.`);
+  const { error } = await admin.update('app_users', [['id', 'eq', user.id]], { ai_context: text || null, updated_at: new Date().toISOString() });
+  if (error) throw new HttpError(500, `Gagal menyimpan: ${error.message}`);
+  return { aiContext: text };
+}
+
+export async function handleMyLedger(request, env) {
+  const { admin, user } = await currentUser(request, env);
+  return { entries: (await readLedger(admin, user.id)).map((r) => ledgerEntry(r)) };
+}
+
+export async function handleDeleteMe(request, env, body) {
+  const { admin, user } = await currentUser(request, env);
+  if (String(body.confirm || '').trim() !== DELETE_ACCOUNT_PHRASE) {
+    throw new HttpError(400, `Ketik "${DELETE_ACCOUNT_PHRASE}" untuk menghapus akun.`);
+  }
+  await deleteAccount(admin, user);
+  return { deleted: true };
+}
+
+async function requireAdmin(request, env) {
+  const ctx = await currentUser(request, env);
+  if (ctx.user.role !== 'admin') throw new HttpError(403, 'Halaman ini khusus admin.');
+  return ctx;
+}
+
+async function findUser(admin, id) {
+  const { data, error } = await admin.selectOne('app_users', [['id', 'eq', id]]);
+  if (error) throw new HttpError(500, `Gagal membaca akun: ${error.message}`);
+  if (!data) throw new HttpError(404, 'Pengguna tidak ditemukan.');
+  return data;
+}
+
+export async function handleAdminUsers(request, env) {
+  const { admin } = await requireAdmin(request, env);
+  const { data, error } = await admin.select('app_users', [], USER_COLUMNS, { order: 'created_at.desc', limit: 2000 });
+  if (error) throw new HttpError(500, `Gagal membaca pengguna: ${error.message}`);
+  return { users: (data || []).map(publicUser) };
+}
+
+export async function handleAdminAddUser(request, env, body) {
+  const { admin } = await requireAdmin(request, env);
+  const email = String(body.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Alamat email tidak valid.');
+  const role = ROLES.includes(body.role) ? body.role : 'member';
+  const { data: existing } = await admin.selectOne('app_users', [['email', 'eq', email]]);
+  if (existing) throw new HttpError(409, 'Email ini sudah terdaftar.');
+  const { data, error } = await admin.insert('app_users', { email, role });
+  if (error) {
+    if (error.code === '23505') throw new HttpError(409, 'Email ini sudah terdaftar.');
+    throw new HttpError(500, `Gagal menambah pengguna: ${error.message}`);
+  }
+  const balance = await grantWelcome(admin, data.id, email);
+  return { user: publicUser({ ...data, credit_balance: balance ?? data.credit_balance }) };
+}
+
+export async function handleAdminUpdateUser(request, env, id, body) {
+  const { admin, user: me } = await requireAdmin(request, env);
+  const target = await findUser(admin, id);
+  let next = target;
+
+  if (body.role !== undefined) {
+    if (!ROLES.includes(body.role)) throw new HttpError(400, 'Role tidak dikenal.');
+    if (target.id === me.id && body.role !== 'admin') throw new HttpError(400, 'Kamu tidak bisa melepas role admin milikmu sendiri.');
+    const { data, error } = await admin.update('app_users', [['id', 'eq', id]], { role: body.role, updated_at: new Date().toISOString() });
+    if (error) throw new HttpError(500, `Gagal mengubah role: ${error.message}`);
+    next = data || next;
+  }
+
+  if (body.energyDelta !== undefined) {
+    const delta = Math.trunc(Number(body.energyDelta));
+    if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 1000000) throw new HttpError(400, 'Jumlah Energy tidak valid.');
+    const note = String(body.note || '').trim().slice(0, 200);
+    const { data, error } = await admin.rpc('admin_adjust_credits', { p_user: id, p_delta: delta, p_admin_email: me.email, p_note: note || null });
+    if (error) throw new HttpError(500, `Gagal mengubah Energy: ${error.message}`);
+    next = { ...next, credit_balance: data };
+  }
+
+  return { user: publicUser(next) };
+}
+
+export async function handleAdminUserLedger(request, env, id) {
+  const { admin } = await requireAdmin(request, env);
+  await findUser(admin, id);
+  return { entries: (await readLedger(admin, id)).map((r) => ledgerEntry(r, { withActor: true })) };
+}
+
+export async function handleAdminDeleteUser(request, env, id) {
+  const { admin, user: me } = await requireAdmin(request, env);
+  if (id === me.id) throw new HttpError(400, 'Hapus akunmu sendiri lewat halaman Pengaturan.');
+  const target = await findUser(admin, id);
+  await deleteAccount(admin, target);
+  return { deleted: true };
+}

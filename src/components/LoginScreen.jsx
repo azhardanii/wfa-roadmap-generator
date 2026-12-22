@@ -56,7 +56,7 @@ function SamplePlan() {
 const PERKS = [
   { icon: Cloud, text: 'Catatanmu tersimpan otomatis dan bisa dibuka di HP maupun laptop.' },
   { icon: BatteryCharging, text: `Gratis dipakai. Akun baru langsung dapat ${CREDITS.welcome} Energy untuk mencoba bantuan AI.` },
-  { icon: Wallet, text: 'Pernah isi ulang Energy? Masuk dengan email yang sama, saldonya langsung muncul.' }
+  { icon: Wallet, text: 'Pernah isi ulang Energy? Masuk dengan email yang sama, Energy-nya langsung muncul.' }
 ];
 
 export default function LoginScreen() {

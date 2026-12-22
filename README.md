@@ -66,6 +66,14 @@ Ara gratis selamanya. Login hanya dengan Google (Supabase Auth). Aksi AI (genera
 
 Angka kredit dan biaya per aksi ada di `server/plans.js`.
 
+## Role, admin, dan pengaturan akun
+
+- Tiap akun punya role `member` (default) atau `admin`. Admin awal diisi lewat migrasi `005_ara_roles_profile.sql`; admin lain bisa dijadikan admin dari halaman admin.
+- Halaman admin (`/admin`, menu akun > Halaman admin) hanya terbuka untuk admin: tambah pengguna lewat email, ubah role, tambah atau kurangi Energy dengan catatan (tercatat di riwayat Energy pengguna), dan hapus pengguna beserta semua datanya.
+- Halaman pengaturan (`/pengaturan`, menu akun > Pengaturan akun): deskripsi diri yang dipakai AI sebagai konteks (maks. 1.500 karakter), riwayat Energy, dan hapus akun sendiri (wajib mengetik `HAPUS AKUN SAYA`).
+- Email akun yang dihapus dicatat di `deleted_accounts`, jadi masuk lagi dengan email yang sama tidak mendapat bonus akun baru lagi.
+- Pengguna baru mulai kosong, tanpa roadmap contoh.
+
 ## Data di cloud
 
 Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan sebagian pengaturan tersimpan di Supabase per akun. Perubahan langsung tampil (disimpan dulu di browser), lalu dikirim ke cloud di belakang layar dan diulang sampai berhasil, termasuk setelah refresh atau offline. Perubahan dari perangkat lain masuk lewat Supabase Realtime. Data lama di browser ikut terunggah otomatis saat pertama kali login.

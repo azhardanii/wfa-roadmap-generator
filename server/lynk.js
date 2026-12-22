@@ -123,7 +123,7 @@ export async function handleLynkWebhook(request, env) {
     const { data: created, error } = await admin.insert('app_users', { email, full_name: order.customer?.name || null });
     if (error) throw new HttpError(500, `Gagal membuat akun pembeli: ${error.message}`);
     userId = created.id;
-    await grantWelcome(admin, userId);
+    await grantWelcome(admin, userId, email);
   }
 
   // 3) Add the credits. The ledger's unique purchase ref makes this happen once per order.

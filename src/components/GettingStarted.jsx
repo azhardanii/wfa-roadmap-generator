@@ -3,7 +3,6 @@ import { Check, ArrowRight } from 'lucide-react';
 import { isValidTimeframe } from '../services/timeframe';
 import { saveSyncedSetting } from '../services/cloudSync';
 
-const DEMO_ID = 'demo-sehat-90-hari';
 const GUIDE_KEY = 'jalur_guide_state'; // 'active' once shown, 'done' after all steps
 const readGuide = () => {
   try {
@@ -21,14 +20,12 @@ const writeGuide = (v) => {
 };
 
 /**
- * First-run guide on the dashboard. Shown while the user has no vision board or no roadmap
- * of their own (the bundled demo roadmap does not count).
+ * First-run guide on the dashboard. Shown while the user has no vision board or no roadmap yet.
  */
 export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, onOpenItem, onNavigate, onOpenCalendar }) {
   const state = useMemo(() => {
     const visions = items.filter((i) => i.type === 'vision');
-    const roadmaps = items.filter((i) => i.type !== 'vision' && !i.isLegacyStub && i.id !== DEMO_ID);
-    const demo = items.find((i) => i.id === DEMO_ID) || null;
+    const roadmaps = items.filter((i) => i.type !== 'vision' && !i.isLegacyStub);
     const tasks = roadmaps.flatMap((r) => (r.steps || []).flatMap((s) => s.tasks || []));
     const hasInsight =
       visions.some((v) => (v.insights || []).length || (v.roadmapInsights || []).length) ||
@@ -36,7 +33,6 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
     return {
       visions,
       roadmaps,
-      demo,
       hasVision: visions.length > 0,
       hasRoadmap: roadmaps.length > 0,
       hasDated: roadmaps.some((r) => isValidTimeframe(r.timeframe)),

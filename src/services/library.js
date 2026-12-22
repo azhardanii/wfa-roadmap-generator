@@ -1,11 +1,11 @@
 // Library service: full documents (roadmaps + vision boards) and nested folders in IndexedDB.
 import { dbGet, dbGetAll, dbPut, dbPutMany, dbDelete, STORES, makeId } from './db';
-import { INITIAL_DEMO_ROADMAP } from './storage';
 import { computePace } from './timeframe';
 import { downloadImage } from './cloudSync';
 
 const MIGRATION_FLAG = 'jalur_migrated_v2';
 const ACTIVE_ID_KEY = 'jalur_active_id';
+const LEGACY_DEMO_ID = 'demo-sehat-90-hari';
 
 export const getActiveId = () => {
   try {
@@ -41,20 +41,14 @@ export async function migrateFromLocalStorage() {
     active = null;
   }
 
-  if (active?.id) {
+  if (active?.id && active.id !== LEGACY_DEMO_ID) {
     items.push({ ...active, type: 'roadmap', folderId: null });
-  } else {
-    items.push({ ...INITIAL_DEMO_ROADMAP, type: 'roadmap', folderId: null });
   }
 
   try {
     const history = JSON.parse(localStorage.getItem('jalur_history') || '[]');
     history.forEach((h) => {
-      if (!h?.id || items.some((i) => i.id === h.id)) return;
-      if (h.id === INITIAL_DEMO_ROADMAP.id) {
-        items.push({ ...INITIAL_DEMO_ROADMAP, type: 'roadmap', folderId: null });
-        return;
-      }
+      if (!h?.id || h.id === LEGACY_DEMO_ID || items.some((i) => i.id === h.id)) return;
       items.push({
         id: h.id,
         type: 'roadmap',
@@ -71,8 +65,10 @@ export async function migrateFromLocalStorage() {
     // ignore broken history
   }
 
-  await dbPutMany(STORES.ITEMS, items);
-  setActiveId(items[0].id);
+  if (items.length) {
+    await dbPutMany(STORES.ITEMS, items);
+    setActiveId(items[0].id);
+  }
   try {
     localStorage.setItem(MIGRATION_FLAG, new Date().toISOString());
   } catch {

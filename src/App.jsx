@@ -15,10 +15,13 @@ import CalendarView from './components/CalendarView';
 import RoadmapQueuePanel from './components/RoadmapQueuePanel';
 import LibraryListView from './components/LibraryListView';
 import ActivityLogView from './components/ActivityLogView';
+import SettingsView from './components/SettingsView';
+import AdminView from './components/AdminView';
+import { OPEN_PAGE_EVENT } from './services/accountApi';
 import { useRoadmapQueue } from './hooks/useRoadmapQueue';
 import { DioramaLoadingScene } from './components/StopMotionWidgets';
 import { MessageSquareHeart, Loader2, ArrowLeft } from 'lucide-react';
-import { exportAllDataAsJSON, INITIAL_DEMO_ROADMAP } from './services/storage';
+import { exportAllDataAsJSON } from './services/storage';
 import {
   migrateFromLocalStorage,
   listItems,
@@ -48,6 +51,9 @@ import { REMOTE_CHANGE_EVENT } from './services/cloudSync';
 import { makeId } from './services/db';
 
 const FEEDBACK_META_KEY = 'jalur_feedback_meta';
+const LEGACY_DEMO_ID = 'demo-sehat-90-hari';
+const PAGE_PATHS = { admin: '/admin', settings: '/pengaturan' };
+const viewFromPath = (path) => Object.keys(PAGE_PATHS).find((k) => PAGE_PATHS[k] === path) || 'dashboard';
 const FEEDBACK_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days between dismissed auto-prompts
 const MAX_INSIGHT_PHOTOS = 4;
 
@@ -227,22 +233,21 @@ export default function App() {
     (async () => {
       try {
         await migrateFromLocalStorage();
-        const items = await refreshLibrary();
-        const savedId = getActiveId();
-        let active = savedId ? await getItem(savedId) : null;
-        if (!active || active.isLegacyStub) active = items.find((i) => !i.isLegacyStub) || null;
-        if (!active) {
-          active = { ...INITIAL_DEMO_ROADMAP, type: 'roadmap' };
-          await persistDoc(active);
-          await refreshLibrary();
+        let items = await refreshLibrary();
+        if (items.some((i) => i.id === LEGACY_DEMO_ID)) {
+          await deleteItem(LEGACY_DEMO_ID);
+          items = await refreshLibrary();
         }
+        const savedId = getActiveId();
+        let active = savedId && savedId !== LEGACY_DEMO_ID ? await getItem(savedId) : null;
+        if (!active || active.isLegacyStub) active = items.find((i) => !i.isLegacyStub) || null;
         await syncAllVisionGoals();
-        activate(active?.id ? (await getItem(active.id)) || active : active);
-        setViewMode('dashboard');
+        activate(active?.id ? (await getItem(active.id)) || active : null);
+        setViewMode(viewFromPath(window.location.pathname));
         logAppOpened();
       } catch (e) {
         console.error('Gagal inisialisasi:', e);
-        activate({ ...INITIAL_DEMO_ROADMAP, type: 'roadmap' });
+        activate(null);
       } finally {
         setReady(true);
       }
@@ -268,6 +273,27 @@ export default function App() {
     window.addEventListener(REMOTE_CHANGE_EVENT, onRemote);
     return () => window.removeEventListener(REMOTE_CHANGE_EVENT, onRemote);
   }, [refreshLibrary, activate]);
+
+  useEffect(() => {
+    const onOpen = (e) => {
+      if (!PAGE_PATHS[e.detail]) return;
+      setViewMode(e.detail);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const onPop = () => setViewMode(viewFromPath(window.location.pathname));
+    window.addEventListener(OPEN_PAGE_EVENT, onOpen);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener(OPEN_PAGE_EVENT, onOpen);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const path = PAGE_PATHS[viewMode] || '/';
+    if (window.location.pathname !== path) window.history.pushState(null, '', path);
+  }, [viewMode, ready]);
 
   // ---------------- Roadmap ----------------
 
@@ -749,6 +775,10 @@ export default function App() {
             error={apiError}
             prefill={formPrefill}
           />
+        ) : viewMode === 'settings' ? (
+          <SettingsView />
+        ) : viewMode === 'admin' ? (
+          <AdminView onBack={() => navigate('dashboard')} />
         ) : viewMode === 'insights' ? (
           <GlobalInsightView refreshKey={insightRefreshKey} onOpenActivity={() => navigate('activity')} />
         ) : viewMode === 'activity' ? (

@@ -28,6 +28,30 @@ export function selectDatabaseForUser(userId) {
     dbPromise = null;
   }
 }
+
+export async function deleteLocalDatabase(userId) {
+  const name = DB_NAME;
+  if (dbPromise) {
+    try {
+      (await dbPromise).close();
+    } catch {
+      return;
+    }
+    dbPromise = null;
+  }
+  await new Promise((resolve) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = req.onerror = req.onblocked = () => resolve();
+  });
+  try {
+    if (localStorage.getItem(DB_OWNER_KEY) === userId) localStorage.removeItem(DB_OWNER_KEY);
+    Object.keys(localStorage)
+      .filter((k) => k !== DB_OWNER_KEY && (k.startsWith('jalur_') || k.startsWith('ara_')))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    return;
+  }
+}
 const DB_VERSION = 2;
 
 export const STORES = {

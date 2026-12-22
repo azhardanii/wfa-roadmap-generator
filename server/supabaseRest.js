@@ -60,6 +60,28 @@ export function createRestClient(url, secretKey) {
     rpc(fn, args) {
       return request(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
     },
+    async deleteAuthUser(authUserId) {
+      const { error } = await request(`/auth/v1/admin/users/${encodeURIComponent(authUserId)}`, { method: 'DELETE' });
+      if (error && error.code !== '404' && error.code !== 'user_not_found') return { error };
+      return { error: null };
+    },
+    async removeFolder(bucket, prefix) {
+      const names = [];
+      for (;;) {
+        const { data, error } = await request(`/storage/v1/object/list/${bucket}`, {
+          method: 'POST',
+          body: { prefix, limit: 1000, offset: 0 }
+        });
+        if (error) return { error };
+        const batch = (data || []).filter((o) => o?.name).map((o) => `${prefix}/${o.name}`);
+        if (!batch.length) break;
+        const { error: delErr } = await request(`/storage/v1/object/${bucket}`, { method: 'DELETE', body: { prefixes: batch } });
+        if (delErr) return { error: delErr };
+        names.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      return { error: null, removed: names.length };
+    },
     /** Asks Supabase Auth who owns this access token. */
     async getUser(accessToken) {
       try {
