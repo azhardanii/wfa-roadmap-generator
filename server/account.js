@@ -2,7 +2,7 @@
 // creating the matching app_users row. Uses the secret key, so never import from src/.
 import { createRestClient } from './supabaseRest.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { PLANS, effectivePlan, usageWindow } from './plans.js';
+import { CREDITS, usageWindow } from './plans.js';
 
 export class HttpError extends Error {
   constructor(status, message, extra = {}) {
@@ -111,7 +111,6 @@ export async function ensureAppUser(admin, identity) {
     auth_user_id: identity.authUserId,
     full_name: identity.name,
     avatar_url: identity.avatar,
-    plan: 'free',
     last_login_at: now
   });
   if (error) {
@@ -119,37 +118,30 @@ export async function ensureAppUser(admin, identity) {
     if (error.code === '23505') return ensureAppUser(admin, identity);
     throw new HttpError(500, `Gagal membuat akun: ${error.message}`);
   }
-  return data;
+  const balance = await grantWelcome(admin, data.id);
+  return { ...data, credit_balance: balance ?? data.credit_balance };
 }
 
-/** Credits used this month and actions today, for /api/me. */
-export async function usageSummary(admin, user) {
-  const plan = effectivePlan(user);
-  const limits = PLANS[plan];
-  const { monthStart, nextMonthStart, dayStart } = usageWindow();
+/** One-time welcome credits for a new account (no-op if already given). */
+export async function grantWelcome(admin, userId) {
+  if (!CREDITS.welcome) return null;
+  const { data, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: CREDITS.welcome, p_reason: 'welcome', p_ref: null });
+  if (error) console.warn('[account] welcome credits gagal:', error.message);
+  return error ? null : data;
+}
 
-  const { data, error } = await admin.select(
-    'ai_usage',
-    [
-      ['user_id', 'eq', user.id],
-      ['created_at', 'gte', monthStart.toISOString()]
-    ],
-    'credits,created_at'
-  );
-  if (error) throw new HttpError(500, `Gagal membaca pemakaian AI: ${error.message}`);
-
-  const used = (data || []).reduce((sum, r) => sum + (r.credits || 0), 0);
-  const today = (data || []).filter((r) => new Date(r.created_at) >= dayStart).length;
-  return {
-    plan,
-    planLabel: limits.label,
-    planExpiresAt: plan === 'pro' ? user.plan_expires_at : null,
-    credits: {
-      limit: limits.monthlyCredits,
-      used,
-      remaining: Math.max(0, limits.monthlyCredits - used),
-      resetsAt: nextMonthStart.toISOString()
-    },
-    daily: { limit: limits.dailyActions, used: today }
-  };
+/** Tops up the monthly free credits if due, then reports the balance for /api/me and the AI route. */
+export async function creditSummary(admin, user) {
+  const { monthStart, nextMonthStart } = usageWindow();
+  let balance = user.credit_balance ?? 0;
+  if (CREDITS.monthlyFree > 0 && balance < CREDITS.monthlyFree) {
+    const { data, error } = await admin.rpc('claim_monthly_credits', {
+      p_user: user.id,
+      p_amount: CREDITS.monthlyFree,
+      p_month_start: monthStart.toISOString()
+    });
+    if (error) throw new HttpError(500, `Gagal memperbarui kredit: ${error.message}`);
+    balance = data ?? balance;
+  }
+  return { balance, monthlyFree: CREDITS.monthlyFree, nextFreeTopUpAt: nextMonthStart.toISOString() };
 }

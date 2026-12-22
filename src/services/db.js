@@ -28,15 +28,41 @@ export function selectDatabaseForUser(userId) {
     dbPromise = null;
   }
 }
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const STORES = {
   ITEMS: 'items',
   FOLDERS: 'folders',
   IMAGES: 'images',
   ACTIVITY: 'activity',
-  INSIGHT_CACHE: 'insightCache'
+  INSIGHT_CACHE: 'insightCache',
+  // pending cloud writes (see cloudSync.js); not synced itself
+  OUTBOX: 'outbox'
 };
+
+// Stores whose records are copied to the cloud, with each one's key field.
+export const SYNCED_STORES = {
+  items: 'id',
+  folders: 'id',
+  images: 'id',
+  activity: 'id',
+  insightCache: 'key'
+};
+
+let writeHook = null;
+/** cloudSync registers here to hear about every local write. */
+export function setWriteHook(fn) {
+  writeHook = fn;
+}
+function notifyWrite(storeName, keys, deleted) {
+  if (!writeHook || !SYNCED_STORES[storeName]) return;
+  try {
+    writeHook(storeName, keys, deleted);
+  } catch (err) {
+    console.warn('[db] write hook gagal:', err);
+  }
+}
+const keyOf = (storeName, value) => value?.[SYNCED_STORES[storeName]];
 
 let dbPromise = null;
 
@@ -68,6 +94,9 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains(STORES.INSIGHT_CACHE)) {
         db.createObjectStore(STORES.INSIGHT_CACHE, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORES.OUTBOX)) {
+        db.createObjectStore(STORES.OUTBOX, { keyPath: 'k' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -104,18 +133,37 @@ export function dbGetAll(storeName) {
   return withStore(storeName, 'readonly', (s) => promisify(s.getAll()));
 }
 
-export function dbPut(storeName, value) {
+// Local-only writes (used by the sync engine when applying cloud data).
+export function dbPutLocal(storeName, value) {
   return withStore(storeName, 'readwrite', (s) => promisify(s.put(value)));
 }
 
-export function dbPutMany(storeName, values) {
+export function dbPutManyLocal(storeName, values) {
   return withStore(storeName, 'readwrite', async (s) => {
     for (const v of values) s.put(v);
   });
 }
 
-export function dbDelete(storeName, key) {
+export function dbDeleteLocal(storeName, key) {
   return withStore(storeName, 'readwrite', (s) => promisify(s.delete(key)));
+}
+
+// App writes: saved locally first (instant), then queued for the cloud.
+export async function dbPut(storeName, value) {
+  const result = await dbPutLocal(storeName, value);
+  notifyWrite(storeName, [keyOf(storeName, value)], false);
+  return result;
+}
+
+export async function dbPutMany(storeName, values) {
+  await dbPutManyLocal(storeName, values);
+  notifyWrite(storeName, values.map((v) => keyOf(storeName, v)), false);
+}
+
+export async function dbDelete(storeName, key) {
+  const result = await dbDeleteLocal(storeName, key);
+  notifyWrite(storeName, [key], true);
+  return result;
 }
 
 export function makeId(prefix) {

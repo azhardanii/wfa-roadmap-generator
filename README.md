@@ -56,22 +56,34 @@ Output tersimpan di folder `dist/`.
 5. Anda juga dapat mengatur urutan model cadangan (fallback chain) sesuai kebutuhan.
 
 
-## Login, paket, dan pembayaran
+## Login, kredit, dan pembayaran
 
-Ara memakai login Google lewat Supabase Auth. Setiap akun baru otomatis berpaket **Gratis** (kredit AI terbatas per bulan). Pembelian di Lynk.id meng-upgrade akun ke **Pro** berdasarkan email pembeli.
+Ara gratis selamanya. Login hanya dengan Google (Supabase Auth). Aksi AI (generate roadmap, insight) memakai kredit:
+
+- Akun baru dapat kredit sambutan sekali.
+- Tiap bulan saldo diisi gratis sampai jumlah tertentu kalau sedang di bawahnya.
+- Kredit tambahan dibeli sebagai paket di Lynk.id, masuk otomatis berdasarkan email pembeli.
+
+Angka kredit dan biaya per aksi ada di `server/plans.js`.
+
+## Data di cloud
+
+Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan sebagian pengaturan tersimpan di Supabase per akun. Perubahan langsung tampil (disimpan dulu di browser), lalu dikirim ke cloud di belakang layar dan diulang sampai berhasil, termasuk setelah refresh atau offline. Perubahan dari perangkat lain masuk lewat Supabase Realtime. Data lama di browser ikut terunggah otomatis saat pertama kali login.
 
 ### Setup sekali jalan
 
 1. Isi `.env` (lihat `.env.example`).
-2. Buat tabel: `npm run db:migrate` (pakai `DIRECT_URL`), atau tempel `supabase/migrations/001_ara_accounts.sql` ke SQL Editor Supabase.
-3. Supabase > Authentication > Sign In / Providers > Google: aktifkan, isi Client ID dan Client Secret dari Google Cloud Console.
-4. Google Cloud Console > OAuth client > Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`.
-5. Supabase > Authentication > URL Configuration: Site URL = domain produksi, Redirect URLs = domain produksi dan `http://localhost:5173`.
+2. Buat tabel: `npm run db:migrate` (pakai `DIRECT_URL`), atau tempel isi `supabase/migrations/*.sql` berurutan ke SQL Editor Supabase.
+3. Google Cloud Console > Credentials > OAuth client (Web application):
+   - Authorized JavaScript origins: domain produksi (mis. `https://ara.example.com`) dan `http://localhost:5173`.
+   - Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`.
+4. Supabase > Authentication > Sign In / Providers > Google: aktifkan, isi Client ID dan Client Secret.
+5. Supabase > Authentication > URL Configuration: Site URL = domain produksi; Redirect URLs = domain produksi dan `http://localhost:5173`.
 6. Lynk.id > Webhook: URL `https://<domain>/api/webhooks/lynk`, event `payment.received`. Salin merchant key ke `LYNK_MERCHANT_KEY`.
 7. Cloudflare (Workers & Pages > project > Settings):
    - Build variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `LYNK_STORE_URL` (dibaca saat `vite build`).
-   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_MERCHANT_KEY` (secret), `LYNK_PRODUCT_PLANS`, `LYNK_DEFAULT_PLAN_DAYS`, plus kunci Gemini.
+   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS`, plus kunci Gemini.
 
-### Aturan paket
+### Paket kredit Lynk.id
 
-Kredit per aksi dan batas tiap paket ada di `server/plans.js`. Durasi paket per produk Lynk.id diatur dengan `LYNK_PRODUCT_PLANS`, contoh `[{"match":"Bulanan","days":30},{"match":"Lifetime","days":null}]` (dicocokkan dengan judul produk). Produk yang tidak cocok memakai `LYNK_DEFAULT_PLAN_DAYS`; kosong berarti seumur hidup.
+`LYNK_CREDIT_PACKS` mencocokkan judul produk, contoh `[{"match":"Paket Starter","credits":50},{"match":"Paket Hemat","credits":150}]`. Tanpa aturan, angka sebelum kata "kredit" di judul produk dipakai ("100 Kredit Ara" = 100). Jumlah (qty) dikalikan. Order yang produknya tidak dikenali tetap tercatat di tabel `purchases` dengan 0 kredit dan muncul di log Cloudflare.

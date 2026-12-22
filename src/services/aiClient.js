@@ -47,6 +47,6 @@ export async function callAIProxy({ action, prompt, temperature, responseMimeTyp
     throw new Error('Respons AI kosong. Silakan coba kembali.');
   }
 
-  if (data.credits) window.dispatchEvent(new CustomEvent(ACCOUNT_EVENT, { detail: { credits: data.credits, plan: data.plan } }));
+  if (data.credits) window.dispatchEvent(new CustomEvent(ACCOUNT_EVENT, { detail: { credits: data.credits } }));
   return data;
 }

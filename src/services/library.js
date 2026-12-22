@@ -2,6 +2,7 @@
 import { dbGet, dbGetAll, dbPut, dbPutMany, dbDelete, STORES, makeId } from './db';
 import { INITIAL_DEMO_ROADMAP } from './storage';
 import { computePace } from './timeframe';
+import { downloadImage } from './cloudSync';
 
 const MIGRATION_FLAG = 'jalur_migrated_v2';
 const ACTIVE_ID_KEY = 'jalur_active_id';
@@ -250,6 +251,11 @@ export function getFolderPath(folders, folderId) {
 // ---------- Images ----------
 
 export const saveImage = (record) => dbPut(STORES.IMAGES, record);
-export const getImage = (id) => dbGet(STORES.IMAGES, id);
+// Photos synced from another device arrive as metadata first; the file is fetched on first view.
+export const getImage = async (id) => {
+  const local = await dbGet(STORES.IMAGES, id);
+  if (local?.blob) return local;
+  return (await downloadImage(id)) || local;
+};
 export const deleteImage = (id) => dbDelete(STORES.IMAGES, id);
 export const listImages = () => dbGetAll(STORES.IMAGES);

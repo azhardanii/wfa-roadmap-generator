@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Check, ArrowRight } from 'lucide-react';
 import { isValidTimeframe } from '../services/timeframe';
+import { saveSyncedSetting } from '../services/cloudSync';
 
 const DEMO_ID = 'demo-sehat-90-hari';
 const GUIDE_KEY = 'jalur_guide_state'; // 'active' once shown, 'done' after all steps
@@ -13,7 +14,7 @@ const readGuide = () => {
 };
 const writeGuide = (v) => {
   try {
-    localStorage.setItem(GUIDE_KEY, v);
+    saveSyncedSetting(GUIDE_KEY, v);
   } catch {
     // ignore
   }

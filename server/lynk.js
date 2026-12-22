@@ -1,8 +1,8 @@
 // Lynk.id payment webhook (event "payment.received").
 // Spec: https://documenter.getpostman.com/view/3211564/2sB2cVf2Kp
 // Signature = lowercase hex SHA-256 of grandTotal + refId + message_id + merchant key.
-import { getAdmin, HttpError } from './account.js';
-import { planGrantForProducts } from './plans.js';
+import { getAdmin, HttpError, grantWelcome } from './account.js';
+import { creditsForOrder } from './plans.js';
 
 async function sha256Hex(text) {
   const bytes = new TextEncoder().encode(text);
@@ -15,10 +15,6 @@ function safeEqual(a, b) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
-}
-
-function addDays(date, days) {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
 export async function handleLynkWebhook(request, env) {
@@ -54,61 +50,55 @@ export async function handleLynkWebhook(request, env) {
   const email = String(order.customer?.email || '').trim().toLowerCase();
   if (!refId || !email) throw new HttpError(400, 'refId atau email pembeli kosong.');
 
-  const titles = (Array.isArray(order.items) ? order.items : []).map((i) => String(i?.title || '')).filter(Boolean);
-  const grant = planGrantForProducts(titles, env);
+  const items = Array.isArray(order.items) ? order.items : [];
+  const titles = items.map((i) => String(i?.title || '')).filter(Boolean);
+  const credits = creditsForOrder(items, env);
   const admin = getAdmin(env);
 
-  // 1) Record the order. ref_id is unique, so Lynk retries are recorded once.
-  const { data: purchase, error: purchaseErr } = await admin.insert('purchases', {
-      provider: 'lynk',
-      ref_id: refId,
-      message_id: messageId,
-      email,
-      customer_name: order.customer?.name || null,
-      product_titles: titles,
-      amount: Number.isFinite(Number(grandTotal)) ? Math.round(Number(grandTotal)) : null,
-      plan_granted: grant.plan,
-      plan_days: grant.days,
-      // Keep the order but not the buyer's phone number.
-      raw: { ...body, data: { ...data, message_data: { ...order, customer: { name: order.customer?.name, email } } } }
+  // 1) Record the order once per refId. A retried webhook continues with the
+  //    stored order, so a delivery that failed halfway still ends with the credits.
+  let { data: purchase, error: purchaseErr } = await admin.insert('purchases', {
+    provider: 'lynk',
+    ref_id: refId,
+    message_id: messageId,
+    email,
+    customer_name: order.customer?.name || null,
+    product_titles: titles,
+    amount: Number.isFinite(Number(grandTotal)) ? Math.round(Number(grandTotal)) : null,
+    credits_granted: credits,
+    // Keep the order but not the buyer's phone number.
+    raw: { ...body, data: { ...data, message_data: { ...order, customer: { name: order.customer?.name, email } } } }
   });
-  if (purchaseErr) {
-    if (purchaseErr.code === '23505') return { ok: true, duplicate: true };
-    throw new HttpError(500, `Gagal mencatat pembelian: ${purchaseErr.message}`);
+  if (purchaseErr?.code === '23505') {
+    ({ data: purchase, error: purchaseErr } = await admin.selectOne('purchases', [
+      ['provider', 'eq', 'lynk'],
+      ['ref_id', 'eq', refId]
+    ]));
   }
+  if (purchaseErr || !purchase) throw new HttpError(500, `Gagal mencatat pembelian: ${purchaseErr?.message || 'tidak ditemukan'}`);
 
-  // 2) Create or upgrade the user (matched by email; linked to Google on first login).
-  const now = new Date();
+  // 2) Find or create the user (matched by email; linked to Google on first login).
   const { data: existing, error: readErr } = await admin.selectOne('app_users', [['email', 'eq', email]]);
   if (readErr) throw new HttpError(500, `Gagal membaca akun: ${readErr.message}`);
 
-  const alreadyLifetime = existing?.plan === 'pro' && !existing.plan_expires_at;
-  let expiresAt = null;
-  if (!alreadyLifetime && grant.days != null) {
-    const currentEnd = existing?.plan === 'pro' && existing.plan_expires_at ? new Date(existing.plan_expires_at) : null;
-    const base = currentEnd && currentEnd > now ? currentEnd : now;
-    expiresAt = addDays(base, grant.days).toISOString();
-  }
-
-  const patch = {
-    plan: 'pro',
-    plan_source: 'lynk',
-    plan_started_at: existing?.plan === 'pro' && existing.plan_started_at ? existing.plan_started_at : now.toISOString(),
-    plan_expires_at: alreadyLifetime ? null : expiresAt,
-    updated_at: now.toISOString()
-  };
-
-  let userId;
-  if (existing) {
-    const { error } = await admin.update('app_users', [['id', 'eq', existing.id]], patch);
-    if (error) throw new HttpError(500, `Gagal mengaktifkan paket: ${error.message}`);
-    userId = existing.id;
-  } else {
-    const { data: created, error } = await admin.insert('app_users', { email, full_name: order.customer?.name || null, ...patch });
+  let userId = existing?.id;
+  if (!userId) {
+    const { data: created, error } = await admin.insert('app_users', { email, full_name: order.customer?.name || null });
     if (error) throw new HttpError(500, `Gagal membuat akun pembeli: ${error.message}`);
     userId = created.id;
+    await grantWelcome(admin, userId);
+  }
+
+  // 3) Add the credits. The ledger's unique purchase ref makes this happen once per order.
+  let balance = null;
+  if (credits > 0) {
+    const { data: newBalance, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: credits, p_reason: 'purchase', p_ref: `lynk:${refId}` });
+    if (error) throw new HttpError(500, `Gagal menambah kredit: ${error.message}`);
+    balance = newBalance;
+  } else {
+    console.warn('[lynk] Produk tidak dikenali, kredit 0. Atur LYNK_CREDIT_PACKS. Judul:', titles.join(' | '));
   }
 
   await admin.update('purchases', [['id', 'eq', purchase.id]], { app_user_id: userId });
-  return { ok: true, email, plan: 'pro', expiresAt: patch.plan_expires_at };
+  return { ok: true, credits, balance, ...(credits ? {} : { warning: 'Produk tidak dikenali, tidak ada kredit ditambahkan.' }) };
 }

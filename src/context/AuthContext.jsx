@@ -7,7 +7,7 @@ const AuthContext = createContext(null);
 
 /**
  * Holds the Google session (Supabase) and the account summary from /api/me:
- * plan (free/pro), monthly AI credits and limits. Also shows the upgrade dialog
+ * credit balance and AI action costs. Also shows the top-up dialog
  * whenever an AI call is refused for lack of credits.
  */
 export function AuthProvider({ children }) {
@@ -54,8 +54,8 @@ export function AuthProvider({ children }) {
   // Credits reported by every AI response keep the header up to date without refetching.
   useEffect(() => {
     const onAccount = (e) => {
-      const { credits, plan } = e.detail || {};
-      setAccount((prev) => (prev ? { ...prev, ...(credits ? { credits } : {}), ...(plan ? { plan } : {}) } : prev));
+      const { credits } = e.detail || {};
+      setAccount((prev) => (prev && credits ? { ...prev, credits: { ...prev.credits, ...credits } } : prev));
     };
     const onQuota = (e) => setQuota(e.detail || {});
     window.addEventListener(ACCOUNT_EVENT, onAccount);

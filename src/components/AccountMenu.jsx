@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, Sparkles, Crown } from 'lucide-react';
+import { LogOut, Coins, Cloud, CloudOff, Loader2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { signOut } from '../services/supabase';
+import { onSyncStatus } from '../services/cloudSync';
 
 function Avatar({ src, name, className = 'w-9 h-9' }) {
   const [broken, setBroken] = useState(false);
@@ -12,9 +13,24 @@ function Avatar({ src, name, className = 'w-9 h-9' }) {
   return <span className={`${className} rounded-full bg-leaf-200 text-leaf-700 font-extrabold text-sm flex items-center justify-center`}>{initial}</span>;
 }
 
-/** Avatar button in the header: plan, AI credits left, upgrade, sign out. */
+function useSyncStatus() {
+  const [s, setS] = useState({ state: 'idle', pending: 0 });
+  useEffect(() => onSyncStatus(setS), []);
+  return s;
+}
+
+const SYNC_UI = {
+  saving: { icon: Loader2, spin: true, label: 'Menyimpan ke cloud...', tone: 'text-ink-500' },
+  synced: { icon: Cloud, label: 'Semua tersimpan di cloud', tone: 'text-leaf-700' },
+  offline: { icon: CloudOff, label: 'Offline: perubahan disimpan saat online lagi', tone: 'text-marigold-700' },
+  error: { icon: AlertTriangle, label: 'Gagal menyimpan, mencoba lagi...', tone: 'text-coral-600' },
+  idle: { icon: Cloud, label: 'Tersinkron', tone: 'text-ink-500' }
+};
+
+/** Avatar button in the header: credit balance, top up, cloud save status, sign out. */
 export default function AccountMenu() {
   const { user, account, accountError, openUpgrade } = useAuth();
+  const sync = useSyncStatus();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -34,30 +50,33 @@ export default function AccountMenu() {
   const meta = user.user_metadata || {};
   const name = account?.user?.name || meta.full_name || meta.name || user.email;
   const avatar = account?.user?.avatar || meta.avatar_url || meta.picture;
-  const isPro = account?.plan === 'pro';
-  const credits = account?.credits;
-  const pct = credits ? Math.min(100, Math.round((credits.used / Math.max(1, credits.limit)) * 100)) : 0;
-  const resetLabel = credits?.resetsAt ? new Date(credits.resetsAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '';
-  const expiresLabel = account?.planExpiresAt
-    ? new Date(account.planExpiresAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-    : '';
+  const balance = account?.credits?.balance;
+  const syncUi = SYNC_UI[sync.state] || SYNC_UI.idle;
+  const SyncIcon = syncUi.icon;
+  const showDot = sync.state === 'offline' || sync.state === 'error';
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative flex items-center gap-1.5" ref={ref}>
+      {typeof balance === 'number' && (
+        <button
+          type="button"
+          onClick={openUpgrade}
+          className="sm-press-soft hidden sm:inline-flex items-center gap-1 h-9 px-3 rounded-full bg-marigold-100 hover:bg-marigold-200 text-xs font-extrabold text-ink-900"
+          title="Saldo kredit AI. Klik untuk isi ulang."
+        >
+          <Coins className="w-3.5 h-3.5 text-marigold-700" /> {balance}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
         className="sm-press-soft relative rounded-full ring-2 ring-transparent hover:ring-marigold-300 transition-shadow"
-        title="Akun"
+        title={`Akun · ${syncUi.label}`}
       >
         <Avatar src={avatar} name={name} />
-        {isPro && (
-          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-marigold-300 border-2 border-paper-50 flex items-center justify-center">
-            <Crown className="w-2.5 h-2.5 text-ink-900" />
-          </span>
-        )}
+        {showDot && <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-paper-50 ${sync.state === 'error' ? 'bg-coral-500' : 'bg-marigold-400'}`} />}
       </button>
 
       {open && (
@@ -72,42 +91,33 @@ export default function AccountMenu() {
 
           <div className="mt-3 rounded-2xl bg-paper-100/80 p-3">
             <div className="flex items-center justify-between">
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold ${isPro ? 'bg-marigold-200 text-ink-900' : 'bg-paper-200 text-ink-700'}`}>
-                {isPro && <Crown className="w-3 h-3" />} Paket {account?.planLabel || (isPro ? 'Pro' : 'Gratis')}
+              <span className="text-xs font-bold text-ink-700">Saldo kredit AI</span>
+              <span className="inline-flex items-center gap-1 text-sm font-extrabold text-ink-900">
+                <Coins className="w-4 h-4 text-marigold-700" />
+                {typeof balance === 'number' ? balance : '–'}
               </span>
-              {isPro && <span className="text-[10px] font-bold text-ink-500">{expiresLabel ? `s/d ${expiresLabel}` : 'Selamanya'}</span>}
             </div>
-            {credits ? (
-              <>
-                <div className="flex items-baseline justify-between mt-2.5">
-                  <span className="text-xs font-bold text-ink-700">Kredit AI bulan ini</span>
-                  <span className="text-xs font-extrabold text-ink-900">
-                    {credits.remaining}/{credits.limit}
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 rounded-full bg-paper-200 overflow-hidden" aria-hidden="true">
-                  <div className={`h-full rounded-full ${credits.remaining === 0 ? 'bg-coral-500' : 'bg-leaf-500'}`} style={{ width: `${100 - pct}%` }} />
-                </div>
-                {resetLabel && <p className="text-[10px] font-semibold text-ink-500 mt-1.5">Terisi ulang {resetLabel}</p>}
-              </>
-            ) : (
-              <p className="text-[11px] font-semibold text-ink-500 mt-2">{accountError || 'Memuat kredit...'}</p>
-            )}
+            {typeof balance !== 'number' && <p className="text-[11px] font-semibold text-ink-500 mt-1.5">{accountError || 'Memuat saldo...'}</p>}
+            <p className="text-[10px] font-semibold text-ink-500 mt-1.5">Ara gratis selamanya. Kredit hanya untuk AI.</p>
           </div>
 
-          {!isPro && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                openUpgrade();
-              }}
-              className="sm-press mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-ink-900 text-white text-xs font-extrabold"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-marigold-300" /> Upgrade ke Pro
-            </button>
-          )}
+          <p className={`mt-2.5 flex items-center gap-1.5 text-[11px] font-bold ${syncUi.tone}`}>
+            <SyncIcon className={`w-3.5 h-3.5 ${syncUi.spin ? 'animate-spin' : ''}`} />
+            {syncUi.label}
+            {sync.pending > 0 && sync.state !== 'synced' ? ` (${sync.pending})` : ''}
+          </p>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              openUpgrade();
+            }}
+            className="sm-press mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-ink-900 text-white text-xs font-extrabold"
+          >
+            <Coins className="w-3.5 h-3.5 text-marigold-300" /> Isi ulang kredit
+          </button>
           <button
             type="button"
             role="menuitem"

@@ -33,6 +33,7 @@ import {
   copyRoadmapImageToClipboard
 } from '../services/exportImage';
 import { STYLE_PRESETS, buildExternalPrompt } from '../services/imageGen';
+import { saveSyncedSetting } from '../services/cloudSync';
 
 const POSTER_THEMES = {
   emerald: {
@@ -826,7 +827,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
     }
   });
   useEffect(() => {
-    localStorage.setItem(
+    saveSyncedSetting(
       'jalur_prompt_settings',
       JSON.stringify({
         styleId: promptStyleId,

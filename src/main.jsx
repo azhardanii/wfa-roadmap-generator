@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import LoginScreen from './components/LoginScreen.jsx';
@@ -6,6 +6,7 @@ import { BrandMark } from './components/Header.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { isAuthConfigured } from './services/supabase';
 import { selectDatabaseForUser } from './services/db';
+import { startSync } from './services/cloudSync';
 import './index.css';
 
 function Splash({ message }) {
@@ -17,6 +18,21 @@ function Splash({ message }) {
   );
 }
 
+/** Opens this account's local data, pulls its cloud copy, then shows the app. */
+function SyncedApp({ userId }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    selectDatabaseForUser(userId);
+    startSync(userId).finally(() => alive && setReady(true));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+  if (!ready) return <Splash message="Menyiapkan datamu..." />;
+  return <App />;
+}
+
 function AuthGate() {
   const { session } = useAuth();
 
@@ -26,9 +42,7 @@ function AuthGate() {
   if (session === undefined) return <Splash />;
   if (!session) return <LoginScreen />;
 
-  // Each Google account gets its own local data before the app opens the database.
-  selectDatabaseForUser(session.user.id);
-  return <App key={session.user.id} />;
+  return <SyncedApp key={session.user.id} userId={session.user.id} />;
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

@@ -44,6 +44,7 @@ import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals } from './servic
 import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe } from './services/timeframe';
 import { createEmptyVision, AREA_LABELS } from './services/visionImageGen';
 import { blobToBase64 } from './services/imageCompress';
+import { REMOTE_CHANGE_EVENT } from './services/cloudSync';
 import { makeId } from './services/db';
 
 const FEEDBACK_META_KEY = 'jalur_feedback_meta';
@@ -247,6 +248,26 @@ export default function App() {
       }
     })();
   }, [refreshLibrary, activate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Data changed on another device (cloud sync): refresh lists and the open document.
+  useEffect(() => {
+    const onRemote = async (e) => {
+      const { stores = [], ids = {} } = e.detail || {};
+      if (stores.includes('items') || stores.includes('folders')) await refreshLibrary();
+      const activeId = activeRef.current?.id;
+      if (activeId && (ids.items || []).includes(activeId)) {
+        const fresh = await getItem(activeId);
+        if (fresh) activate(fresh);
+        else {
+          activate(null);
+          setViewMode('dashboard');
+        }
+      }
+      if (stores.includes('activity')) setActivityKey((k) => k + 1);
+    };
+    window.addEventListener(REMOTE_CHANGE_EVENT, onRemote);
+    return () => window.removeEventListener(REMOTE_CHANGE_EVENT, onRemote);
+  }, [refreshLibrary, activate]);
 
   // ---------------- Roadmap ----------------
 

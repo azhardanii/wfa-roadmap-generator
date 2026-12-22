@@ -1,9 +1,9 @@
 // One router for every /api/* route, written against the Fetch API so the same
 // code runs in the Cloudflare Worker and in the Vite dev/preview server.
 import { executeGeminiFallback } from './geminiHandler.js';
-import { HttpError, getAdmin, verifyUser, ensureAppUser, usageSummary } from './account.js';
+import { HttpError, getAdmin, verifyUser, ensureAppUser, creditSummary } from './account.js';
 import { handleLynkWebhook } from './lynk.js';
-import { PLANS, ACTION_COSTS, effectivePlan, usageWindow } from './plans.js';
+import { CREDITS, ACTION_COSTS, usageWindow } from './plans.js';
 
 const MAX_PROMPT_CHARS = 60000;
 
@@ -24,10 +24,10 @@ async function handleMe(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
   const user = await ensureAppUser(admin, identity);
-  const usage = await usageSummary(admin, user);
+  const credits = await creditSummary(admin, user);
   return json({
     user: { email: user.email, name: user.full_name || identity.name, avatar: identity.avatar || user.avatar_url },
-    ...usage,
+    credits,
     costs: ACTION_COSTS
   });
 }
@@ -45,48 +45,37 @@ async function handleAi(request, env) {
 
   const admin = getAdmin(env);
   const user = await ensureAppUser(admin, identity);
-  const plan = effectivePlan(user);
-  const limits = PLANS[plan];
-  const { monthStart, nextMonthStart, dayStart } = usageWindow();
+  const summary = await creditSummary(admin, user);
+  const { dayStart } = usageWindow();
 
-  const { data, error } = await admin.rpc('consume_ai_credits', {
+  const { data, error } = await admin.rpc('spend_credits', {
     p_user: user.id,
     p_action: action,
     p_cost: cost,
-    p_limit: limits.monthlyCredits,
-    p_since: monthStart.toISOString(),
-    p_daily_limit: limits.dailyActions,
+    p_daily_limit: CREDITS.dailyActions,
     p_day_since: dayStart.toISOString()
   });
-  if (error) throw new HttpError(500, `Gagal mengecek kuota AI: ${error.message}`);
+  if (error) throw new HttpError(500, `Gagal mengecek kredit: ${error.message}`);
   const row = Array.isArray(data) ? data[0] : data;
-
-  const credits = (used) => ({
-    limit: limits.monthlyCredits,
-    used,
-    remaining: Math.max(0, limits.monthlyCredits - used),
-    resetsAt: nextMonthStart.toISOString()
-  });
+  const credits = (balance) => ({ ...summary, balance });
 
   if (!row?.allowed) {
-    const dailyHit = row && row.today >= limits.dailyActions;
+    const dailyHit = row && row.today >= CREDITS.dailyActions;
     throw new HttpError(
       402,
       dailyHit
-        ? `Batas ${limits.dailyActions} aksi AI per hari sudah tercapai. Coba lagi besok.`
-        : plan === 'free'
-        ? `Kredit AI gratis bulan ini tidak cukup (butuh ${cost}, sisa ${Math.max(0, limits.monthlyCredits - row.used)}). Upgrade ke Pro untuk memakai Ara lebih leluasa.`
-        : `Kredit AI bulan ini tidak cukup (butuh ${cost}, sisa ${Math.max(0, limits.monthlyCredits - row.used)}).`,
-      { code: dailyHit ? 'daily_limit' : 'no_credits', plan, cost, credits: credits(row?.used ?? 0) }
+        ? `Batas ${CREDITS.dailyActions} aksi AI per hari sudah tercapai. Coba lagi besok.`
+        : `Kredit tidak cukup: butuh ${cost}, sisa ${row?.balance ?? 0}. Isi ulang kredit untuk lanjut.`,
+      { code: dailyHit ? 'daily_limit' : 'no_credits', cost, credits: credits(row?.balance ?? summary.balance) }
     );
   }
 
   try {
     const result = await executeGeminiFallback(body, env);
-    return json({ ...result, plan, credits: credits(row.used) });
+    return json({ ...result, cost, credits: credits(row.balance) });
   } catch (err) {
     // The AI failed: give the credits back.
-    await admin.remove('ai_usage', [['id', 'eq', row.usage_id]]);
+    await admin.rpc('refund_credits', { p_ledger_id: row.ledger_id });
     throw err;
   }
 }
