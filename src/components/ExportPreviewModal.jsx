@@ -1900,7 +1900,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
                       style={{ backgroundColor: theme.accentHex, color: theme.accentTextHex }}
                     >
                       <Compass className="w-4 h-4 shrink-0" />
-                      <span>Peta Langkah Jalur</span>
+                      <span>Peta Langkah Ara</span>
                     </span>
                     {showProgress && (
                       <span
@@ -1929,7 +1929,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
                       className="font-display text-[34px] font-black leading-none"
                       style={{ color: theme.textPrimaryHex }}
                     >
-                      Jalur
+                      Ara
                     </span>
                     <div
                       className="w-9 h-9 rounded-xl inline-flex items-center justify-center font-black"
@@ -1984,7 +1984,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
                   <span>
                     {stepCount} Tahap • {allTasks.length} Tugas
                   </span>
-                  <span className="font-semibold">Ukuran Cetak A3 • Disusun bersama Jalur</span>
+                  <span className="font-semibold">Ukuran Cetak A3 • Disusun bersama Ara</span>
                 </div>
               </div>
             </div>

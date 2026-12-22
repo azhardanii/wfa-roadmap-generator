@@ -5,7 +5,7 @@ function buildExportFilename(roadmap, ext) {
     .replace(/[^a-zA-Z0-9_-]/g, '_')
     .replace(/_+/g, '_')
     .slice(0, 40);
-  return `Jalur_${sanitizedTitle}_A3.${ext}`;
+  return `Ara_${sanitizedTitle}_A3.${ext}`;
 }
 
 /**
@@ -256,6 +256,6 @@ export function formatRoadmapAsMarkdown(roadmap) {
     md += `\n`;
   });
 
-  md += `---\n*Dibuat menggunakan Jalur*`;
+  md += `---\n*Dibuat menggunakan Ara*`;
   return md;
 }

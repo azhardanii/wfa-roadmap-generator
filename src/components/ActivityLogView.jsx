@@ -182,7 +182,7 @@ export default function ActivityLogView({ refreshKey, existingIds, onOpenItem })
             <Activity className="w-6 h-6" /> Log aktivitas
           </h1>
           <p className="text-sm text-paper-100/85 font-medium mt-1.5 max-w-xl">
-            Semua yang kamu lakukan di Jalur tercatat di sini. Data ini juga dipakai Insight AI untuk membaca kebiasaanmu secara objektif.
+            Semua yang kamu lakukan di Ara tercatat di sini. Data ini juga dipakai Insight AI untuk membaca kebiasaanmu secara objektif.
           </p>
         </div>
         {stats && stats.totalActions > 0 && (

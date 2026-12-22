@@ -2,7 +2,32 @@
 // Stores: items (roadmaps + vision boards), folders, images (photo blobs),
 // activity (event log), insightCache (global insight results).
 
-const DB_NAME = 'jalur';
+const BASE_DB_NAME = 'jalur'; // kept from before the rename so existing data stays
+const DB_OWNER_KEY = 'ara_db_owner';
+let DB_NAME = BASE_DB_NAME;
+
+/**
+ * Picks this account's local database before anything opens it. The first account
+ * that signs in on a browser keeps the existing data; other accounts get their own.
+ */
+export function selectDatabaseForUser(userId) {
+  if (!userId) return;
+  let owner = null;
+  try {
+    owner = localStorage.getItem(DB_OWNER_KEY);
+    if (!owner) {
+      localStorage.setItem(DB_OWNER_KEY, userId);
+      owner = userId;
+    }
+  } catch {
+    owner = userId;
+  }
+  const next = owner === userId ? BASE_DB_NAME : `${BASE_DB_NAME}_${userId}`;
+  if (next !== DB_NAME) {
+    DB_NAME = next;
+    dbPromise = null;
+  }
+}
 const DB_VERSION = 1;
 
 export const STORES = {

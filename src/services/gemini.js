@@ -1,4 +1,5 @@
 // Gemini API Client via Server Proxy (/api/gemini) — Zero Credentials in Frontend
+import { callAIProxy } from './aiClient';
 import { makeId } from './db';
 import { cleanTimeframe, formatDate, scheduleSteps, toYMD } from './timeframe';
 
@@ -114,30 +115,8 @@ function sanitizeRoadmapSchema(data) {
 /**
  * Call backend /api/gemini proxy (handles primary/backup keys & 4-model fallback securely on server)
  */
-async function callGeminiProxy({ prompt, temperature = 0.4, responseMimeType = 'application/json', images }) {
-  const response = await fetch('/api/gemini', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      prompt,
-      temperature,
-      responseMimeType,
-      ...(images && images.length ? { images } : {})
-    })
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.error || `HTTP ${response.status}: Gagal menghubungi layanan AI.`);
-  }
-
-  if (!data?.text) {
-    throw new Error('Respons AI kosong. Silakan coba kembali.');
-  }
-
-  return data;
+function callGeminiProxy(opts) {
+  return callAIProxy(opts);
 }
 
 /**
@@ -215,6 +194,7 @@ ${context ? `\nKONTEKS:\n${context}\n` : ''}${note?.trim() ? `\nCATATAN PENGGUNA
 Buat roadmap JSON sesuai instruksi sekarang.`;
 
   const { text, modelUsed } = await callGeminiProxy({
+    action: 'roadmap',
     prompt: `${systemInstruction}\n\n${userPrompt}`,
     temperature: 0.4,
     responseMimeType: 'application/json'
@@ -274,6 +254,7 @@ Keluarkan HANYA JSON dengan format:
 }`;
 
   const { text } = await callGeminiProxy({
+    action: 'refine_step',
     prompt,
     temperature: 0.3,
     responseMimeType: 'application/json'

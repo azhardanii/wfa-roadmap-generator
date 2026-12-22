@@ -1,5 +1,6 @@
 // AI insight prompts (Gemini via /api/gemini): per-phase insight, vision board realism check,
 // and global activity summary. All responses are strict JSON parsed by parseJSONLoose.
+import { callAIProxy } from './aiClient';
 import { diffDays, describePace, computePace, formatDate, formatRange, formatTimeframe, todayYMD, toYMD } from './timeframe';
 
 export const MOODS = [
@@ -31,20 +32,8 @@ export function parseJSONLoose(text) {
   }
 }
 
-async function callAI({ prompt, temperature = 0.5, images }) {
-  const response = await fetch('/api/gemini', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      prompt,
-      temperature,
-      responseMimeType: 'application/json',
-      ...(images && images.length ? { images } : {})
-    })
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}: Gagal menghubungi layanan AI.`);
-  if (!data?.text) throw new Error('Respons AI kosong. Silakan coba kembali.');
+async function callAI({ action, prompt, temperature = 0.5, images }) {
+  const data = await callAIProxy({ action, prompt, temperature, images });
   return { result: parseJSONLoose(data.text), modelUsed: data.modelUsed || '' };
 }
 
@@ -133,7 +122,7 @@ Skema JSON:
 }
 whatWentWell 2-3 poin, nextPhaseStrategy 2-4 poin, quickWins 2-3 poin.`;
 
-  const { result, modelUsed } = await callAI({ prompt, temperature: 0.55 });
+  const { result, modelUsed } = await callAI({ action: 'phase_insight', prompt, temperature: 0.55 });
   return {
     result: {
       headline: asText(result.headline),
@@ -213,6 +202,7 @@ Skema JSON:
 ${photoList ? '' : 'photoReadings berisi array kosong.'}`;
 
   const { result, modelUsed } = await callAI({
+    action: 'vision_insight',
     prompt,
     temperature: 0.45,
     images: images.map(({ mimeType, data }) => ({ mimeType, data }))
@@ -296,7 +286,7 @@ Skema JSON:
 }
 highlights 2-4, patterns 2-4, nextFocus 3 poin. habits.patterns 2-4, risks 1-3, experiments 2-3. Jika data log aktivitas tidak ada, isi habits dengan string/array kosong.`;
 
-  const { result, modelUsed } = await callAI({ prompt, temperature: 0.5 });
+  const { result, modelUsed } = await callAI({ action: 'global_insight', prompt, temperature: 0.5 });
   return {
     result: {
       headline: asText(result.headline),
@@ -395,7 +385,7 @@ Skema JSON:
 }
 perRoadmap wajib berisi SEMUA roadmap di data, urut dari yang paling butuh perhatian.`;
 
-  const { result, modelUsed } = await callAI({ prompt, temperature: 0.4 });
+  const { result, modelUsed } = await callAI({ action: 'vision_roadmaps_insight', prompt, temperature: 0.4 });
   const known = new Map(roadmaps.map((r) => [r.roadmapId, r]));
   return {
     result: {

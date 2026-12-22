@@ -5,7 +5,7 @@ const TRIGGER_COPY = {
   export: {
     badge: 'Ekspor Selesai',
     title: 'Bagaimana hasil gambar / PDF-nya?',
-    subtitle: 'Masukan singkatmu sangat membantu kami menyempurnakan tampilan dan fitur ekspor Jalur Studio.'
+    subtitle: 'Masukan singkatmu sangat membantu kami menyempurnakan tampilan dan fitur ekspor Ara.'
   },
   generated: {
     badge: 'Roadmap Baru Jadi',
@@ -15,11 +15,11 @@ const TRIGGER_COPY = {
   milestone: {
     badge: 'Progres Bertambah',
     title: 'Mantap! Langkahmu baru saja tuntas',
-    subtitle: 'Sambil lanjut ke tahap berikutnya, ada saran fitur atau perbaikan untuk Jalur Studio?'
+    subtitle: 'Sambil lanjut ke tahap berikutnya, ada saran fitur atau perbaikan untuk Ara?'
   },
   manual: {
     badge: 'Suara Pengguna',
-    title: 'Kirim Masukan untuk Jalur Studio',
+    title: 'Kirim Masukan untuk Ara',
     subtitle: 'Pendapatmu membantu menentukan fitur baru dan perbaikan prioritas di versi berikutnya.'
   }
 };
@@ -120,7 +120,7 @@ export default function FeedbackModal({
           <div className="flex-1 flex flex-col min-h-0 bg-white">
             <iframe
               src={embeddedUrl}
-              title="Form Masukan Jalur Studio"
+              title="Form Masukan Ara"
               className="w-full flex-1 border-0"
             >
               Memuat form...

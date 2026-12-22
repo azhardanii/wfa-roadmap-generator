@@ -809,7 +809,7 @@ export default function App() {
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full bg-coral-500 sm-beacon shrink-0" />
             <span className="text-xs font-extrabold text-ink-900 leading-snug">
-              Punya saran atau kendala saat memakai Jalur Studio?
+              Punya saran atau kendala saat memakai Ara?
             </span>
           </div>
           <button
@@ -827,7 +827,7 @@ export default function App() {
       <footer className="border-t-2 border-ink-900/15 py-5 text-center text-xs text-ink-600 bg-paper-50/90 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="font-display font-extrabold text-ink-900">Jalur Studio</span>
+            <span className="font-display font-extrabold text-ink-900">Ara</span>
             <span className="text-ink-300">|</span>
             <span className="font-semibold">Perencana Langkah Visual</span>
           </div>

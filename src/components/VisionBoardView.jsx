@@ -277,7 +277,7 @@ export default function VisionBoardView({
         ignoreElements: (el) => el.dataset?.exportHide === 'true'
       });
       const name = (board.title || 'Vision').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
-      downloadCanvasAsPng(canvas, `Jalur_${name}.png`);
+      downloadCanvasAsPng(canvas, `Ara_${name}.png`);
       onLogActivity?.('vision_png_downloaded', board.id, { title: board.title });
     } catch (err) {
       setError('Gagal mengunduh gambar: ' + err.message);

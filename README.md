@@ -1,4 +1,4 @@
-# Jalur — AI Roadmap Generator
+# Ara — AI Roadmap Generator
 
 > **Ubah Ide & Ambisi Jadi Langkah Nyata dalam Hitungan Detik.**  
 > Terinspirasi dari estetika modern *emerald-pine & crystal pearl*, dibangun tanpa *AI slop*, mobile-first, dan sepenuhnya siap ekspor 16:9.
@@ -55,3 +55,23 @@ Output tersimpan di folder `dist/`.
 4. Klik **Tes Koneksi API** untuk memverifikasi.
 5. Anda juga dapat mengatur urutan model cadangan (fallback chain) sesuai kebutuhan.
 
+
+## Login, paket, dan pembayaran
+
+Ara memakai login Google lewat Supabase Auth. Setiap akun baru otomatis berpaket **Gratis** (kredit AI terbatas per bulan). Pembelian di Lynk.id meng-upgrade akun ke **Pro** berdasarkan email pembeli.
+
+### Setup sekali jalan
+
+1. Isi `.env` (lihat `.env.example`).
+2. Buat tabel: `npm run db:migrate` (pakai `DIRECT_URL`), atau tempel `supabase/migrations/001_ara_accounts.sql` ke SQL Editor Supabase.
+3. Supabase > Authentication > Sign In / Providers > Google: aktifkan, isi Client ID dan Client Secret dari Google Cloud Console.
+4. Google Cloud Console > OAuth client > Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`.
+5. Supabase > Authentication > URL Configuration: Site URL = domain produksi, Redirect URLs = domain produksi dan `http://localhost:5173`.
+6. Lynk.id > Webhook: URL `https://<domain>/api/webhooks/lynk`, event `payment.received`. Salin merchant key ke `LYNK_MERCHANT_KEY`.
+7. Cloudflare (Workers & Pages > project > Settings):
+   - Build variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `LYNK_STORE_URL` (dibaca saat `vite build`).
+   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_MERCHANT_KEY` (secret), `LYNK_PRODUCT_PLANS`, `LYNK_DEFAULT_PLAN_DAYS`, plus kunci Gemini.
+
+### Aturan paket
+
+Kredit per aksi dan batas tiap paket ada di `server/plans.js`. Durasi paket per produk Lynk.id diatur dengan `LYNK_PRODUCT_PLANS`, contoh `[{"match":"Bulanan","days":30},{"match":"Lifetime","days":null}]` (dicocokkan dengan judul produk). Produk yang tidak cocok memakai `LYNK_DEFAULT_PLAN_DAYS`; kosong berarti seumur hidup.

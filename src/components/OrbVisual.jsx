@@ -32,7 +32,7 @@ export default function OrbVisual({ size = 'md', className = '', fit = 'contain'
     const roadD = 'M 60 102 C 110 102, 130 78, 180 78 C 240 78, 260 60, 320 60 C 380 60, 400 38, 460 38 C 510 38, 530 20, 580 18';
 
     return (
-      <div className={`relative select-none ${className}`} title="Peta Perjalanan Jalur">
+      <div className={`relative select-none ${className}`} title="Peta Perjalanan Ara">
         <svg
           viewBox="0 0 640 150"
           fill="none"
@@ -125,7 +125,7 @@ export default function OrbVisual({ size = 'md', className = '', fit = 'contain'
   return (
     <div
       className={`relative inline-flex items-center justify-center select-none ${className}`}
-      title="Peta Perjalanan Jalur"
+      title="Peta Perjalanan Ara"
     >
       {/* Ambient studio halo */}
       <div

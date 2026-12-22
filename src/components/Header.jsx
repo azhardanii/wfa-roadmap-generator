@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import AccountMenu from './AccountMenu';
 import { Bookmark, Plus, Map, Sparkles, BarChart3, LayoutDashboard, CalendarDays } from 'lucide-react';
 
 export const NAV_TABS = [
@@ -11,10 +12,9 @@ export const NAV_TABS = [
 
 const activeTabId = (viewMode) => NAV_TABS.find((t) => t.match.includes(viewMode))?.id || 'dashboard';
 
-function Logo({ onClick }) {
+export function BrandMark({ className = 'w-9 h-9 sm:w-10 sm:h-10' }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-2 group shrink-0 text-left focus:outline-none" title="Ke Beranda">
-      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-pine-900 via-pine-800 to-pine-950 border-2 border-ink-900 shadow-edge-sm flex items-center justify-center group-hover:-translate-y-0.5 group-active:translate-y-0.5 transition-transform overflow-hidden">
+    <div className={`${className} rounded-xl bg-gradient-to-br from-pine-900 via-pine-800 to-pine-950 border-2 border-ink-900 shadow-edge-sm flex items-center justify-center group-hover:-translate-y-0.5 group-active:translate-y-0.5 transition-transform overflow-hidden`}>
         <svg viewBox="0 0 28 28" fill="none" className="w-6 h-6 sm:w-7 sm:h-7" aria-hidden="true">
           <path d="M 6 21 C 6 15, 16 18, 16 12 C 16 8, 20 8, 21 8" stroke="#7FD8AE" strokeWidth="2.8" strokeLinecap="round" />
           <line x1="21" y1="12.5" x2="21" y2="5.5" stroke="#FFF1CC" strokeWidth="1.8" strokeLinecap="round" />
@@ -23,7 +23,14 @@ function Logo({ onClick }) {
           <circle cx="9" cy="17" r="2.3" fill="#FFD166" stroke="#10241D" strokeWidth="1" className="sm-header-dot" />
         </svg>
       </div>
-      <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-ink-900 leading-none">Jalur</span>
+  );
+}
+
+function Logo({ onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-2 group shrink-0 text-left focus:outline-none" title="Ke Beranda">
+      <BrandMark />
+      <span className="font-display font-extrabold text-base sm:text-lg tracking-tight text-ink-900 leading-none">Ara</span>
     </button>
   );
 }
@@ -191,6 +198,8 @@ export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewV
                 </span>
               )}
             </button>
+
+            <AccountMenu />
           </div>
         </div>
       </header>

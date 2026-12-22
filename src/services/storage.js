@@ -1,5 +1,5 @@
 import { dbGetAll, STORES } from './db';
-// Storage Service for Jalur AI Roadmap Generator
+// Storage Service for Ara AI Roadmap Generator
 
 const STORAGE_KEYS = {
   ACTIVE_ROADMAP: 'jalur_active_roadmap',
@@ -231,7 +231,7 @@ export const exportAllDataAsJSON = async () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Jalur-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `Ara-Backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 };
