@@ -81,8 +81,7 @@ Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan seb
 5. Supabase > Authentication > URL Configuration: Site URL = domain produksi; Redirect URLs = domain produksi dan `http://localhost:5173`.
 6. Lynk.id: buat produk digital "bayar sesukamu" (harga minimum <= Rp10.000, nomor HP tidak wajib), aktifkan checkout API, isi `block_id`-nya ke `LYNK_CREDIT_BLOCK_ID`. Settings > Integrations > Webhook: URL `https://<domain>/api/webhooks/lynk`, simpan, salin Merchant Key ke `LYNK_MERCHANT_KEY`.
 7. Cloudflare (Workers & Pages > project > Settings):
-   - Build variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (dibaca saat `vite build`).
-   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_API_KEY` (secret), `LYNK_CREDIT_BLOCK_ID`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS` (opsional), plus kunci Gemini.
+   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_API_KEY` (secret), `LYNK_CREDIT_BLOCK_ID`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS` (opsional), plus kunci Gemini.
 
 ### Beli kredit di dalam app
 

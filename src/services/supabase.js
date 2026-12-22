@@ -1,17 +1,38 @@
-// Browser Supabase client (publishable key only). Values come from vite.config.js `define`.
 import { createClient } from '@supabase/supabase-js';
 
 /* global __ARA_SUPABASE_URL__, __ARA_SUPABASE_PUBLISHABLE_KEY__ */
-const url = typeof __ARA_SUPABASE_URL__ === 'string' ? __ARA_SUPABASE_URL__ : '';
-const key = typeof __ARA_SUPABASE_PUBLISHABLE_KEY__ === 'string' ? __ARA_SUPABASE_PUBLISHABLE_KEY__ : '';
+const builtUrl = typeof __ARA_SUPABASE_URL__ === 'string' ? __ARA_SUPABASE_URL__ : '';
+const builtKey = typeof __ARA_SUPABASE_PUBLISHABLE_KEY__ === 'string' ? __ARA_SUPABASE_PUBLISHABLE_KEY__ : '';
 
-export const isAuthConfigured = Boolean(url && key);
+export let isAuthConfigured = false;
+export let supabase = null;
 
-export const supabase = isAuthConfigured
-  ? createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
-    })
-  : null;
+function connect(url, key) {
+  if (!url || !key) return;
+  supabase = createClient(url, key, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+  });
+  isAuthConfigured = true;
+}
+
+let initPromise = null;
+
+export function initSupabase() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      if (builtUrl && builtKey) return connect(builtUrl, builtKey);
+      try {
+        const res = await fetch('/api/config', { cache: 'no-store' });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        connect(String(cfg?.supabaseUrl || ''), String(cfg?.supabasePublishableKey || ''));
+      } catch {
+        return;
+      }
+    })();
+  }
+  return initPromise;
+}
 
 export async function getAccessToken() {
   if (!supabase) return '';

@@ -4,7 +4,7 @@ import App from './App.jsx';
 import LoginScreen from './components/LoginScreen.jsx';
 import { BrandMark } from './components/Header.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
-import { isAuthConfigured } from './services/supabase';
+import { isAuthConfigured, initSupabase } from './services/supabase';
 import { selectDatabaseForUser } from './services/db';
 import { startSync } from './services/cloudSync';
 import './index.css';
@@ -37,7 +37,7 @@ function AuthGate() {
   const { session } = useAuth();
 
   if (!isAuthConfigured) {
-    return <Splash message="Login belum dikonfigurasi. Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di .env (atau variabel build Cloudflare), lalu build ulang." />;
+    return <Splash message="Login belum bisa dimuat. Cek koneksi lalu muat ulang. Kalau masih muncul, isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di variabel Worker Cloudflare (atau .env saat lokal)." />;
   }
   if (session === undefined) return <Splash />;
   if (!session) return <LoginScreen />;
@@ -45,10 +45,12 @@ function AuthGate() {
   return <SyncedApp key={session.user.id} userId={session.user.id} />;
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <AuthProvider>
-      <AuthGate />
-    </AuthProvider>
-  </React.StrictMode>
-);
+initSupabase().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
+    </React.StrictMode>
+  );
+});

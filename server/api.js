@@ -94,6 +94,12 @@ export async function handleApi(request, env) {
   if (!pathname.startsWith('/api/')) return null;
 
   try {
+    if (pathname === '/api/config' && request.method === 'GET') {
+      return json({
+        supabaseUrl: String(env.SUPABASE_URL || '').trim(),
+        supabasePublishableKey: String(env.SUPABASE_PUBLISHABLE_KEY || '').trim()
+      });
+    }
     if (pathname === '/api/me' && request.method === 'GET') return await handleMe(request, env);
     if (pathname === '/api/gemini' && request.method === 'POST') return await handleAi(request, env);
     if (pathname === '/api/webhooks/lynk' && request.method === 'POST') return json(await handleLynkWebhook(request, env));
