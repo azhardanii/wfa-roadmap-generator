@@ -237,7 +237,10 @@ export function computePace(roadmap, today = todayYMD()) {
   const afterEnd = diffDays(tf.end, today) > 0;
   const elapsedDays = beforeStart ? 0 : Math.min(days, diffDays(tf.start, today) + 1);
   const remainingDays = afterEnd ? 0 : beforeStart ? days : diffDays(today, tf.end) + 1;
-  const expectedPct = Math.round((elapsedDays / days) * 100);
+  const planned = (roadmap.reschedules || []).length > 0 && tasks.length > 0 && tasks.every((t) => parseYMD(t.plannedEnd));
+  const expectedPct = planned
+    ? Math.round((tasks.filter((t) => diffDays(t.plannedEnd, today) > 0).length / tasks.length) * 100)
+    : Math.round((elapsedDays / days) * 100);
 
   const plannedStepIdx = steps.findIndex(
     (s) => s.plannedStart && s.plannedEnd && diffDays(s.plannedStart, today) >= 0 && diffDays(today, s.plannedEnd) >= 0
@@ -503,4 +506,27 @@ export function layoutWeek(events, weekDays) {
     }
     return { event, lane, col, span, continuesLeft: diffDays(first, event.start) < 0, continuesRight: diffDays(event.end, last) < 0 };
   });
+}
+
+export function applyReschedule(roadmap, plan, today = todayYMD()) {
+  const tf = roadmap?.timeframe;
+  const steps = roadmap?.steps || [];
+  const isDone = (s) => (s.tasks || []).length > 0 && s.tasks.every((t) => t.completed);
+  const pending = steps.filter((s) => !isDone(s));
+  if (!pending.length || !parseYMD(plan?.newEndDate)) return roadmap;
+  const weight = new Map((plan.steps || []).map((s) => [s.id, s.durationDays]));
+  const end = diffDays(today, plan.newEndDate) < 0 ? today : plan.newEndDate;
+  const window = { start: today, end };
+  const scheduled = scheduleSteps(
+    clearManualDurations(pending).map((s) => (weight.get(s.id) ? { ...s, durationDays: weight.get(s.id) } : s)),
+    window
+  );
+  const byId = new Map(scheduled.map((s) => [s.id, s]));
+  const start = isValidTimeframe(tf) && diffDays(tf.start, today) >= 0 ? tf.start : today;
+  const nextTf = cleanTimeframe(resolveTimeframe('custom', { start, end }, start));
+  return {
+    ...roadmap,
+    timeframe: nextTf,
+    steps: steps.map((s) => byId.get(s.id) || s)
+  };
 }

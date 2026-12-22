@@ -177,7 +177,7 @@ export async function handleAffiliateApply(request, env, body) {
   const { admin, user } = await currentUser(request, env);
   const code = String(body?.code || '').trim().toUpperCase();
   if (!CODE_RE.test(code)) throw new HttpError(400, 'Kode afiliasi 4 sampai 20 huruf atau angka, tanpa spasi.');
-  const note = cleanText(body?.note, 500);
+  const payout = parsePayout({ method: body?.bank, accountName: body?.fullName, accountNumber: body?.accountNumber });
   const existing = await findAffiliate(admin, user.id);
   if (existing && existing.status !== 'rejected') throw new HttpError(409, 'Kamu sudah terdaftar sebagai afiliator.');
 
@@ -186,7 +186,18 @@ export async function handleAffiliateApply(request, env, body) {
 
   const settings = await readSettings(admin);
   const now = new Date().toISOString();
-  const fields = { code, note: note || null, status: 'pending', base_rate: settings.baseRate, tiers: settings.tiers, admin_note: null, updated_at: now };
+  const fields = {
+    code,
+    note: null,
+    payout_method: payout.method,
+    payout_account_name: payout.accountName,
+    payout_account_number: payout.accountNumber,
+    status: 'pending',
+    base_rate: settings.baseRate,
+    tiers: settings.tiers,
+    admin_note: null,
+    updated_at: now
+  };
   const { error } = existing
     ? await admin.update('affiliates', [['user_id', 'eq', user.id]], fields)
     : await admin.insert('affiliates', { user_id: user.id, ...fields, created_at: now });

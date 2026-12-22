@@ -54,12 +54,15 @@ function suggestCode(name, email) {
 }
 
 function ApplyForm({ defaults, rejected, adminNote, onDone }) {
-  const { account, user } = useAuth();
+  const { account, user, refreshAccount } = useAuth();
   const [code, setCode] = useState(() => suggestCode(account?.user?.name, user?.email));
-  const [note, setNote] = useState('');
+  const [fullName, setFullName] = useState(() => account?.user?.name || '');
+  const [bank, setBank] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const valid = /^[A-Za-z0-9]{4,20}$/.test(code);
+  const digits = accountNumber.replace(/[\s-]/g, '');
+  const valid = /^[A-Za-z0-9]{4,20}$/.test(code) && fullName.trim().length >= 2 && bank.trim().length > 0 && /^\+?\d{5,30}$/.test(digits);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -67,7 +70,8 @@ function ApplyForm({ defaults, rejected, adminNote, onDone }) {
     setBusy(true);
     setError('');
     try {
-      onDone(await applyAffiliate(code, note));
+      onDone(await applyAffiliate({ code, fullName: fullName.trim(), bank: bank.trim(), accountNumber: digits }));
+      refreshAccount();
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -84,7 +88,7 @@ function ApplyForm({ defaults, rejected, adminNote, onDone }) {
           <li>1. Bagikan link afiliasimu. Orang yang masuk ke ARA lewat link itu tercatat sebagai ajakanmu.</li>
           <li>2. Setiap kali mereka isi ulang Energy, berapa pun nominalnya, kamu dapat komisi dari nominal itu. Isi ulang kedua, ketiga, dan seterusnya tetap dapat komisi.</li>
           <li>3. Makin banyak orang berbeda yang isi ulang lewat linkmu, persentase komisimu naik.</li>
-          <li>4. Komisi bisa ditarik ke rekening bank atau e-wallet. Admin mentransfer manual setelah permintaanmu masuk.</li>
+          <li>4. Komisi bisa ditarik ke rekening bank atau e-wallet yang kamu daftarkan.</li>
         </ol>
         <p className="mt-4 text-xs font-extrabold text-ink-700">Tingkat komisi saat ini</p>
         <div className="mt-2">
@@ -113,18 +117,33 @@ function ApplyForm({ defaults, rejected, adminNote, onDone }) {
         <p className="mt-1 text-[11px] font-semibold text-ink-500 break-all">
           4 sampai 20 huruf atau angka. Linkmu nanti: {affiliateLink(code || 'KODE')}
         </p>
-        <label htmlFor="aff-note" className="block mt-4 text-xs font-extrabold text-ink-800">
-          Mau promosi di mana? <span className="font-semibold text-ink-500">(opsional)</span>
-        </label>
-        <textarea
-          id="aff-note"
-          value={note}
-          maxLength={500}
-          rows={3}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Contoh: grup belajar kampus, akun Instagram, komunitas freelancer"
-          className="mt-1 w-full resize-y rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-ink-900 placeholder:text-ink-400 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none"
-        />
+        <fieldset className="mt-5">
+          <legend className="text-xs font-extrabold text-ink-800">Ke mana komisimu ditransfer</legend>
+          <p className="text-[11px] font-semibold text-ink-500 mt-0.5">Pastikan nama sesuai buku tabungan atau akun e-wallet, supaya transfer tidak gagal.</p>
+          <label htmlFor="aff-name" className="block mt-3 text-[11px] font-bold text-ink-700">
+            Nama lengkap
+          </label>
+          <input id="aff-name" value={fullName} maxLength={80} autoComplete="name" onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-ink-900 placeholder:text-ink-400 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none" />
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="aff-bank" className="block text-[11px] font-bold text-ink-700">
+                Bank atau e-wallet
+              </label>
+              <input id="aff-bank" list="aff-banks" value={bank} maxLength={40} onChange={(e) => setBank(e.target.value)} placeholder="Pilih atau ketik" className="mt-1 w-full rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-ink-900 placeholder:text-ink-400 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none" />
+              <datalist id="aff-banks">
+                {PAYOUT_METHODS.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label htmlFor="aff-number" className="block text-[11px] font-bold text-ink-700">
+                Nomor rekening atau HP
+              </label>
+              <input id="aff-number" inputMode="numeric" autoComplete="off" value={accountNumber} maxLength={34} onChange={(e) => setAccountNumber(e.target.value)} className="mt-1 w-full rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-ink-900 placeholder:text-ink-400 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none" />
+            </div>
+          </div>
+        </fieldset>
         {error && (
           <p className="mt-2 text-xs font-bold text-coral-600" role="alert">
             {error}

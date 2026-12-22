@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, BatteryCharging, Cloud, CloudOff, Loader2, AlertTriangle, Settings, ShieldCheck, Handshake } from 'lucide-react';
+import { LogOut, BatteryCharging, BatteryLow, Cloud, CloudOff, Loader2, AlertTriangle, Settings, ShieldCheck, Handshake } from 'lucide-react';
 import { openPage } from '../services/accountApi';
 import { useAuth } from '../context/AuthContext';
 import { signOut } from '../services/supabase';
@@ -52,6 +52,7 @@ export default function AccountMenu() {
   const name = account?.user?.name || meta.full_name || meta.name || user.email;
   const avatar = account?.user?.avatar || meta.avatar_url || meta.picture;
   const balance = account?.credits?.balance;
+  const low = typeof balance === 'number' && balance < (account?.credits?.lowBalance ?? 5);
   const syncUi = SYNC_UI[sync.state] || SYNC_UI.idle;
   const SyncIcon = syncUi.icon;
   const showDot = sync.state === 'offline' || sync.state === 'error';
@@ -64,11 +65,14 @@ export default function AccountMenu() {
         <button
           type="button"
           onClick={openUpgrade}
-          className="sm-press-soft hidden sm:inline-flex items-center gap-1 h-9 px-3 rounded-full bg-marigold-100 hover:bg-marigold-200 text-xs font-extrabold text-ink-900"
-          title="Energy Kamu. Klik untuk isi ulang."
-          aria-label={`Energy Kamu ${balance}. Isi ulang`}
+          className={`sm-press-soft relative inline-flex items-center gap-1 h-9 px-2.5 sm:px-3 rounded-full text-xs font-extrabold text-ink-900 ${low ? 'bg-coral-100 hover:bg-coral-200 ring-1 ring-coral-300' : 'bg-marigold-100 hover:bg-marigold-200'}`}
+          title={low ? `Energy tinggal ${balance}. Fitur tanpa AI tetap bisa dipakai. Klik untuk isi ulang.` : 'Energy Kamu. Klik untuk isi ulang.'}
+          aria-label={low ? `Energy tinggal ${balance}, hampir habis. Isi ulang` : `Energy Kamu ${balance}. Isi ulang`}
         >
-          <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" /> {balance}
+          {low ? <BatteryLow className="w-4 h-4 text-coral-600" aria-hidden="true" /> : <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" />}
+          {balance}
+          {low && <span className="hidden md:inline font-bold text-coral-600">· hampir habis</span>}
+          {low && <span className="sm-nudge md:hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-coral-500 border-2 border-paper-50" aria-hidden="true" />}
         </button>
       )}
       <button
@@ -108,6 +112,7 @@ export default function AccountMenu() {
               </span>
             </div>
             {typeof balance !== 'number' && <p className="text-[11px] font-semibold text-ink-500 mt-1.5">{accountError || 'Memuat Energy...'}</p>}
+            {low && <p className="text-[11px] font-bold text-coral-600 mt-1.5">Energy hampir habis. Bantuan AI butuh Energy, fitur lainnya tetap bisa dipakai.</p>}
             <p className="text-[10px] font-semibold text-ink-500 mt-1.5">Ara gratis selamanya. Energy hanya terpakai saat kamu memakai bantuan AI.</p>
           </div>
 

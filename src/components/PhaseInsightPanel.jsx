@@ -18,6 +18,8 @@ import {
   InsightDropdown,
   formatInsightDate
 } from './InsightBlocks';
+import EnergyCost from './EnergyCost';
+import AiWorking from './AiWorking';
 
 const OPEN_KEY = (id) => `jalur_phase_insight_open_${id}`;
 const readOpen = (id) => {
@@ -136,10 +138,18 @@ export default function PhaseInsightPanel({ step, isAllCompleted, onRequestInsig
         >
           <Sparkles className="w-3.5 h-3.5 text-marigold-300 shrink-0" />
           <span>{insights.length ? 'Minta Insight AI Lagi' : 'Insight AI Fase Ini'}</span>
+          <EnergyCost action="phase_insight" tone="dark" />
         </button>
       )}
 
-      {formOpen && (
+      {formOpen && loading && (
+        <AiWorking
+          title="ARA sedang membaca progresmu..."
+          hints={['Melihat tugas yang sudah kamu tuntaskan', 'Membaca perasaan dan catatanmu', 'Menyiapkan saran untuk fase berikutnya']}
+        />
+      )}
+
+      {formOpen && !loading && (
         <form onSubmit={handleSubmit} className="p-3.5 rounded-2xl bg-paper-100 border-2 border-ink-900 shadow-edge-sm sm-enter space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-600 flex items-center gap-1.5">
@@ -204,6 +214,7 @@ export default function PhaseInsightPanel({ step, isAllCompleted, onRequestInsig
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-marigold-300" />}
             <span>{loading ? 'AI sedang membaca progresmu...' : 'Minta Insight'}</span>
+            <EnergyCost action="phase_insight" tone="dark" />
           </button>
         </form>
       )}

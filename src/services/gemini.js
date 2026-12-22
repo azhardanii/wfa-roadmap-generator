@@ -264,16 +264,29 @@ Keluarkan HANYA JSON dengan format:
   const jsonText = cleaned.match(/\{[\s\S]*\}/)?.[0] || cleaned;
   const parsed = JSON.parse(jsonText);
 
+  const stamp = Date.now();
+  const existing = step.tasks || [];
+  const doneByText = new Map(existing.filter((t) => t.completed).map((t) => [String(t.text).trim().toLowerCase(), t]));
+  const fresh = (parsed.tasks || [])
+    .map((t) => String(typeof t === 'string' ? t : t?.text || '').trim())
+    .filter(Boolean)
+    .map((text, idx) => {
+      const kept = doneByText.get(text.toLowerCase());
+      return kept ? { ...kept, text } : { id: `task-refined-${stamp}-${idx}`, text, completed: false };
+    });
+  const known = new Set(existing.map((t) => String(t.text).trim().toLowerCase()));
+  const keptIds = new Set(fresh.map((t) => t.id));
+  const tasks =
+    action === 'add_tasks'
+      ? [...existing, ...fresh.filter((t) => !known.has(t.text.toLowerCase()))]
+      : [...existing.filter((t) => t.completed && !keptIds.has(t.id)), ...fresh];
+
   return {
     ...step,
     title: parsed.title || step.title,
     description: parsed.description || step.description,
     duration: parsed.duration || step.duration,
-    tasks: (parsed.tasks || []).map((t, idx) => ({
-      id: `task-refined-${Date.now()}-${idx}`,
-      text: typeof t === 'string' ? t : t.text,
-      completed: false
-    }))
+    tasks: tasks.length ? tasks : existing
   };
 }
 

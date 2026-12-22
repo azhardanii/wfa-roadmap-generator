@@ -102,6 +102,7 @@ export const ACTIVITY_META = {
   vision_insight: { cat: 'ai', label: (m) => `Cek realistis vision board${m?.score != null ? ` (skor ${m.score})` : ''}` },
   vision_roadmap_insight: { cat: 'ai', label: (m) => `Evaluasi ${m?.roadmaps || ''} roadmap vision board${m?.score != null ? ` (skor ${m.score})` : ''}` },
   global_insight: { cat: 'ai', label: (m) => `Membuat insight global${m?.range ? ` (${m.range})` : ''}` },
+  ai_reschedule: { cat: 'ai', label: (m) => `Menyusun ulang jadwal ${T(m, 'title')}${m?.range ? ` jadi ${m.range}` : ''}` },
   ai_refine_step: { cat: 'ai', label: (m) => `AI ${m?.action || 'menyempurnakan'} fase ${T(m, 'step')}` },
 
   backup_exported: { cat: 'app', label: () => 'Mengunduh backup data' },

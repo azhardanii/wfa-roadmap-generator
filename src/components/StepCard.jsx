@@ -13,6 +13,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import PhaseInsightPanel from './PhaseInsightPanel';
+import EnergyCost from './EnergyCost';
+import AiWorking from './AiWorking';
 import TaskDurationEditor from './TaskDurationEditor';
 
 export default function StepCard({
@@ -38,6 +40,10 @@ export default function StepCard({
   const [showAiMenu, setShowAiMenu] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [localCollapsed, setLocalCollapsed] = useState(false);
+  const [dismissedError, setDismissedError] = useState(null);
+  const refineBusy = Boolean(isRefining) && !isRefining.done;
+  const busyHere = refineBusy && isRefining.stepId === step.id;
+  const refineError = isRefining && isRefining.done && isRefining.stepId === step.id && isRefining !== dismissedError ? isRefining.error : '';
 
   const isCollapsed = typeof controlledCollapsed === 'boolean' ? controlledCollapsed : localCollapsed;
   const handleToggleCollapse = () => {
@@ -201,6 +207,7 @@ export default function StepCard({
             <button
               type="button"
               onClick={() => setShowAiMenu((prev) => !prev)}
+              disabled={busyHere}
               aria-expanded={showAiMenu}
               className={`px-2.5 py-1 rounded-full transition-all inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap border-2 ${
                 showAiMenu
@@ -210,7 +217,7 @@ export default function StepCard({
               title="Opsi bantu sesuaikan langkah ini"
             >
               <Sparkles className={`w-3.5 h-3.5 shrink-0 ${showAiMenu ? 'text-marigold-300' : 'text-leaf-600'}`} />
-              <span>Bantu</span>
+              <span>{busyHere ? 'Memproses...' : 'Bantu'}</span>
             </button>
 
             <button
@@ -250,11 +257,12 @@ export default function StepCard({
                 setShowAiMenu(false);
                 onRefineWithAI(step, 'expand');
               }}
-              disabled={isRefining}
+              disabled={refineBusy}
               className="sm-press-soft w-full text-left px-3 py-2.5 rounded-xl bg-white text-xs font-extrabold text-ink-900 flex items-center gap-2 disabled:opacity-50"
             >
               <Wand2 className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
-              <span>Pecah Lebih Detail</span>
+              <span className="flex-1">Pecah Lebih Detail</span>
+              <EnergyCost action="refine_step" />
             </button>
 
             <button
@@ -263,11 +271,12 @@ export default function StepCard({
                 setShowAiMenu(false);
                 onRefineWithAI(step, 'simplify');
               }}
-              disabled={isRefining}
+              disabled={refineBusy}
               className="sm-press-soft w-full text-left px-3 py-2.5 rounded-xl bg-white text-xs font-extrabold text-ink-900 flex items-center gap-2 disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5 text-lake-500 shrink-0" />
-              <span>Sederhanakan</span>
+              <span className="flex-1">Sederhanakan</span>
+              <EnergyCost action="refine_step" />
             </button>
 
             <button
@@ -276,13 +285,31 @@ export default function StepCard({
                 setShowAiMenu(false);
                 onRefineWithAI(step, 'add_tasks');
               }}
-              disabled={isRefining}
+              disabled={refineBusy}
               className="sm-press-soft w-full text-left px-3 py-2.5 rounded-xl bg-white text-xs font-extrabold text-ink-900 flex items-center gap-2 disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5 text-marigold-600 shrink-0" />
-              <span>Tambah Tugas</span>
+              <span className="flex-1">Tambah Tugas</span>
+              <EnergyCost action="refine_step" />
             </button>
           </div>
+        </div>
+      )}
+
+      {busyHere && (
+        <AiWorking
+          className="relative z-10 mb-4"
+          compact
+          title={{ expand: 'ARA sedang memecah langkah ini...', simplify: 'ARA sedang menyederhanakan langkah ini...', add_tasks: 'ARA sedang menambah tugas...' }[isRefining.action] || 'ARA sedang menyesuaikan langkah ini...'}
+          hints={['Membaca langkah dan tugasmu', 'Menyusun tugas yang lebih pas', 'Hampir selesai']}
+        />
+      )}
+      {refineError && (
+        <div className="relative z-10 mb-4 flex items-start justify-between gap-2 rounded-2xl bg-coral-100 px-3 py-2.5 text-xs font-bold text-coral-600" role="alert">
+          <span>Gagal menyesuaikan langkah: {refineError}</span>
+          <button type="button" onClick={() => setDismissedError(isRefining)} className="shrink-0 rounded-full px-2 py-0.5 bg-white/70 text-ink-700 hover:text-ink-900">
+            Tutup
+          </button>
         </div>
       )}
 

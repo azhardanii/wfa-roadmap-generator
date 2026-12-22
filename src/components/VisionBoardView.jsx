@@ -29,6 +29,8 @@ import { PhotoUploader } from './VisionWizard';
 import VisionRoadmapsInsightPanel, { PaceBadge } from './VisionRoadmapsInsightPanel';
 import { JOB_STATUS, isActiveJob, queuePosition } from '../services/roadmapQueue';
 import { hasLiveRoadmap } from '../services/visionRoadmap';
+import EnergyCost from './EnergyCost';
+import AiWorking from './AiWorking';
 
 const NOTE_TINTS = ['#FFF1CC', '#E1F4F8', '#FFE3DA', '#DDF5E8', '#F5F3FF'];
 
@@ -310,6 +312,7 @@ export default function VisionBoardView({
               {rmLoading ? <Spinner className="w-3.5 h-3.5 animate-spin" /> : <Compass className="w-3.5 h-3.5 text-lake-500" />}
               {rmLoading ? 'Mengevaluasi...' : 'Evaluasi Roadmap'}
               {!rmLoading && <span className="text-ink-400 tabular-nums">{linkedCount}</span>}
+              <EnergyCost action="vision_roadmaps_insight" />
             </button>
           )}
           <button
@@ -320,6 +323,7 @@ export default function VisionBoardView({
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-marigold-600" />}
             {loading ? 'AI sedang menilai...' : pastGoals.length || (board.photos || []).some((p) => p.role === 'lalu') ? 'Cek Realistis & Bandingkan' : 'Cek Realistis'}
+            <EnergyCost action="vision_insight" />
           </button>
         </div>
 
@@ -368,6 +372,18 @@ export default function VisionBoardView({
         </div>
       </div>
       {error && <p className="text-xs font-bold text-coral-600">{error}</p>}
+      {loading && (
+        <AiWorking
+          title="ARA sedang menilai vision board-mu..."
+          hints={['Membaca setiap impian', 'Menimbang mana yang realistis', 'Menyusun versi yang lebih jelas']}
+        />
+      )}
+      {rmLoading && (
+        <AiWorking
+          title="ARA sedang mengevaluasi roadmap dari impianmu..."
+          hints={['Melihat progres tiap roadmap', 'Membandingkan dengan jadwalnya', 'Menyusun prioritas berikutnya']}
+        />
+      )}
 
       {/* Board */}
       <div ref={boardRef} className="relative rounded-[28px] border-2 border-ink-900 shadow-pop p-4 sm:p-7 overflow-hidden" style={{ background: palette[3] || '#FFFDF7' }}>

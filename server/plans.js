@@ -7,14 +7,17 @@ export const CREDITS = {
   // Each calendar month (WIB) the balance is topped up to this number if it is lower.
   monthlyFree: 5,
   // Fair-use cap on AI actions per day, so a leaked account cannot drain the AI budget.
-  dailyActions: 60
+  dailyActions: 60,
+  onboardingBonus: 25,
+  lowBalance: 5
 };
 
 // Credits charged per AI action. The browser names the action; unknown names are refused.
 export const ACTION_COSTS = {
   roadmap: 5,
+  global_insight: 10,
   vision_roadmaps_insight: 3,
-  global_insight: 2,
+  reschedule: 3,
   vision_insight: 2,
   phase_insight: 1,
   refine_step: 1

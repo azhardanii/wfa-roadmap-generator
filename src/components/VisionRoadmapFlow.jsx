@@ -8,6 +8,7 @@ import { buildGoalContext, listRoadmapCandidates } from '../services/visionRoadm
 import { cleanTimeframe, resolveTimeframe, todayYMD } from '../services/timeframe';
 import { JOB_STATUS, batchJobs, isActiveJob } from '../services/roadmapQueue';
 import { areaByKey } from '../services/visionImageGen';
+import EnergyCost from './EnergyCost';
 
 const DETAIL_OPTIONS = [
   { id: 'ringkas', label: 'Ringkas' },
@@ -366,7 +367,8 @@ export default function VisionRoadmapFlow({
                 onClick={submit}
                 className="sm-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-marigold-300 hover:bg-marigold-200 text-xs font-extrabold text-ink-900"
               >
-                {cursor + 1 < order.length ? 'Generate & lanjut' : 'Generate'} <ArrowRight className="w-3.5 h-3.5" />
+                {cursor + 1 < order.length ? 'Buat & lanjut' : 'Buat roadmap'}
+                <EnergyCost action="roadmap" />
               </button>
             </>
           )}

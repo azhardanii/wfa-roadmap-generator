@@ -1,5 +1,8 @@
-import React, { useEffect, useMemo } from 'react';
-import { Check, ArrowRight } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
+import { Check, ArrowRight, Zap, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { claimOnboardingBonus } from '../services/accountApi';
 import { isValidTimeframe } from '../services/timeframe';
 import { saveSyncedSetting } from '../services/cloudSync';
 
@@ -51,6 +54,59 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
       if (readGuide() === 'active') writeGuide('done');
     } else if (visible && readGuide() !== 'active') writeGuide('active');
   }, [allDone, visible]);
+
+  const { account, refreshAccount } = useAuth();
+  const bonus = account?.onboarding || null;
+  const [claimed, setClaimed] = useState(null);
+  const claimingRef = useRef(false);
+
+  useEffect(() => {
+    if (!allDone || !bonus || bonus.claimed || claimingRef.current) return undefined;
+    claimingRef.current = true;
+    let alive = true;
+    let timer = null;
+    const attempt = async (left) => {
+      try {
+        const res = await claimOnboardingBonus();
+        if (!alive) return;
+        if (res.status === 'ok') {
+          setClaimed({ energy: res.energy });
+          confetti({ particleCount: 90, spread: 80, origin: { y: 0.35 }, disableForReducedMotion: true, colors: ['#22A06B', '#FFD166', '#F08060', '#FFFDF7'] });
+          refreshAccount();
+        } else if (res.status === 'already') {
+          refreshAccount();
+        } else if (res.status === 'incomplete' && left > 0) {
+          timer = setTimeout(() => attempt(left - 1), 6000);
+        } else {
+          claimingRef.current = false;
+        }
+      } catch {
+        claimingRef.current = false;
+      }
+    };
+    attempt(4);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [allDone, bonus, refreshAccount]);
+
+  if (claimed) {
+    return (
+      <section className="sm-enter relative overflow-hidden rounded-[28px] bg-marigold-100 border-2 border-ink-900 shadow-edge-sm p-4 sm:p-5 flex items-center gap-3" role="status">
+        <span className="sm-check-stamp shrink-0 w-12 h-12 rounded-2xl bg-white border-2 border-ink-900 flex items-center justify-center text-2xl" aria-hidden="true">
+          🎁
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-base sm:text-lg font-extrabold text-ink-900 leading-snug">Kelima langkah beres! Bonus {claimed.energy} Energy sudah masuk.</p>
+          <p className="text-xs font-semibold text-ink-600 mt-0.5">Pakai untuk minta insight atau bikin roadmap baru kapan saja.</p>
+        </div>
+        <button type="button" onClick={() => setClaimed(null)} className="shrink-0 p-2 rounded-full hover:bg-white/70 text-ink-600" aria-label="Tutup">
+          <X className="w-4 h-4" />
+        </button>
+      </section>
+    );
+  }
 
   if (!visible) return null;
 
@@ -115,6 +171,12 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
           <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-leaf-700">Mulai dari sini</p>
           <h2 className="font-display text-xl sm:text-2xl font-extrabold text-ink-900 leading-tight mt-0.5">Yuk, mulai!</h2>
           <p className="text-xs font-semibold text-ink-500 mt-1">Ikuti 5 langkah ini, satu per satu.</p>
+          {bonus && !bonus.claimed && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-marigold-100 border border-marigold-400 px-2.5 py-1 text-[11px] font-extrabold text-ink-900">
+              <Zap className="w-3.5 h-3.5 fill-marigold-400 text-marigold-600" aria-hidden="true" />
+              Tuntaskan kelimanya, dapat bonus {bonus.bonus} Energy
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <div className="w-28 h-2.5 rounded-full bg-paper-200 border border-ink-900/15 overflow-hidden">

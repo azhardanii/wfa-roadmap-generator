@@ -18,6 +18,7 @@ import ActivityLogView from './components/ActivityLogView';
 import SettingsView from './components/SettingsView';
 import AdminView from './components/AdminView';
 import AffiliateView from './components/AffiliateView';
+import CelebrationDialog from './components/CelebrationDialog';
 import { OPEN_PAGE_EVENT } from './services/accountApi';
 import { useRoadmapQueue } from './hooks/useRoadmapQueue';
 import { DioramaLoadingScene } from './components/StopMotionWidgets';
@@ -43,9 +44,9 @@ import {
 } from './services/library';
 import { logActivity, diffRoadmapProgress, diffRoadmapEdits, diffVisionEdits, logAppOpened } from './services/activity';
 import { generateRoadmapAI, refineStepWithAI } from './services/gemini';
-import { getPhaseInsight, getVisionInsight, getVisionRoadmapsInsight, summarizeRoadmapForAI } from './services/insights';
+import { getPhaseInsight, getVisionInsight, getVisionRoadmapsInsight, getRescheduleAI, summarizeRoadmapForAI } from './services/insights';
 import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals } from './services/visionRoadmap';
-import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe } from './services/timeframe';
+import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe, applyReschedule } from './services/timeframe';
 import { createEmptyVision, AREA_LABELS } from './services/visionImageGen';
 import { blobToBase64 } from './services/imageCompress';
 import { REMOTE_CHANGE_EVENT } from './services/cloudSync';
@@ -136,13 +137,14 @@ export default function App() {
   const [viewMode, setViewMode] = useState('dashboard'); // 'dashboard' | 'roadmap' | 'form' | 'vision' | 'vision-wizard' | 'calendar' | 'insights'
   const [isLoading, setIsLoading] = useState(false);
   const [generatingGoal, setGeneratingGoal] = useState('');
-  const [isRefining, setIsRefining] = useState(false);
+  const [isRefining, setIsRefining] = useState(null);
   const [apiError, setApiError] = useState('');
   const [formPrefill, setFormPrefill] = useState(null);
   const [insightRefreshKey, setInsightRefreshKey] = useState(0);
   const [roadmapFlow, setRoadmapFlow] = useState(null); // { boardId, goalIds|null, nonce }
   const [openFolderRequest, setOpenFolderRequest] = useState(null);
   const [activityKey, setActivityKey] = useState(0);
+  const [celebration, setCelebration] = useState(null);
 
   // Modals state
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -314,9 +316,35 @@ export default function App() {
     events.forEach((ev) => logActivity(ev.type, next.id, ev.meta));
     if (!opts.skipEditLog) diffRoadmapEdits(prev, next).forEach((ev) => logActivity(ev.type, next.id, ev.meta, { coalesce: ev.coalesce }));
 
-    if (prev?.id === next.id && nextDone > prevDone) {
+    if (!celebrateFrom(next, events) && prev?.id === next.id && nextDone > prevDone) {
       scheduleAutoFeedback('milestone', 1800);
     }
+  };
+
+  const celebrateFrom = (roadmap, events) => {
+    const steps = roadmap.steps || [];
+    const stepEvents = events.filter((e) => e.type === 'step_completed');
+    const finished = events.some((e) => e.type === 'roadmap_completed');
+    if (!finished && !stepEvents.length) return false;
+    const lastStepId = stepEvents.length ? stepEvents[stepEvents.length - 1].meta.stepId : steps[steps.length - 1]?.id;
+    const idx = Math.max(0, steps.findIndex((s) => s.id === lastStepId));
+    setCelebration({
+      kind: finished ? 'roadmap' : 'phase',
+      roadmapId: roadmap.id,
+      roadmapTitle: roadmap.title,
+      stepId: steps[idx]?.id || null,
+      stepTitle: steps[idx]?.title || '',
+      stepIndex: idx,
+      stepCount: steps.length,
+      nextStepTitle: steps.slice(idx + 1).find((s) => !isStepDone(s))?.title || '',
+      doneSteps: steps.filter(isStepDone).length,
+      taskCount: steps.flatMap((s) => s.tasks || []).length,
+      createdAt: roadmap.createdAt || null,
+      timeframe: roadmap.timeframe || null,
+      fromVision: Boolean(roadmap.sourceVisionId),
+      nonce: Date.now()
+    });
+    return true;
   };
 
   // Generate new roadmap from Form
@@ -350,7 +378,7 @@ export default function App() {
 
   // AI Refine Step (Pecah Lebih Detail, Sederhanakan, Tambah Tugas)
   const handleRefineStep = async (step, action) => {
-    setIsRefining(true);
+    setIsRefining({ stepId: step.id, action, error: '' });
     try {
       const current = activeRef.current;
       const updatedStep = await refineStepWithAI({
@@ -365,12 +393,11 @@ export default function App() {
           : s
       );
       handleUpdateRoadmap({ ...latest, steps: updatedSteps, updatedAt: new Date().toISOString() }, { skipEditLog: true });
-      logActivity('ai_refine_step', latest.id, { step: step.title, action: { detail: 'memecah', simplify: 'menyederhanakan', add: 'menambah tugas di' }[action] || action });
+      logActivity('ai_refine_step', latest.id, { step: step.title, action: { expand: 'memecah', simplify: 'menyederhanakan', add_tasks: 'menambah tugas di' }[action] || action });
+      setIsRefining(null);
     } catch (err) {
       console.error('Refine step error:', err);
-      alert('Gagal menyempurnakan langkah: ' + err.message);
-    } finally {
-      setIsRefining(false);
+      setIsRefining(err?.name === 'QuotaError' ? null : { stepId: step.id, action, error: err.message || 'Gagal menyesuaikan langkah.', done: true });
     }
   };
 
@@ -384,6 +411,46 @@ export default function App() {
     const steps = latest.steps.map((s) => (s.id === step.id ? { ...s, insights: [...(s.insights || []), record] } : s));
     handleUpdateRoadmap({ ...latest, steps, updatedAt: new Date().toISOString() }, { skipEditLog: true });
     logActivity('phase_insight', roadmap.id, { mood, stepId: step.id, step: step.title });
+  };
+
+  const handlePhaseInsightFor = async (roadmapId, stepId, { mood, note }) => {
+    if (activeRef.current?.id === roadmapId) {
+      const step = (activeRef.current.steps || []).find((s) => s.id === stepId);
+      if (!step) throw new Error('Fase tidak ditemukan.');
+      return handlePhaseInsight(step, { mood, note });
+    }
+    const doc = await getItem(roadmapId);
+    if (!doc) throw new Error('Roadmap tidak ditemukan.');
+    const { result, modelUsed } = await getPhaseInsight({ roadmap: doc, stepId, mood, note });
+    const fresh = (await getItem(roadmapId)) || doc;
+    const record = { id: makeId('ins'), createdAt: new Date().toISOString(), mood, note, result, modelUsed };
+    const steps = (fresh.steps || []).map((s) => (s.id === stepId ? { ...s, insights: [...(s.insights || []), record] } : s));
+    await persistDoc({ ...fresh, steps, updatedAt: new Date().toISOString() });
+    await refreshLibrary();
+    logActivity('phase_insight', roadmapId, { mood, stepId, step: steps.find((s) => s.id === stepId)?.title });
+  };
+
+  const handleReschedule = async () => {
+    const roadmap = activeRef.current;
+    if (!roadmap || roadmap.type === 'vision') return;
+    const { result, modelUsed } = await getRescheduleAI({ roadmap });
+    const latest = activeRef.current;
+    if (!latest || latest.id !== roadmap.id) return;
+    const applied = applyReschedule(latest, result);
+    const record = {
+      id: makeId('rsc'),
+      createdAt: new Date().toISOString(),
+      oldEnd: latest.timeframe?.end || null,
+      newEnd: applied.timeframe?.end || result.newEndDate,
+      evaluation: result.evaluation,
+      decision: result.decision,
+      tips: result.tips,
+      focus: result.steps.filter((s) => s.focus).map((s) => ({ stepId: s.id, focus: s.focus })),
+      modelUsed,
+      seen: false
+    };
+    handleUpdateRoadmap({ ...applied, reschedules: [...(latest.reschedules || []), record].slice(-5), updatedAt: new Date().toISOString() }, { skipEditLog: true });
+    logActivity('ai_reschedule', roadmap.id, { title: roadmap.title, range: formatTimeframe(applied.timeframe) });
   };
 
   // Request Delete Step with modal confirmation
@@ -580,6 +647,7 @@ export default function App() {
     const { roadmap: diffed, events } = diffRoadmapProgress(doc, updated);
     await persistDoc(ensureSchedule(diffed));
     events.forEach((ev) => logActivity(ev.type, roadmapId, ev.meta));
+    celebrateFrom(diffed, events);
     await refreshLibrary();
     if (isRoadmapComplete(doc) !== isRoadmapComplete(diffed)) await syncAllVisionGoals(roadmapId);
   };
@@ -845,6 +913,7 @@ export default function App() {
             isRefining={isRefining}
             onRequestDeleteStep={handleRequestDeleteStep}
             onRequestPhaseInsight={handlePhaseInsight}
+            onReschedule={handleReschedule}
             onSetTimeframe={handleSetTimeframe}
             sourceVision={
               activeItem.sourceVisionId ? librarySummaries.find((x) => x.id === activeItem.sourceVisionId) || null : null
@@ -902,6 +971,27 @@ export default function App() {
 
       {/* Crafting Overlay while Generating Roadmap */}
       {isLoading && <DioramaLoadingScene goal={generatingGoal} />}
+
+      {celebration && (
+        <CelebrationDialog
+          key={celebration.nonce}
+          celebration={celebration}
+          onRequestInsight={handlePhaseInsightFor}
+          onOpenRoadmap={async (id) => {
+            setCelebration(null);
+            if (activeRef.current?.id !== id || viewMode !== 'roadmap') await openItem(id);
+          }}
+          onNewRoadmap={() => {
+            setCelebration(null);
+            setFormPrefill(null);
+            setViewMode('form');
+          }}
+          onClose={() => {
+            setCelebration(null);
+            scheduleAutoFeedback('milestone', 1500);
+          }}
+        />
+      )}
 
       {/* Modals & Drawers */}
       {roadmapFlow && (

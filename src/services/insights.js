@@ -1,7 +1,7 @@
 // AI insight prompts (Gemini via /api/gemini): per-phase insight, vision board realism check,
 // and global activity summary. All responses are strict JSON parsed by parseJSONLoose.
 import { callAIProxy } from './aiClient';
-import { diffDays, describePace, computePace, formatDate, formatRange, formatTimeframe, todayYMD, toYMD } from './timeframe';
+import { addDays, diffDays, describePace, computePace, formatDate, formatRange, formatTimeframe, parseYMD, todayYMD, toYMD } from './timeframe';
 
 export const MOODS = [
   { id: 'sedih', emoji: '😢', label: 'Sedih' },
@@ -242,16 +242,25 @@ ${photoList ? '' : 'photoReadings berisi array kosong.'}`;
 
 // ---------------- Global insight ----------------
 
-export async function getGlobalInsight({ rangeLabel, aggregate, habits = null, recentLog = [] }) {
-  const prompt = `Kamu adalah analis produktivitas pribadi dan coach yang suportif.
-Buat ringkasan menyeluruh aktivitas user di aplikasi perencana roadmap & vision board pada rentang: ${rangeLabel}.
-Data di bawah adalah agregat statistik (bukan data mentah). Tarik pola yang berguna, jujur bila progres lambat, dan beri arah fokus berikutnya.
+export async function getGlobalInsight({ rangeLabel, aggregate, habits = null, recentLog = [], roadmapDetails = [] }) {
+  const today = todayYMD();
+  const prompt = `Kamu adalah analis produktivitas pribadi dan coach yang suportif, teliti, dan jujur.
+Ini ANALISIS MENDALAM berbayar (user membayar 10 Energy), jadi jawaban harus jauh lebih tajam dan lengkap daripada ringkasan biasa: setiap kesimpulan wajib berdasar angka atau fakta dari data, sebut nama roadmap dan fase secara spesifik, dan setiap saran harus bisa langsung dikerjakan.
+Analisis seluruh aktivitas user di aplikasi perencana roadmap & vision board pada rentang: ${rangeLabel}. Hari ini ${formatDate(today)}.
+Data di bawah adalah agregat statistik ditambah detail per roadmap. Tarik pola yang berguna, cari akar masalah bila progres lambat, evaluasi tiap roadmap, dan susun rencana 7 hari ke depan yang realistis sesuai jam dan hari aktif user.
 Setiap roadmap punya "pace" (status jadwal: lebih cepat, sesuai jadwal, tertinggal, lewat tenggat, selesai, atau tanpa jadwal), jangka waktu, target waktu (%) dan sisa hari. Pakai ini untuk menilai apakah user on-track, sebut roadmap yang tertinggal atau lewat tenggat secara spesifik, dan beri saran yang sesuai sisa waktunya.
 
 ${BASE_RULES}
 
 DATA AGREGAT (JSON):
 ${JSON.stringify(aggregate, null, 2)}
+${
+  roadmapDetails.length
+    ? `
+DETAIL PER ROADMAP (JSON, progres per fase, jadwal, perasaan dan catatan user):
+${JSON.stringify(roadmapDetails, null, 2)}`
+    : ''
+}
 ${
   habits && habits.totalActions
     ? `
@@ -276,6 +285,10 @@ Skema JSON:
   "stalledItems": [ { "title": "judul roadmap/vision yang macet", "suggestion": "cara menghidupkannya lagi" } ],
   "visionProgress": "komentar progres vision board (kosong jika tidak ada)",
   "nextFocus": ["fokus prioritas berikutnya", "..."],
+  "perRoadmap": [ { "title": "judul roadmap persis dari data", "verdict": "aman|perlu perhatian|kritis|selesai", "evidence": "1-2 kalimat bukti dari angka (progres, jadwal, hari tanpa aktivitas)", "nextAction": "1 aksi konkret berikutnya, sebut tugas atau fasenya" } ],
+  "rootCauses": ["akar masalah yang paling mungkin menghambat progres, dengan bukti dari data", "..."],
+  "weekPlan": [ { "day": "Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu", "focus": "tugas atau fase spesifik yang dikerjakan hari itu", "why": "alasan singkat, misalnya jam aktif atau tenggat" } ],
+  "celebrate": ["pencapaian kecil yang layak dirayakan, spesifik", "..."],
   "habits": {
     "rhythm": "1-2 kalimat ritme pemakaian (jam & hari paling aktif, konsistensi) dengan angka dari data",
     "patterns": ["pola kebiasaan objektif + angka pendukung", "..."],
@@ -284,9 +297,9 @@ Skema JSON:
     "experiments": ["eksperimen kecil yang bisa dicoba minggu ini, sesuai jam/hari aktif user", "..."]
   }
 }
-highlights 2-4, patterns 2-4, nextFocus 3 poin. habits.patterns 2-4, risks 1-3, experiments 2-3. Jika data log aktivitas tidak ada, isi habits dengan string/array kosong.`;
+highlights 3-5, patterns 3-5, nextFocus 3 poin. perRoadmap berisi SEMUA roadmap di DETAIL PER ROADMAP (urut dari yang paling butuh perhatian). rootCauses 2-3, weekPlan 5-7 hari mulai besok, celebrate 1-3. habits.patterns 2-4, risks 1-3, experiments 2-3. Jika data log aktivitas tidak ada, isi habits dengan string/array kosong. Jika tidak ada roadmap, isi perRoadmap dan weekPlan dengan array kosong.`;
 
-  const { result, modelUsed } = await callAI({ action: 'global_insight', prompt, temperature: 0.5 });
+  const { result, modelUsed } = await callAI({ action: 'global_insight', prompt, temperature: 0.45 });
   return {
     result: {
       headline: asText(result.headline),
@@ -299,6 +312,14 @@ highlights 2-4, patterns 2-4, nextFocus 3 poin. habits.patterns 2-4, risks 1-3, 
       ),
       visionProgress: asText(result.visionProgress),
       nextFocus: asArray(result.nextFocus).map(asText),
+      perRoadmap: asArray(result.perRoadmap)
+        .map((r) => ({ title: asText(r.title), verdict: asText(r.verdict), evidence: asText(r.evidence), nextAction: asText(r.nextAction) }))
+        .filter((r) => r.title),
+      rootCauses: asArray(result.rootCauses).map(asText),
+      weekPlan: asArray(result.weekPlan)
+        .map((d) => ({ day: asText(d.day), focus: asText(d.focus), why: asText(d.why) }))
+        .filter((d) => d.focus),
+      celebrate: asArray(result.celebrate).map(asText),
       habits: {
         rhythm: asText(result.habits?.rhythm),
         patterns: asArray(result.habits?.patterns).map(asText),
@@ -412,6 +433,74 @@ perRoadmap wajib berisi SEMUA roadmap di data, urut dari yang paling butuh perha
       ),
       priorities: asArray(result.priorities).map(asText),
       evaluatedAt: today
+    },
+    modelUsed
+  };
+}
+
+export async function getRescheduleAI({ roadmap }) {
+  const today = todayYMD();
+  const steps = roadmap.steps || [];
+  const pending = steps.filter((s) => (s.tasks || []).some((t) => !t.completed));
+  if (!pending.length) throw new Error('Semua fase sudah selesai, jadwal tidak perlu disusun ulang.');
+  const tf = roadmap.timeframe;
+  const notes = steps.flatMap((s) => (s.insights || []).map((i) => `- ${s.title}: ${moodById(i.mood)?.label || i.mood}${i.note ? `, "${i.note.slice(0, 160)}"` : ''}`)).slice(-4);
+  const phases = steps
+    .map((s, i) => {
+      const t = s.tasks || [];
+      const left = t.filter((x) => !x.completed);
+      return `${i + 1}. [id: ${s.id}] "${s.title}" ${t.length - left.length}/${t.length} tugas selesai${s.plannedEnd ? `, jadwal ${formatRange(s.plannedStart, s.plannedEnd)}` : ''}${left.length ? `\n   Sisa tugas: ${left.map((x) => x.text).join('; ')}` : ' (SELESAI)'}`;
+    })
+    .join('\n');
+
+  const prompt = `Kamu adalah perencana jadwal pribadi yang realistis dan suportif.
+User tertinggal dari jadwal roadmap-nya. Evaluasi kenapa, lalu susun ulang jadwal fase yang BELUM selesai mulai hari ini supaya realistis dan tetap memotivasi.
+
+${BASE_RULES}
+
+Tujuan: ${roadmap.goal || roadmap.title}
+Garis finish: ${roadmap.finishLine || '-'}
+Hari ini: ${today} (${formatDate(today)})
+Jangka waktu sekarang: ${tf?.start || '-'} sampai ${tf?.end || '-'}
+${describePace(roadmap, today)}
+
+FASE:
+${phases}
+${notes.length ? `\nPerasaan dan catatan user di fase sebelumnya:\n${notes.join('\n')}` : ''}
+
+Pilih salah satu keputusan:
+- "perpanjang": geser tanggal selesai ke belakang secukupnya (jangan berlebihan) kalau sisa tugas tidak masuk akal dikerjakan sampai tanggal selesai sekarang.
+- "padatkan": tanggal selesai tetap, durasi fase yang tersisa dibagi ulang dan beri saran memangkas atau menggabung tugas.
+Tanggal selesai baru minimal ${today} dan formatnya YYYY-MM-DD.
+
+Skema JSON:
+{
+  "evaluation": "2-3 kalimat jujur kenapa jadwal tertinggal, berdasarkan angka di atas",
+  "decision": "perpanjang|padatkan",
+  "newEndDate": "YYYY-MM-DD",
+  "steps": [ { "id": "id fase persis dari data, hanya fase yang belum selesai", "durationDays": 7, "focus": "1 kalimat fokus fase ini di jadwal baru" } ],
+  "tips": ["saran praktis supaya jadwal baru terkejar", "..."]
+}
+steps wajib berisi semua fase yang belum selesai sesuai urutan. tips 2-3 poin.`;
+
+  const { result, modelUsed } = await callAI({ action: 'reschedule', prompt, temperature: 0.3 });
+  const ids = new Set(pending.map((s) => s.id));
+  const planSteps = asArray(result.steps)
+    .map((s) => ({ id: asText(s.id), durationDays: Math.max(1, Math.round(Number(s.durationDays) || 0)), focus: asText(s.focus) }))
+    .filter((s) => ids.has(s.id));
+  const minEnd = addDays(today, Math.max(0, pending.length - 1));
+  const rawEnd = asText(result.newEndDate);
+  let newEnd = parseYMD(rawEnd) ? rawEnd : tf?.end || minEnd;
+  if (diffDays(minEnd, newEnd) < 0) newEnd = minEnd;
+  const maxEnd = addDays(today, 730);
+  if (diffDays(newEnd, maxEnd) < 0) newEnd = maxEnd;
+  return {
+    result: {
+      evaluation: asText(result.evaluation),
+      decision: result.decision === 'padatkan' ? 'padatkan' : 'perpanjang',
+      newEndDate: newEnd,
+      steps: planSteps,
+      tips: asArray(result.tips).map(asText)
     },
     modelUsed
   };

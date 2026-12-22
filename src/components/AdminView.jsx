@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock, Users, Handshake, TicketPercent } from 'lucide-react';
+import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock, Users, Handshake, TicketPercent, LineChart } from 'lucide-react';
 import AdminAffiliates from './AdminAffiliates';
 import AdminVouchers from './AdminVouchers';
+import AdminStats from './AdminStats';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './AccountMenu';
 import DeleteConfirmModal from './DeleteConfirmModal';
@@ -356,7 +357,8 @@ export default function AdminView({ onBack }) {
         {[
           { id: 'users', label: 'Pengguna', icon: Users },
           { id: 'affiliates', label: 'Afiliasi', icon: Handshake, count: alertCount },
-          { id: 'vouchers', label: 'Voucher', icon: TicketPercent }
+          { id: 'vouchers', label: 'Voucher', icon: TicketPercent },
+          { id: 'stats', label: 'Statistik', icon: LineChart }
         ].map((t) => (
           <button
             key={t.id}
@@ -378,6 +380,7 @@ export default function AdminView({ onBack }) {
 
       {tab === 'affiliates' && <AdminAffiliates />}
       {tab === 'vouchers' && <AdminVouchers />}
+      {tab === 'stats' && <AdminStats />}
       {tab === 'users' && (
       <>
       <AddUserForm onAdded={(u) => setUsers((list) => [u, ...(list || [])])} />

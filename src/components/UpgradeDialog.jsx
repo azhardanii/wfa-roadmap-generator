@@ -6,6 +6,7 @@ import { getBillingOptions, getPaymentMethods, createCreditCheckout, getCreditOr
 const COST_LABELS = {
   roadmap: 'Generate roadmap',
   vision_roadmaps_insight: 'Evaluasi roadmap vision',
+  reschedule: 'Susun ulang jadwal',
   global_insight: 'Insight keseluruhan',
   vision_insight: 'Cek realistis vision',
   phase_insight: 'Insight fase',
@@ -320,6 +321,11 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
               </div>
             </div>
             {detail.error && <p className="text-sm font-semibold text-ink-600 mt-3 leading-relaxed">{detail.error}</p>}
+            {detail.code && (
+              <p className="mt-2 rounded-2xl bg-leaf-100/70 px-3 py-2 text-xs font-bold text-leaf-700 leading-relaxed">
+                Tanpa Energy pun, semua yang lain tetap jalan: centang tugas, edit roadmap, kalender, dan vision board.
+              </p>
+            )}
 
             {dailyHit ? null : loadError ? (
               <p className="mt-4 text-sm font-semibold text-coral-600">{loadError}</p>
@@ -469,6 +475,9 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                 )}
               </>
             )}
+            <button type="button" onClick={onClose} className="mt-3 w-full rounded-full py-2.5 text-sm font-extrabold text-ink-600 hover:bg-paper-200 hover:text-ink-900">
+              Nanti saja
+            </button>
           </>
         )}
         </div>

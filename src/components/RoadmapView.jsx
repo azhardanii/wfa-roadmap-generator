@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import StepCard from './StepCard';
 import RoadmapCanvasMap from './RoadmapCanvasMap';
 import { ProgressTerrainGauge } from './StopMotionWidgets';
-import confetti from 'canvas-confetti';
 import { 
   Image as ImageIcon, 
   Copy, 
@@ -24,6 +23,7 @@ import {
 } from 'lucide-react';
 import { formatRoadmapAsMarkdown } from '../services/exportImage';
 import TimeframePicker from './TimeframePicker';
+import RescheduleOffer from './RescheduleOffer';
 import { PaceBadge } from './VisionRoadmapsInsightPanel';
 import { computePace, formatRange, formatTimeframe, isValidTimeframe, resolveTimeframe, scheduleSteps } from '../services/timeframe';
 
@@ -36,6 +36,7 @@ export default function RoadmapView({
   isRefining,
   onRequestDeleteStep,
   onRequestPhaseInsight,
+  onReschedule,
   onSetTimeframe,
   sourceVision = null,
   onOpenVision
@@ -76,18 +77,6 @@ export default function RoadmapView({
   // Determine the current focus step (first step with incomplete tasks)
   const firstIncompleteStep = steps.find(s => (s.tasks || []).some(t => !t.completed));
   const currentFocusStepId = firstIncompleteStep?.id || steps[steps.length - 1]?.id || null;
-
-  // Trigger celebration confetti on 100% completion
-  useEffect(() => {
-    if (progressPercentage === 100 && totalTasks > 0) {
-      confetti({
-        particleCount: 90,
-        spread: 75,
-        origin: { y: 0.6 },
-        colors: ['#2A7058', '#5FA88E', '#C2DFD2', '#FFD166']
-      });
-    }
-  }, [progressPercentage, totalTasks]);
 
   // Update step
   const handleUpdateStep = (stepId, updatedStep) => {
@@ -520,6 +509,12 @@ export default function RoadmapView({
           </div>
         </div>
       </div>
+
+      {onReschedule && (
+        <div className="mb-6 empty:hidden">
+          <RescheduleOffer key={roadmap.id} roadmap={roadmap} pace={pace} onReschedule={onReschedule} onUpdateRoadmap={onUpdateRoadmap} />
+        </div>
+      )}
 
       {/* VIEW SWITCHER & QUICK CONTROLS BAR */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6 bg-paper-50 p-2.5 sm:p-3 rounded-3xl border-2 border-ink-900 shadow-sheet">

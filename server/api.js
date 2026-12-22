@@ -36,6 +36,7 @@ import {
   handleAdminDeleteVoucher,
   handleAdminVoucherClaims
 } from './vouchers.js';
+import { onboardingClaimed, affiliateBrief, handleClaimOnboarding, handleAdminStats } from './growth.js';
 
 const MAX_PROMPT_CHARS = 60000;
 
@@ -59,6 +60,10 @@ async function handleMe(request, env) {
   // Unpaid in-app orders may have been paid while the app was closed.
   const paid = await reconcileUser(admin, env, user.id).catch((err) => console.warn('[billing]', err?.message || err));
   const credits = await creditSummary(admin, paid ? { ...user, ...(await freshBalance(admin, user.id)) } : user);
+  const [claimed, affiliate] = await Promise.all([
+    onboardingClaimed(admin, user.id).catch(() => false),
+    affiliateBrief(admin, user.id).catch(() => null)
+  ]);
   return json({
     user: {
       email: user.email,
@@ -68,8 +73,10 @@ async function handleMe(request, env) {
       aiContext: user.ai_context || ''
     },
     ...(user.role === 'admin' ? { adminAlerts: await adminAlerts(admin) } : {}),
-    credits,
-    costs: ACTION_COSTS
+    credits: { ...credits, lowBalance: CREDITS.lowBalance },
+    costs: ACTION_COSTS,
+    onboarding: { bonus: CREDITS.onboardingBonus, claimed },
+    affiliate
   });
 }
 
@@ -162,6 +169,8 @@ export async function handleApi(request, env) {
     if (adminUser && adminUser[2] && request.method === 'GET') return json(await handleAdminUserLedger(request, env, adminUser[1]));
     if (adminUser && !adminUser[2] && request.method === 'PATCH') return json(await handleAdminUpdateUser(request, env, adminUser[1], await readJson(request)));
     if (adminUser && !adminUser[2] && request.method === 'DELETE') return json(await handleAdminDeleteUser(request, env, adminUser[1]));
+    if (pathname === '/api/me/onboarding-bonus' && request.method === 'POST') return json(await handleClaimOnboarding(request, env));
+    if (pathname === '/api/admin/stats' && request.method === 'GET') return json(await handleAdminStats(request, env));
     if (pathname === '/api/me/referral' && request.method === 'POST') return json(await handleAttachReferral(request, env, await readJson(request)));
     if (pathname === '/api/vouchers/claim' && request.method === 'POST') return json(await handleClaimVoucher(request, env, await readJson(request)));
     if (pathname === '/api/affiliate' && request.method === 'GET') return json(await handleMyAffiliate(request, env));

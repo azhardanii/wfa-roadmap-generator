@@ -17,14 +17,20 @@ import {
   Activity,
   Clock,
   AlertTriangle,
-  FlaskConical
+  FlaskConical,
+  ListChecks,
+  CalendarCheck,
+  PartyPopper,
+  Search
 } from 'lucide-react';
 import { RANGE_PRESETS, resolveRange, rangeLabel, buildAggregate } from '../services/analytics';
-import { getGlobalInsight, MOODS } from '../services/insights';
+import { getGlobalInsight, summarizeRoadmapForAI, MOODS } from '../services/insights';
 import { listItems } from '../services/library';
 import { getAllActivity, computeHabitStats, recentActivityLines, logActivity } from '../services/activity';
 import { dbGet, dbPut, STORES } from '../services/db';
 import { InsightSection, InsightList, ScoreBadge, formatInsightDate } from './InsightBlocks';
+import EnergyCost from './EnergyCost';
+import AiWorking from './AiWorking';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -85,6 +91,13 @@ function MoodStrip({ moodCount }) {
   );
 }
 
+const VERDICT_TONE = {
+  aman: 'bg-leaf-100 text-leaf-700',
+  selesai: 'bg-leaf-100 text-leaf-700',
+  'perlu perhatian': 'bg-marigold-100 text-ink-900',
+  kritis: 'bg-coral-100 text-coral-600'
+};
+
 export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
   const [preset, setPreset] = useState('month');
   const [custom, setCustom] = useState({ start: '', end: todayISO() });
@@ -132,7 +145,12 @@ export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
         const t = new Date(a.at).getTime();
         return t >= range.start.getTime() && t <= range.end.getTime();
       });
-      const { result, modelUsed } = await getGlobalInsight({ rangeLabel: label, aggregate: payload, habits, recentLog: recentActivityLines(inRange, 40) });
+      const roadmapDetails = data.items
+        .filter((it) => it.type !== 'vision' && !it.isLegacyStub)
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .slice(0, 10)
+        .map((it) => summarizeRoadmapForAI(it));
+      const { result, modelUsed } = await getGlobalInsight({ rangeLabel: label, aggregate: payload, habits, recentLog: recentActivityLines(inRange, 40), roadmapDetails });
       logActivity('global_insight', null, { range: label });
       const rec = { key: cacheKey, createdAt: new Date().toISOString(), rangeLabel: label, result, modelUsed };
       await dbPut(STORES.INSIGHT_CACHE, rec);
@@ -223,9 +241,9 @@ export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
           <div className="rounded-3xl bg-pine-950 text-white border-2 border-ink-900 shadow-pop p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-display text-lg font-extrabold">Ringkasan AI</p>
-                <p className="text-xs text-leaf-200 font-medium">
-                  {ai ? `Dibuat ${formatInsightDate(ai.createdAt)}` : 'AI membaca statistik di atas lalu merangkum pola & fokus berikutnya.'}
+                <p className="font-display text-lg font-extrabold">Analisis mendalam</p>
+                <p className="text-xs text-leaf-200 font-medium max-w-md">
+                  {ai ? `Dibuat ${formatInsightDate(ai.createdAt)}` : 'ARA membaca semua roadmap, vision board, dan kebiasaanmu, lalu menilai tiap roadmap dan menyusun rencana 7 hari ke depan.'}
                 </p>
               </div>
               <button
@@ -235,11 +253,20 @@ export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
                 className="sm-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold disabled:opacity-40"
               >
                 {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : ai ? <RefreshCw className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-                {aiLoading ? 'Merangkum...' : ai ? 'Perbarui' : 'Buat Ringkasan AI'}
+                {aiLoading ? 'Menganalisis...' : ai ? 'Perbarui' : 'Buat Analisis Mendalam'}
+                <EnergyCost action="global_insight" />
               </button>
             </div>
             {!aggregate.hasData && <p className="text-xs text-leaf-200 mt-3">Belum ada aktivitas di rentang ini. Coba rentang lain atau Lifetime.</p>}
             {error && <p className="text-xs font-bold text-coral-300 mt-3">{error}</p>}
+            {aiLoading && (
+              <AiWorking
+                tone="dark"
+                className="mt-3"
+                title="ARA sedang menganalisis seluruh perjalananmu..."
+                hints={['Membaca semua roadmap dan vision board', 'Mencari pola dari kebiasaanmu', 'Mengevaluasi tiap roadmap', 'Menyusun rencana 7 hari ke depan']}
+              />
+            )}
           </div>
 
           {r && (
@@ -248,6 +275,52 @@ export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
                 <ScoreBadge score={r.score} label="Skor" />
                 <p className="font-display text-base sm:text-lg font-extrabold text-ink-900 leading-snug">{r.headline}</p>
               </div>
+              {r.celebrate?.length > 0 && (
+                <InsightSection icon={PartyPopper} title="Layak dirayakan" tone="leaf"><InsightList items={r.celebrate} marker="★" /></InsightSection>
+              )}
+              {r.perRoadmap?.length > 0 && (
+                <div className="rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4 space-y-2.5">
+                  <h3 className="font-display text-base font-extrabold text-ink-900 flex items-center gap-2">
+                    <ListChecks className="w-4 h-4 text-leaf-700" aria-hidden="true" /> Penilaian tiap roadmap
+                  </h3>
+                  <ul className="grid gap-2 md:grid-cols-2">
+                    {r.perRoadmap.map((p, i) => (
+                      <li key={i} className="rounded-2xl bg-white border-2 border-ink-900/10 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-extrabold text-ink-900 leading-snug">{p.title}</p>
+                          {p.verdict && (
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${VERDICT_TONE[p.verdict] || 'bg-paper-200 text-ink-700'}`}>{p.verdict}</span>
+                          )}
+                        </div>
+                        {p.evidence && <p className="text-xs font-semibold text-ink-600 mt-1 leading-relaxed">{p.evidence}</p>}
+                        {p.nextAction && (
+                          <p className="text-xs font-bold text-ink-800 mt-1.5">
+                            <span className="text-leaf-700">Langkah berikutnya:</span> {p.nextAction}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {r.rootCauses?.length > 0 && (
+                <InsightSection icon={Search} title="Yang paling menghambat" tone="coral"><InsightList items={r.rootCauses} /></InsightSection>
+              )}
+              {r.weekPlan?.length > 0 && (
+                <InsightSection icon={CalendarCheck} title="Rencana 7 hari ke depan" tone="lake">
+                  <ol className="space-y-1.5">
+                    {r.weekPlan.map((d, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className="shrink-0 w-14 font-extrabold text-ink-900">{d.day}</span>
+                        <span>
+                          <b>{d.focus}</b>
+                          {d.why ? <span className="text-ink-600">. {d.why}</span> : null}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </InsightSection>
+              )}
               <div className="grid md:grid-cols-2 gap-2.5">
                 {r.highlights.length > 0 && (
                   <InsightSection icon={Star} title="Sorotan" tone="leaf"><InsightList items={r.highlights} marker="★" /></InsightSection>

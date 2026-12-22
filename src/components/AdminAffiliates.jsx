@@ -453,6 +453,11 @@ export default function AdminAffiliates() {
                   </p>
                   <p className="text-xs font-semibold text-ink-600 break-all">{a.email}</p>
                   {a.note && <p className="mt-1 text-xs font-semibold text-ink-700">"{a.note}"</p>}
+                  {a.payout?.accountNumber && (
+                    <p className="mt-1 text-xs font-semibold text-ink-700 break-all">
+                      Rekening: {a.payout.method} {a.payout.accountNumber} a.n. {a.payout.accountName}
+                    </p>
+                  )}
                   <p className="text-[11px] font-semibold text-ink-500">Daftar {formatDateTime(a.createdAt)}</p>
                 </div>
                 <div className="flex gap-2">

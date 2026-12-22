@@ -34,6 +34,8 @@ import {
 } from '../services/visionOps';
 import VisionPhoto from './VisionPhoto';
 import { VisionInsightResult } from './VisionInsightPanel';
+import EnergyCost from './EnergyCost';
+import AiWorking from './AiWorking';
 
 const STEPS = [
   { id: 'areas', title: 'Mulai dari area hidupmu', hint: 'Pilih bagian hidup yang ingin kamu tumbuhkan tahun ini.' },
@@ -437,7 +439,8 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                   className="sm-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-pine-900 text-white text-xs font-extrabold disabled:opacity-40"
                 >
                   {insightLoading === currentArea.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-marigold-300" />}
-                  Cek Realistis
+                  {insightLoading === currentArea.key ? 'Menilai...' : 'Cek Realistis'}
+                  <EnergyCost action="vision_insight" tone="dark" />
                 </button>
                 {areaIdx < selectedAreas.length - 1 && (
                   <button type="button" onClick={() => switchArea(areaIdx + 1)} className="text-xs font-extrabold text-leaf-700 inline-flex items-center gap-1">
@@ -445,6 +448,9 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                   </button>
                 )}
               </div>
+              {insightLoading === currentArea.key && (
+                <AiWorking compact title="ARA sedang menilai impian di area ini..." hints={['Membaca impianmu', 'Menimbang mana yang realistis', 'Menyusun saran']} />
+              )}
               {insightError && <p className="text-[11px] font-bold text-coral-600">{insightError}</p>}
               {rec && (
                 <div className="rounded-2xl bg-paper-50 border-2 border-marigold-400/60 p-3 sm-enter">

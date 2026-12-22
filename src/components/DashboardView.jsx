@@ -38,6 +38,8 @@ import { PaceBadge } from './VisionRoadmapsInsightPanel';
 import { JOB_STATUS } from '../services/roadmapQueue';
 import OrbVisual from './OrbVisual';
 import GettingStarted from './GettingStarted';
+import NextStepCard from './NextStepCard';
+import AffiliateInviteCard from './AffiliateInviteCard';
 
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -476,6 +478,15 @@ export default function DashboardView({
         </div>
       </section>
 
+      <NextStepCard
+        items={items}
+        events={data.events}
+        today={today}
+        preferRoadmapId={lastRoadmap?.id}
+        onToggleTask={onToggleTask}
+        onOpenItem={onOpenItem}
+      />
+
       {/* STATS */}
       <div className="rounded-[28px] bg-white/80 ring-1 ring-ink-900/[0.06] shadow-[0_12px_32px_-18px_rgba(16,36,29,0.28)] grid grid-cols-2 lg:grid-cols-4 divide-ink-900/[0.06] [&>*:nth-child(odd)]:border-r lg:[&>*]:border-r lg:[&>*:last-child]:border-r-0 [&>*:nth-child(-n+2)]:border-b lg:[&>*]:border-b-0 [&>*]:border-ink-900/[0.06]">
         <StatTile
@@ -742,6 +753,8 @@ export default function DashboardView({
           )}
         </SectionCard>
       </div>
+
+      <AffiliateInviteCard />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import OrbVisual from './OrbVisual';
 import TimeframePicker from './TimeframePicker';
+import EnergyCost from './EnergyCost';
 import { presetFromLegacyLabel, resolveTimeframe } from '../services/timeframe';
 import {
   Sparkles,
-  ArrowRight,
   Layers,
   Clock,
   AlertCircle,
@@ -553,7 +553,7 @@ export default function RoadmapForm({
               <>
                 <Sparkles className="w-4 h-4 text-ink-900 shrink-0" />
                 <span className="whitespace-nowrap">Buat Rencana</span>
-                <ArrowRight className="w-4 h-4 ml-0.5 shrink-0" />
+                <EnergyCost action="roadmap" />
               </>
             )}
           </button>

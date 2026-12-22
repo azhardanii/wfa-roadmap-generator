@@ -16,6 +16,7 @@ export const openPage = (page) => window.dispatchEvent(new CustomEvent(OPEN_PAGE
 const ACTION_LABELS = {
   roadmap: 'Membuat roadmap',
   vision_roadmaps_insight: 'Evaluasi roadmap vision',
+  reschedule: 'Susun ulang jadwal',
   global_insight: 'Insight keseluruhan',
   vision_insight: 'Cek realistis vision',
   phase_insight: 'Insight fase',
@@ -36,6 +37,8 @@ export function describeLedger(entry) {
       return `Dikembalikan: ${ACTION_LABELS[entry.action] || 'bantuan AI gagal'}`;
     case 'admin':
       return entry.delta > 0 ? 'Tambahan dari admin' : 'Penyesuaian dari admin';
+    case 'onboarding':
+      return 'Bonus menyelesaikan panduan awal';
     case 'voucher':
       return entry.code ? `Voucher ${entry.code}` : 'Voucher Energy';
     default:
@@ -51,9 +54,12 @@ export function formatDateTime(iso) {
 export const claimVoucher = (code) => apiRequest('/api/vouchers/claim', { method: 'POST', body: { code } });
 
 export const getMyAffiliate = () => apiRequest('/api/affiliate');
-export const applyAffiliate = (code, note) => apiRequest('/api/affiliate', { method: 'POST', body: { code, note } });
+export const applyAffiliate = (form) => apiRequest('/api/affiliate', { method: 'POST', body: form });
 export const saveAffiliatePayout = (payout) => apiRequest('/api/affiliate/payout', { method: 'PUT', body: payout });
 export const requestWithdrawal = (amount) => apiRequest('/api/affiliate/withdrawals', { method: 'POST', body: { amount } });
+
+export const claimOnboardingBonus = () => apiRequest('/api/me/onboarding-bonus', { method: 'POST' });
+export const adminStats = (days = 30) => apiRequest(`/api/admin/stats?days=${days}`);
 
 export const adminListAffiliates = () => apiRequest('/api/admin/affiliates');
 export const adminSaveAffiliateSettings = (settings) => apiRequest('/api/admin/affiliates/settings', { method: 'PUT', body: settings });
