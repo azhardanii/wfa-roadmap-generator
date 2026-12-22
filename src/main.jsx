@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { isAuthConfigured, initSupabase } from './services/supabase';
 import { selectDatabaseForUser } from './services/db';
 import { startSync } from './services/cloudSync';
+import { captureReferralFromUrl } from './services/accountApi';
 import './index.css';
 
 function Splash({ message }) {
@@ -44,6 +45,8 @@ function AuthGate() {
 
   return <SyncedApp key={session.user.id} userId={session.user.id} />;
 }
+
+captureReferralFromUrl();
 
 initSupabase().finally(() => {
   ReactDOM.createRoot(document.getElementById('root')).render(

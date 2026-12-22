@@ -15,6 +15,27 @@ import {
   handleAdminUserLedger,
   handleAdminDeleteUser
 } from './users.js';
+import {
+  handleMyAffiliate,
+  handleAffiliateApply,
+  handleAffiliatePayout,
+  handleAffiliateWithdraw,
+  handleAttachReferral,
+  handleAdminAffiliates,
+  handleAdminAffiliateSettings,
+  handleAdminUpdateAffiliate,
+  handleAdminUpdateWithdrawal,
+  handleAdminAffiliateReferrals,
+  adminAlerts
+} from './affiliates.js';
+import {
+  handleClaimVoucher,
+  handleAdminVouchers,
+  handleAdminCreateVoucher,
+  handleAdminUpdateVoucher,
+  handleAdminDeleteVoucher,
+  handleAdminVoucherClaims
+} from './vouchers.js';
 
 const MAX_PROMPT_CHARS = 60000;
 
@@ -46,6 +67,7 @@ async function handleMe(request, env) {
       role: user.role || 'member',
       aiContext: user.ai_context || ''
     },
+    ...(user.role === 'admin' ? { adminAlerts: await adminAlerts(admin) } : {}),
     credits,
     costs: ACTION_COSTS
   });
@@ -140,6 +162,25 @@ export async function handleApi(request, env) {
     if (adminUser && adminUser[2] && request.method === 'GET') return json(await handleAdminUserLedger(request, env, adminUser[1]));
     if (adminUser && !adminUser[2] && request.method === 'PATCH') return json(await handleAdminUpdateUser(request, env, adminUser[1], await readJson(request)));
     if (adminUser && !adminUser[2] && request.method === 'DELETE') return json(await handleAdminDeleteUser(request, env, adminUser[1]));
+    if (pathname === '/api/me/referral' && request.method === 'POST') return json(await handleAttachReferral(request, env, await readJson(request)));
+    if (pathname === '/api/vouchers/claim' && request.method === 'POST') return json(await handleClaimVoucher(request, env, await readJson(request)));
+    if (pathname === '/api/affiliate' && request.method === 'GET') return json(await handleMyAffiliate(request, env));
+    if (pathname === '/api/affiliate' && request.method === 'POST') return json(await handleAffiliateApply(request, env, await readJson(request)));
+    if (pathname === '/api/affiliate/payout' && request.method === 'PUT') return json(await handleAffiliatePayout(request, env, await readJson(request)));
+    if (pathname === '/api/affiliate/withdrawals' && request.method === 'POST') return json(await handleAffiliateWithdraw(request, env, await readJson(request)));
+    if (pathname === '/api/admin/affiliates' && request.method === 'GET') return json(await handleAdminAffiliates(request, env));
+    if (pathname === '/api/admin/affiliates/settings' && request.method === 'PUT') return json(await handleAdminAffiliateSettings(request, env, await readJson(request)));
+    const adminAff = pathname.match(/^\/api\/admin\/affiliates\/([0-9a-f-]{36})(\/referrals)?$/i);
+    if (adminAff && adminAff[2] && request.method === 'GET') return json(await handleAdminAffiliateReferrals(request, env, adminAff[1]));
+    if (adminAff && !adminAff[2] && request.method === 'PATCH') return json(await handleAdminUpdateAffiliate(request, env, adminAff[1], await readJson(request)));
+    const adminWd = pathname.match(/^\/api\/admin\/withdrawals\/([0-9a-f-]{36})$/i);
+    if (adminWd && request.method === 'PATCH') return json(await handleAdminUpdateWithdrawal(request, env, adminWd[1], await readJson(request)));
+    if (pathname === '/api/admin/vouchers' && request.method === 'GET') return json(await handleAdminVouchers(request, env));
+    if (pathname === '/api/admin/vouchers' && request.method === 'POST') return json(await handleAdminCreateVoucher(request, env, await readJson(request)));
+    const adminVoucher = pathname.match(/^\/api\/admin\/vouchers\/([0-9a-f-]{36})(\/claims)?$/i);
+    if (adminVoucher && adminVoucher[2] && request.method === 'GET') return json(await handleAdminVoucherClaims(request, env, adminVoucher[1]));
+    if (adminVoucher && !adminVoucher[2] && request.method === 'PATCH') return json(await handleAdminUpdateVoucher(request, env, adminVoucher[1], await readJson(request)));
+    if (adminVoucher && !adminVoucher[2] && request.method === 'DELETE') return json(await handleAdminDeleteVoucher(request, env, adminVoucher[1]));
     if (pathname === '/api/gemini' && request.method === 'POST') return await handleAi(request, env);
     if (pathname === '/api/webhooks/lynk' && request.method === 'POST') return json(await handleLynkWebhook(request, env));
     if (pathname === '/api/billing/options' && request.method === 'GET') return json(await handleBillingOptions(request, env));

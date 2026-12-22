@@ -102,3 +102,11 @@ export function creditsForAmount(amount) {
   if (pack) return pack.credits;
   return Math.max(0, Math.floor(rupiah / CREDIT_PRICING.pricePerCredit));
 }
+
+export function creditItemsAmount(items, env) {
+  return (Array.isArray(items) ? items : []).reduce((sum, item) => {
+    if (creditsForOrder([item], env) <= 0) return sum;
+    const qty = Math.max(1, Number(item?.qty) || 1);
+    return sum + Math.max(0, Math.floor((Number(item?.price) || 0) * qty));
+  }, 0);
+}

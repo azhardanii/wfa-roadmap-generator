@@ -3,7 +3,7 @@ import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX, ROLES } from './accountRules.js'
 
 const IMAGE_BUCKET = 'user-images';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USER_COLUMNS = 'id,email,full_name,avatar_url,role,credit_balance,created_at,last_login_at,auth_user_id';
+const USER_COLUMNS = 'id,email,full_name,avatar_url,role,credit_balance,created_at,last_login_at,auth_user_id,referred_by';
 
 function ledgerEntry(row, { withActor = false } = {}) {
   return {
@@ -14,6 +14,7 @@ function ledgerEntry(row, { withActor = false } = {}) {
     note: row.note || null,
     balanceAfter: row.balance_after,
     createdAt: row.created_at,
+    ...(row.reason === 'voucher' ? { code: row.ref || null } : {}),
     ...(withActor && row.reason === 'admin' ? { by: row.ref || null } : {})
   };
 }
@@ -28,11 +29,12 @@ function publicUser(row) {
     balance: row.credit_balance ?? 0,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at || null,
-    linked: Boolean(row.auth_user_id)
+    linked: Boolean(row.auth_user_id),
+    referredBy: row.referred_by || null
   };
 }
 
-async function currentUser(request, env) {
+export async function currentUser(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
   const user = await ensureAppUser(admin, identity);
@@ -87,7 +89,7 @@ export async function handleDeleteMe(request, env, body) {
   return { deleted: true };
 }
 
-async function requireAdmin(request, env) {
+export async function requireAdmin(request, env) {
   const ctx = await currentUser(request, env);
   if (ctx.user.role !== 'admin') throw new HttpError(403, 'Halaman ini khusus admin.');
   return ctx;
@@ -102,9 +104,19 @@ async function findUser(admin, id) {
 
 export async function handleAdminUsers(request, env) {
   const { admin } = await requireAdmin(request, env);
-  const { data, error } = await admin.select('app_users', [], USER_COLUMNS, { order: 'created_at.desc', limit: 2000 });
+  const [{ data, error }, { data: affs }] = await Promise.all([
+    admin.select('app_users', [], USER_COLUMNS, { order: 'created_at.desc', limit: 2000 }),
+    admin.select('affiliates', [], 'user_id,code,status')
+  ]);
   if (error) throw new HttpError(500, `Gagal membaca pengguna: ${error.message}`);
-  return { users: (data || []).map(publicUser) };
+  const codes = new Map((affs || []).map((a) => [a.user_id, a]));
+  return {
+    users: (data || []).map((row) => {
+      const u = publicUser(row);
+      const own = codes.get(row.id);
+      return { ...u, referrerCode: codes.get(row.referred_by)?.code || null, affiliateStatus: own?.status || null };
+    })
+  };
 }
 
 export async function handleAdminAddUser(request, env, body) {

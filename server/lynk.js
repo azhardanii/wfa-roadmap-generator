@@ -4,7 +4,8 @@
 // Signature v1 (deprecated, used only when v2 headers are absent):
 //   hex SHA-256 of grandTotal + refId + message_id + merchant key.
 import { getAdmin, HttpError, grantWelcome } from './account.js';
-import { creditsForOrder } from './plans.js';
+import { creditsForOrder, creditItemsAmount } from './plans.js';
+import { recordCommission } from './affiliates.js';
 import { fulfillOrder } from './billing.js';
 import { getOrder } from './lynkApi.js';
 
@@ -132,6 +133,7 @@ export async function handleLynkWebhook(request, env) {
     const { data: newBalance, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: credits, p_reason: 'purchase', p_ref: `lynk:${refId}` });
     if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
     balance = newBalance;
+    await recordCommission(admin, userId, `lynk:${refId}`, creditItemsAmount(items, env));
   } else {
     console.warn('[lynk] Produk tidak dikenali, kredit 0. Atur LYNK_CREDIT_PACKS. Judul:', titles.join(' | '));
   }

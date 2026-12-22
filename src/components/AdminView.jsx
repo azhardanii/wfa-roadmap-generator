@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock } from 'lucide-react';
+import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock, Users, Handshake, TicketPercent } from 'lucide-react';
+import AdminAffiliates from './AdminAffiliates';
+import AdminVouchers from './AdminVouchers';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './AccountMenu';
 import DeleteConfirmModal from './DeleteConfirmModal';
@@ -203,7 +205,11 @@ function UserRow({ u, isMe, onEnergy, onRole, onDelete, busy }) {
           {isMe && <span className="ml-1.5 text-[11px] font-bold text-ink-500">(kamu)</span>}
         </p>
         <p className="text-xs font-semibold text-ink-600 truncate">{u.email}</p>
-        <p className="text-[11px] font-semibold text-ink-500 mt-0.5">{u.linked ? `Terakhir masuk ${formatDateTime(u.lastLoginAt) || '-'}` : 'Belum pernah masuk'}</p>
+        <p className="text-[11px] font-semibold text-ink-500 mt-0.5">
+          {u.linked ? `Terakhir masuk ${formatDateTime(u.lastLoginAt) || '-'}` : 'Belum pernah masuk'}
+          {u.referrerCode && <span className="ml-1.5 rounded bg-leaf-100 px-1.5 py-0.5 font-bold text-leaf-700">via {u.referrerCode}</span>}
+          {u.affiliateStatus === 'approved' && <span className="ml-1.5 rounded bg-marigold-100 px-1.5 py-0.5 font-bold text-ink-900">Afiliator</span>}
+        </p>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
         <button
@@ -253,6 +259,9 @@ export default function AdminView({ onBack }) {
   const [rowBusy, setRowBusy] = useState('');
   const [rowError, setRowError] = useState('');
   const isAdmin = me?.role === 'admin';
+  const alerts = account?.adminAlerts || { affiliates: 0, withdrawals: 0 };
+  const alertCount = alerts.affiliates + alerts.withdrawals;
+  const [tab, setTab] = useState(() => (alertCount > 0 ? 'affiliates' : 'users'));
 
   const load = useCallback(() => {
     setError('');
@@ -265,7 +274,7 @@ export default function AdminView({ onBack }) {
     if (isAdmin) load();
   }, [isAdmin, load]);
 
-  const replace = (next) => setUsers((list) => list.map((x) => (x.id === next.id ? next : x)));
+  const replace = (next) => setUsers((list) => list.map((x) => (x.id === next.id ? { ...x, ...next } : x)));
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -334,14 +343,43 @@ export default function AdminView({ onBack }) {
             <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-leaf-200">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" /> Admin
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold mt-1">Kelola pengguna</h1>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold mt-1">Halaman admin</h1>
             <p className="text-sm font-semibold text-paper-100/80 mt-1">
               {users ? `${users.length.toLocaleString('id-ID')} pengguna · ${adminCount} admin` : 'Memuat daftar pengguna...'}
+              {alertCount > 0 && ` · ${[alerts.withdrawals && `${alerts.withdrawals} penarikan menunggu`, alerts.affiliates && `${alerts.affiliates} pendaftar afiliasi`].filter(Boolean).join(', ')}`}
             </p>
           </div>
         </div>
       </section>
 
+      <div className="flex gap-1 rounded-full bg-paper-200 p-1 w-fit max-w-full overflow-x-auto" role="tablist" aria-label="Bagian admin">
+        {[
+          { id: 'users', label: 'Pengguna', icon: Users },
+          { id: 'affiliates', label: 'Afiliasi', icon: Handshake, count: alertCount },
+          { id: 'vouchers', label: 'Voucher', icon: TicketPercent }
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-extrabold ${tab === t.id ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'}`}
+          >
+            <t.icon className="w-4 h-4" aria-hidden="true" /> {t.label}
+            {t.count > 0 && (
+              <span className="rounded-full bg-coral-600 px-1.5 text-[11px] font-extrabold text-white" aria-label={`${t.count} perlu ditindak`}>
+                {t.count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'affiliates' && <AdminAffiliates />}
+      {tab === 'vouchers' && <AdminVouchers />}
+      {tab === 'users' && (
+      <>
       <AddUserForm onAdded={(u) => setUsers((list) => [u, ...(list || [])])} />
 
       <section aria-labelledby="users-title" className="space-y-3">
@@ -402,6 +440,8 @@ export default function AdminView({ onBack }) {
           </ul>
         )}
       </section>
+      </>
+      )}
 
       {energyFor && (
         <EnergyDialog

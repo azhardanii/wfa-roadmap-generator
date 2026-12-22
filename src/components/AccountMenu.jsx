@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, BatteryCharging, Cloud, CloudOff, Loader2, AlertTriangle, Settings, ShieldCheck } from 'lucide-react';
+import { LogOut, BatteryCharging, Cloud, CloudOff, Loader2, AlertTriangle, Settings, ShieldCheck, Handshake } from 'lucide-react';
 import { openPage } from '../services/accountApi';
 import { useAuth } from '../context/AuthContext';
 import { signOut } from '../services/supabase';
@@ -55,6 +55,8 @@ export default function AccountMenu() {
   const syncUi = SYNC_UI[sync.state] || SYNC_UI.idle;
   const SyncIcon = syncUi.icon;
   const showDot = sync.state === 'offline' || sync.state === 'error';
+  const alerts = account?.user?.role === 'admin' ? account?.adminAlerts : null;
+  const alertCount = alerts ? (alerts.affiliates || 0) + (alerts.withdrawals || 0) : 0;
 
   return (
     <div className="relative flex items-center gap-1.5" ref={ref}>
@@ -76,9 +78,15 @@ export default function AccountMenu() {
         aria-haspopup="menu"
         className="sm-press-soft relative rounded-full ring-2 ring-transparent hover:ring-marigold-300 transition-shadow"
         title={`Akun · ${syncUi.label}`}
+        aria-label={alertCount ? `Menu akun, ${alertCount} hal admin perlu ditindak` : 'Menu akun'}
       >
         <Avatar src={avatar} name={name} />
-        {showDot && <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-paper-50 ${sync.state === 'error' ? 'bg-coral-500' : 'bg-marigold-400'}`} />}
+        {alertCount > 0 && (
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-coral-600 border-2 border-paper-50 text-[10px] leading-[14px] font-extrabold text-white text-center" aria-hidden="true">
+            {alertCount > 9 ? '9+' : alertCount}
+          </span>
+        )}
+        {showDot &&<span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-paper-50 ${sync.state === 'error' ? 'bg-coral-500' : 'bg-marigold-400'}`} />}
       </button>
 
       {open && (
@@ -131,6 +139,17 @@ export default function AccountMenu() {
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" /> Pengaturan akun
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              openPage('affiliate');
+            }}
+            className="mt-1.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full hover:bg-paper-200 text-ink-700 text-xs font-extrabold"
+          >
+            <Handshake className="w-3.5 h-3.5" aria-hidden="true" /> Afiliasi
+          </button>
           {account?.user?.role === 'admin' && (
             <button
               type="button"
@@ -142,6 +161,7 @@ export default function AccountMenu() {
               className="mt-1.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full hover:bg-paper-200 text-ink-700 text-xs font-extrabold"
             >
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Halaman admin
+              {alertCount > 0 && <span className="rounded-full bg-coral-600 px-1.5 text-[10px] font-extrabold text-white">{alertCount}</span>}
             </button>
           )}
           <button

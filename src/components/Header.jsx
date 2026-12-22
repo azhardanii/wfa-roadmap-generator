@@ -10,7 +10,7 @@ export const NAV_TABS = [
   { id: 'insights', label: 'Insight', icon: BarChart3, match: ['insights', 'activity'] }
 ];
 
-const PAGES_WITHOUT_TAB = ['settings', 'admin'];
+const PAGES_WITHOUT_TAB = ['settings', 'admin', 'affiliate'];
 const activeTabId = (viewMode) =>
   PAGES_WITHOUT_TAB.includes(viewMode) ? null : NAV_TABS.find((t) => t.match.includes(viewMode))?.id || 'dashboard';
 

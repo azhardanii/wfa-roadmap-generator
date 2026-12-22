@@ -5,6 +5,7 @@
 import { HttpError, getAdmin, verifyUser, ensureAppUser } from './account.js';
 import { CREDIT_PRICING, quoteCredits } from './plans.js';
 import { createCheckout, getCheckout, getOrder, listPaymentMethods } from './lynkApi.js';
+import { recordCommission } from './affiliates.js';
 
 const OPEN = new Set(['CREATING', 'PROCESSING', 'PENDING']);
 // Lynk.id allows 60 reads a minute per key, shared by every buyer: check each order at most this often.
@@ -72,6 +73,7 @@ export async function fulfillOrder(admin, row) {
     p_ref: `lynk:${row.order_id}`
   });
   if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
+  await recordCommission(admin, row.user_id, `lynk:${row.order_id}`, row.price).catch((err) => console.warn('[affiliate]', err?.message || err));
   if (row.status === 'PAID') return { ...row, balance_after: row.balance_after ?? balance };
   return patch(admin, row, { status: 'PAID', paid_at: nowIso(), balance_after: balance, error_code: null, error_message: null });
 }

@@ -74,6 +74,21 @@ Angka kredit dan biaya per aksi ada di `server/plans.js`.
 - Email akun yang dihapus dicatat di `deleted_accounts`, jadi masuk lagi dengan email yang sama tidak mendapat bonus akun baru lagi.
 - Pengguna baru mulai kosong, tanpa roadmap contoh.
 
+## Afiliasi
+
+- Pengguna daftar di `/afiliasi` (menu akun > Afiliasi) dengan kode pilihannya. Admin menyetujui di halaman admin, tab Afiliasi.
+- Link afiliasi: `https://<domain>/?aff=KODE`. Kodenya disimpan di browser lalu diikat ke akun saat orang itu masuk, sekali saja, dan hanya kalau akun itu belum pernah isi ulang Energy. Afiliator tidak bisa memakai link sendiri.
+- Komisi dihitung dari nominal paket (tanpa biaya Lynk.id), setiap kali orang yang diajak isi ulang. Seseorang dihitung sebagai "orang yang diajak" sekali, pada isi ulang pertamanya.
+- Tingkat default: 10%, 15% mulai 50 orang, 20% mulai 100, 25% mulai 200. Default dan minimal penarikan diubah di tab Afiliasi; komisi tiap afiliator bisa diatur sendiri. Perubahan berlaku untuk isi ulang berikutnya.
+- Penarikan: afiliator mengisi rekening atau e-wallet lalu mengajukan jumlah. Admin melihat permintaan di tab Afiliasi (ada angka merah di avatar dan menu akun), mentransfer manual, lalu menandai "Sudah ditransfer" atau menolak dengan alasan.
+- Notifikasi Telegram (opsional): isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` di variabel Worker. Buat bot lewat @BotFather, kirim pesan ke bot itu (atau masukkan ke grup admin), lalu ambil `chat.id` dari `https://api.telegram.org/bot<token>/getUpdates`.
+
+## Voucher Energy
+
+- Admin membuat voucher di halaman admin, tab Voucher: kode, Energy per klaim, batas jumlah pemakai (opsional), dan tanggal berakhir (opsional, sampai 23.59 WIB).
+- Pengguna memakai kode di `/pengaturan`. Satu email hanya bisa memakai voucher yang sama sekali, termasuk setelah hapus akun lalu daftar lagi.
+- Voucher yang sudah dipakai tidak bisa dihapus, cukup dinonaktifkan.
+
 ## Data di cloud
 
 Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan sebagian pengaturan tersimpan di Supabase per akun. Perubahan langsung tampil (disimpan dulu di browser), lalu dikirim ke cloud di belakang layar dan diulang sampai berhasil, termasuk setelah refresh atau offline. Perubahan dari perangkat lain masuk lewat Supabase Realtime. Data lama di browser ikut terunggah otomatis saat pertama kali login.
@@ -89,7 +104,7 @@ Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan seb
 5. Supabase > Authentication > URL Configuration: Site URL = domain produksi; Redirect URLs = domain produksi dan `http://localhost:5173`.
 6. Lynk.id: buat produk digital "bayar sesukamu" (harga minimum <= Rp10.000, nomor HP tidak wajib), aktifkan checkout API, isi `block_id`-nya ke `LYNK_CREDIT_BLOCK_ID`. Settings > Integrations > Webhook: URL `https://<domain>/api/webhooks/lynk`, simpan, salin Merchant Key ke `LYNK_MERCHANT_KEY`.
 7. Cloudflare (Workers & Pages > project > Settings):
-   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_API_KEY` (secret), `LYNK_CREDIT_BLOCK_ID`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS` (opsional), plus kunci Gemini.
+   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_API_KEY` (secret), `LYNK_CREDIT_BLOCK_ID`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS` (opsional), `TELEGRAM_BOT_TOKEN` (secret, opsional), `TELEGRAM_CHAT_ID` (opsional), plus kunci Gemini.
 
 ### Beli kredit di dalam app
 

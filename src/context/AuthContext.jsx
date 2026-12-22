@@ -1,9 +1,11 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase, getAccessToken } from '../services/supabase';
+import { submitStoredReferral } from '../services/accountApi';
 import { ACCOUNT_EVENT, QUOTA_EVENT } from '../services/aiClient';
 import UpgradeDialog from '../components/UpgradeDialog';
 
 const AuthContext = createContext(null);
+const ADMIN_REFRESH_MS = 60000;
 
 /**
  * Holds the Google session (Supabase) and the account summary from /api/me:
@@ -16,6 +18,7 @@ export function AuthProvider({ children }) {
   const [account, setAccount] = useState(null);
   const [accountError, setAccountError] = useState('');
   const [quota, setQuota] = useState(null);
+  const lastRefresh = useRef(0);
 
   useEffect(() => {
     if (!supabase) {
@@ -40,6 +43,8 @@ export function AuthProvider({ children }) {
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       setAccount(data);
       setAccountError('');
+      lastRefresh.current = Date.now();
+      submitStoredReferral();
     } catch (err) {
       setAccountError(err?.message || 'Gagal memuat akun.');
     }
@@ -50,6 +55,20 @@ export function AuthProvider({ children }) {
     if (userId) refreshAccount();
     else setAccount(null);
   }, [userId, refreshAccount]);
+
+  const isAdmin = account?.user?.role === 'admin';
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    const tick = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefresh.current > ADMIN_REFRESH_MS) refreshAccount();
+    };
+    const timer = setInterval(tick, ADMIN_REFRESH_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [isAdmin, refreshAccount]);
 
   // Credits reported by every AI response keep the header up to date without refetching.
   useEffect(() => {

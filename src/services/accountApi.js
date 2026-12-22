@@ -36,6 +36,8 @@ export function describeLedger(entry) {
       return `Dikembalikan: ${ACTION_LABELS[entry.action] || 'bantuan AI gagal'}`;
     case 'admin':
       return entry.delta > 0 ? 'Tambahan dari admin' : 'Penyesuaian dari admin';
+    case 'voucher':
+      return entry.code ? `Voucher ${entry.code}` : 'Voucher Energy';
     default:
       return 'Penyesuaian';
   }
@@ -44,4 +46,66 @@ export function describeLedger(entry) {
 export function formatDateTime(iso) {
   if (!iso) return '';
   return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export const claimVoucher = (code) => apiRequest('/api/vouchers/claim', { method: 'POST', body: { code } });
+
+export const getMyAffiliate = () => apiRequest('/api/affiliate');
+export const applyAffiliate = (code, note) => apiRequest('/api/affiliate', { method: 'POST', body: { code, note } });
+export const saveAffiliatePayout = (payout) => apiRequest('/api/affiliate/payout', { method: 'PUT', body: payout });
+export const requestWithdrawal = (amount) => apiRequest('/api/affiliate/withdrawals', { method: 'POST', body: { amount } });
+
+export const adminListAffiliates = () => apiRequest('/api/admin/affiliates');
+export const adminSaveAffiliateSettings = (settings) => apiRequest('/api/admin/affiliates/settings', { method: 'PUT', body: settings });
+export const adminUpdateAffiliate = (userId, patch) => apiRequest(`/api/admin/affiliates/${userId}`, { method: 'PATCH', body: patch });
+export const adminAffiliateReferrals = (userId) => apiRequest(`/api/admin/affiliates/${userId}/referrals`);
+export const adminProcessWithdrawal = (id, patch) => apiRequest(`/api/admin/withdrawals/${id}`, { method: 'PATCH', body: patch });
+
+export const adminListVouchers = () => apiRequest('/api/admin/vouchers');
+export const adminCreateVoucher = (voucher) => apiRequest('/api/admin/vouchers', { method: 'POST', body: voucher });
+export const adminSetVoucherActive = (id, active) => apiRequest(`/api/admin/vouchers/${id}`, { method: 'PATCH', body: { active } });
+export const adminDeleteVoucher = (id) => apiRequest(`/api/admin/vouchers/${id}`, { method: 'DELETE' });
+export const adminVoucherClaims = (id) => apiRequest(`/api/admin/vouchers/${id}/claims`);
+
+const REF_KEY = 'ara_ref_code';
+const REF_RE = /^[A-Za-z0-9]{4,20}$/;
+
+export function captureReferralFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('aff');
+    if (!code) return;
+    if (REF_RE.test(code)) localStorage.setItem(REF_KEY, code.toUpperCase());
+    url.searchParams.delete('aff');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    return;
+  }
+}
+
+export async function submitStoredReferral() {
+  let code = null;
+  try {
+    code = localStorage.getItem(REF_KEY);
+  } catch {
+    return;
+  }
+  if (!code) return;
+  try {
+    await apiRequest('/api/me/referral', { method: 'POST', body: { code } });
+    localStorage.removeItem(REF_KEY);
+  } catch (err) {
+    if (err?.status && err.status < 500) localStorage.removeItem(REF_KEY);
+  }
+}
+
+export const affiliateLink = (code) => `${window.location.origin}/?aff=${encodeURIComponent(code)}`;
+
+export const formatRupiah = (n) => `Rp${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
+
+export const formatRate = (n) => `${Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
+
+export function formatDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }

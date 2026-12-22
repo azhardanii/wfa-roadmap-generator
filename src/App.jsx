@@ -17,6 +17,7 @@ import LibraryListView from './components/LibraryListView';
 import ActivityLogView from './components/ActivityLogView';
 import SettingsView from './components/SettingsView';
 import AdminView from './components/AdminView';
+import AffiliateView from './components/AffiliateView';
 import { OPEN_PAGE_EVENT } from './services/accountApi';
 import { useRoadmapQueue } from './hooks/useRoadmapQueue';
 import { DioramaLoadingScene } from './components/StopMotionWidgets';
@@ -52,7 +53,7 @@ import { makeId } from './services/db';
 
 const FEEDBACK_META_KEY = 'jalur_feedback_meta';
 const LEGACY_DEMO_ID = 'demo-sehat-90-hari';
-const PAGE_PATHS = { admin: '/admin', settings: '/pengaturan' };
+const PAGE_PATHS = { admin: '/admin', settings: '/pengaturan', affiliate: '/afiliasi' };
 const viewFromPath = (path) => Object.keys(PAGE_PATHS).find((k) => PAGE_PATHS[k] === path) || 'dashboard';
 const FEEDBACK_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days between dismissed auto-prompts
 const MAX_INSIGHT_PHOTOS = 4;
@@ -777,6 +778,8 @@ export default function App() {
           />
         ) : viewMode === 'settings' ? (
           <SettingsView />
+        ) : viewMode === 'affiliate' ? (
+          <AffiliateView />
         ) : viewMode === 'admin' ? (
           <AdminView onBack={() => navigate('dashboard')} />
         ) : viewMode === 'insights' ? (
