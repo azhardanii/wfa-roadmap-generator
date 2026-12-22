@@ -383,7 +383,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                     <p className="text-sm font-extrabold text-ink-800">
                       {selected === 'custom' && !quote?.valid ? (
                         <span className="text-[11px] text-coral-600">
-                          {pricing.custom.min}–{pricing.custom.max.toLocaleString('id-ID')}, kelipatan {pricing.custom.step}
+                          Min. {formatRupiah(pricing.custom.min * pricing.pricePerCredit)}, kelipatan {pricing.custom.step} kredit
                         </span>
                       ) : (
                         formatRupiah((Number(custom) || 0) * pricing.pricePerCredit)

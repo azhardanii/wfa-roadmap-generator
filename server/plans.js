@@ -66,6 +66,8 @@ export function usageWindow(now = new Date()) {
  * LYNK_CREDIT_PACKS: JSON list matched case-insensitively against product titles,
  *   e.g. [{"match":"Paket Starter","credits":50},{"match":"Paket Pro","credits":200}]
  * Otherwise a number followed by "kredit" in the title is used ("100 Kredit Ara" -> 100).
+ * Otherwise a product named like the Ara credit product ("Top Up Credit ARA App")
+ *   adds credits from its price (creditsForAmount).
  * Quantity multiplies the credits. Returns 0 when nothing matches.
  */
 export function creditsForOrder(items, env) {
@@ -80,12 +82,28 @@ export function creditsForOrder(items, env) {
     const title = String(item?.title || '');
     const qty = Math.max(1, Number(item?.qty) || 1);
     const rule = (Array.isArray(rules) ? rules : []).find((r) => r?.match && title.toLowerCase().includes(String(r.match).toLowerCase()));
-    let credits = rule ? Number(rule.credits) || 0 : 0;
-    if (!rule) {
-      const m = title.match(/(\d[\d.]*)\s*kredit/i);
-      credits = m ? Number(m[1].replace(/\./g, '')) : 0;
+    if (rule) {
+      total += (Number(rule.credits) || 0) * qty;
+      continue;
     }
-    total += credits * qty;
+    const m = title.match(/(\d[\d.]*)\s*kredit/i);
+    if (m) {
+      total += Number(m[1].replace(/\./g, '')) * qty;
+      continue;
+    }
+    // The Ara credit product bought straight from its lynk.id page
+    // ("Top Up Credit ARA App"): the credits follow the amount paid for it.
+    if (ARA_CREDIT_TITLE.test(title)) total += creditsForAmount((Number(item?.price) || 0) * qty);
   }
   return total;
+}
+
+const ARA_CREDIT_TITLE = /\b(credits?|kredit)\b.*\bara\b|\bara\b.*\b(credits?|kredit)\b/i;
+
+/** Credits for a rupiah amount paid outside the app: a pack's exact price gets the pack, otherwise Rp100 per credit. */
+export function creditsForAmount(amount) {
+  const rupiah = Math.floor(Number(amount) || 0);
+  const pack = CREDIT_PRICING.packs.find((p) => p.price === rupiah);
+  if (pack) return pack.credits;
+  return Math.max(0, Math.floor(rupiah / CREDIT_PRICING.pricePerCredit));
 }

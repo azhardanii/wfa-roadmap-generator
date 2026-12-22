@@ -88,4 +88,4 @@ Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan seb
 
 Paket dan harga ada di `server/plans.js` (`CREDIT_PRICING`): 100 kredit Rp10.000, 500 kredit Rp45.000, 1.000 kredit Rp90.000, atau jumlah sendiri (Rp100 per kredit). Server membuat order lewat `POST /v1/checkouts` ke satu produk "bayar sesukamu" dengan `bid_price` = harga paket, lalu app menampilkan QRIS / nomor VA / tombol e-wallet. Kredit ditambahkan sekali per order, dari webhook `payment.received` (signature v2) atau dari cek status order saat app menunggu atau dibuka lagi.
 
-`LYNK_CREDIT_PACKS` (opsional) hanya untuk produk lain yang dibeli langsung di halaman Lynk.id: mencocokkan judul produk, contoh `[{"match":"Paket Hemat","credits":150}]`.
+Kalau produk kredit Ara (judulnya memuat "Credit"/"Kredit" dan "Ara") dibeli langsung di halaman Lynk.id, kreditnya mengikuti nominal: harga paket persis dapat kredit paketnya, selain itu Rp100 per kredit. `LYNK_CREDIT_PACKS` (opsional) hanya untuk produk lain yang dibeli langsung di halaman Lynk.id: mencocokkan judul produk, contoh `[{"match":"Paket Hemat","credits":150}]`.
