@@ -36,13 +36,13 @@ export const CREDIT_PRICING = {
 export function quoteCredits({ packId, credits }) {
   if (packId && packId !== 'custom') {
     const pack = CREDIT_PRICING.packs.find((p) => p.id === packId);
-    if (!pack) throw new Error('Paket kredit tidak dikenal.');
+    if (!pack) throw new Error('Paket Energy tidak dikenal.');
     return { pack: pack.id, credits: pack.credits, price: pack.price };
   }
   const n = Math.floor(Number(credits));
   const { min, max, step } = CREDIT_PRICING.custom;
-  if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Jumlah kredit harus ${min} sampai ${max}.`);
-  if (n % step) throw new Error(`Jumlah kredit harus kelipatan ${step}.`);
+  if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Jumlah Energy harus ${min} sampai ${max}.`);
+  if (n % step) throw new Error(`Jumlah Energy harus kelipatan ${step}.`);
   return { pack: 'custom', credits: n, price: n * CREDIT_PRICING.pricePerCredit };
 }
 
@@ -84,7 +84,7 @@ export function creditsForOrder(items, env) {
       total += (Number(rule.credits) || 0) * qty;
       continue;
     }
-    const m = title.match(/(\d[\d.]*)\s*kredit/i);
+    const m = title.match(/(\d[\d.]*)\s*(kredit|energy|energi)\b/i);
     if (m) {
       total += Number(m[1].replace(/\./g, '')) * qty;
       continue;
@@ -94,7 +94,7 @@ export function creditsForOrder(items, env) {
   return total;
 }
 
-const ARA_CREDIT_TITLE = /\b(credits?|kredit)\b.*\bara\b|\bara\b.*\b(credits?|kredit)\b/i;
+const ARA_CREDIT_TITLE = /\b(credits?|kredit|energy|energi)\b.*\bara\b|\bara\b.*\b(credits?|kredit|energy|energi)\b/i;
 
 export function creditsForAmount(amount) {
   const rupiah = Math.floor(Number(amount) || 0);

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, Coins, Cloud, CloudOff, Loader2, AlertTriangle } from 'lucide-react';
+import { LogOut, BatteryCharging, Cloud, CloudOff, Loader2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { signOut } from '../services/supabase';
 import { onSyncStatus } from '../services/cloudSync';
@@ -62,9 +62,10 @@ export default function AccountMenu() {
           type="button"
           onClick={openUpgrade}
           className="sm-press-soft hidden sm:inline-flex items-center gap-1 h-9 px-3 rounded-full bg-marigold-100 hover:bg-marigold-200 text-xs font-extrabold text-ink-900"
-          title="Saldo kredit AI. Klik untuk isi ulang."
+          title="Saldo Energy. Klik untuk isi ulang."
+          aria-label={`Saldo Energy ${balance}. Isi ulang`}
         >
-          <Coins className="w-3.5 h-3.5 text-marigold-700" /> {balance}
+          <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" /> {balance}
         </button>
       )}
       <button
@@ -91,14 +92,14 @@ export default function AccountMenu() {
 
           <div className="mt-3 rounded-2xl bg-paper-100/80 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-ink-700">Saldo kredit AI</span>
+              <span className="text-xs font-bold text-ink-700">Saldo Energy</span>
               <span className="inline-flex items-center gap-1 text-sm font-extrabold text-ink-900">
-                <Coins className="w-4 h-4 text-marigold-700" />
+                <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" />
                 {typeof balance === 'number' ? balance : '–'}
               </span>
             </div>
             {typeof balance !== 'number' && <p className="text-[11px] font-semibold text-ink-500 mt-1.5">{accountError || 'Memuat saldo...'}</p>}
-            <p className="text-[10px] font-semibold text-ink-500 mt-1.5">Ara gratis selamanya. Kredit hanya untuk AI.</p>
+            <p className="text-[10px] font-semibold text-ink-500 mt-1.5">Ara gratis selamanya. Energy hanya terpakai saat kamu memakai bantuan AI.</p>
           </div>
 
           <p className={`mt-2.5 flex items-center gap-1.5 text-[11px] font-bold ${syncUi.tone}`}>
@@ -116,7 +117,7 @@ export default function AccountMenu() {
             }}
             className="sm-press mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-ink-900 text-white text-xs font-extrabold"
           >
-            <Coins className="w-3.5 h-3.5 text-marigold-300" /> Isi ulang kredit
+            <BatteryCharging className="w-4 h-4 text-marigold-300" aria-hidden="true" /> Isi ulang Energy
           </button>
           <button
             type="button"

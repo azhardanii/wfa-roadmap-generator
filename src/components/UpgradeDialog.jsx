@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Coins, Copy, Check, ExternalLink, Loader2, RefreshCw, ArrowLeft, Clock, AlertTriangle } from 'lucide-react';
+import { X, Coins, BatteryCharging, Copy, Check, ExternalLink, Loader2, RefreshCw, ArrowLeft, Clock, AlertTriangle, Pencil } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { getBillingOptions, getPaymentMethods, createCreditCheckout, getCreditOrder, formatRupiah, newIntentId } from '../services/billing';
 
@@ -12,6 +12,9 @@ const COST_LABELS = {
   refine_step: 'Bantu AI per langkah'
 };
 const POLL_MS = 4000;
+const WIDE_METHODS = new Set(['SQ', 'FT']);
+const METHOD_RANK = { SQ: 0, FT: 2 };
+const sortMethods = (items) => [...items].sort((a, b) => (METHOD_RANK[a.code] ?? 1) - (METHOD_RANK[b.code] ?? 1));
 const OPEN = new Set(['CREATING', 'PROCESSING', 'PENDING']);
 
 function useCountdown(iso) {
@@ -81,7 +84,7 @@ function PayView({ order, method, onBack, onCheck, checking }) {
       </button>
       <div className="mt-3 text-center">
         <p className="text-xs font-bold text-ink-500">
-          {order.credits.toLocaleString('id-ID')} kredit · {method?.name || order.method}
+          {order.credits.toLocaleString('id-ID')} Energy · {method?.name || order.method}
         </p>
         <p className="font-display text-3xl font-extrabold text-ink-900 mt-0.5">{formatRupiah(total)}</p>
         {countdown && (
@@ -137,7 +140,7 @@ function PayView({ order, method, onBack, onCheck, checking }) {
 
       <div className="mt-4 rounded-2xl bg-leaf-100/70 px-3 py-2.5 flex items-center gap-2 text-xs font-bold text-leaf-700">
         <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-        Menunggu pembayaran. Kredit masuk otomatis begitu terbayar, jendela ini boleh ditutup.
+        Menunggu pembayaran. Energy masuk otomatis begitu terbayar, jendela ini boleh ditutup.
       </div>
       <button
         type="button"
@@ -282,19 +285,20 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
   return (
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="topup-title">
       <button type="button" className="absolute inset-0 bg-ink-900/45 backdrop-blur-[2px]" aria-label="Tutup" onClick={onClose} />
-      <div className="relative w-full max-w-lg rounded-[28px] bg-paper-50 shadow-[0_24px_60px_-20px_rgba(8,28,21,0.6)] p-5 sm:p-6 sm-live-pop max-h-[92vh] overflow-y-auto">
-        <button type="button" onClick={onClose} className="absolute right-3 top-3 p-1.5 rounded-full hover:bg-paper-200 text-ink-500" aria-label="Tutup">
+      <div className="relative w-full max-w-lg flex flex-col max-h-[92vh] overflow-hidden rounded-[28px] bg-paper-50 shadow-[0_24px_60px_-20px_rgba(8,28,21,0.6)] sm-live-pop">
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 z-10 p-1.5 rounded-full bg-paper-50/90 hover:bg-paper-200 text-ink-500" aria-label="Tutup">
           <X className="w-4 h-4" />
         </button>
+        <div className="scroll-inset min-h-0 overflow-y-auto overscroll-contain my-2 mr-1.5 py-3 pl-5 pr-3.5 sm:py-4 sm:pl-6 sm:pr-[18px]">
 
         {paid ? (
           <div className="text-center py-4">
             <span className="w-14 h-14 mx-auto rounded-full bg-leaf-100 flex items-center justify-center text-3xl">🎉</span>
             <h2 id="topup-title" className="font-display text-2xl font-extrabold text-ink-900 mt-3">
-              +{order.credits.toLocaleString('id-ID')} kredit masuk
+              +{order.credits.toLocaleString('id-ID')} Energy masuk
             </h2>
             <p className="text-sm font-semibold text-ink-600 mt-1">
-              Saldomu sekarang <span className="font-extrabold text-ink-900">{(order.balance ?? balance).toLocaleString('id-ID')} kredit</span>. Terima kasih!
+              Saldomu sekarang <span className="font-extrabold text-ink-900">{(order.balance ?? balance).toLocaleString('id-ID')} Energy</span>. Terima kasih!
             </p>
             <button type="button" onClick={onClose} className="sm-press mt-5 px-6 py-2.5 rounded-full bg-ink-900 text-white text-sm font-extrabold">
               Lanjut pakai Ara
@@ -303,13 +307,15 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
         ) : (
           <>
             <div className="flex items-center gap-3 pr-8">
-              <span className="w-11 h-11 shrink-0 rounded-full bg-marigold-200 flex items-center justify-center text-xl">{dailyHit ? '⏳' : '🪙'}</span>
+              <span className="w-11 h-11 shrink-0 rounded-full bg-marigold-200 text-marigold-700 flex items-center justify-center text-xl">
+                {dailyHit ? '⏳' : <BatteryCharging className="w-6 h-6" aria-hidden="true" />}
+              </span>
               <div className="min-w-0">
                 <h2 id="topup-title" className="font-display text-xl font-extrabold text-ink-900 leading-tight">
-                  {dailyHit ? 'Istirahat dulu, ya' : detail.code ? 'Kreditmu kurang' : 'Isi ulang kredit'}
+                  {dailyHit ? 'Istirahat dulu, ya' : detail.code ? 'Energy kamu kurang' : 'Isi ulang Energy'}
                 </h2>
                 <p className="text-xs font-bold text-ink-500 mt-0.5 inline-flex items-center gap-1">
-                  <Coins className="w-3.5 h-3.5 text-marigold-600" /> Saldo {balance.toLocaleString('id-ID')} kredit
+                  <BatteryCharging className="w-3.5 h-3.5 text-marigold-600" aria-hidden="true" /> Saldo {balance.toLocaleString('id-ID')} Energy
                 </p>
               </div>
             </div>
@@ -322,7 +328,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                 <Loader2 className="w-6 h-6 animate-spin text-ink-400" />
               </div>
             ) : !options.configured ? (
-              <p className="mt-4 rounded-2xl bg-paper-100 p-3 text-sm font-semibold text-ink-600">Pembelian kredit belum diaktifkan. Coba lagi nanti.</p>
+              <p className="mt-4 rounded-2xl bg-paper-100 p-3 text-sm font-semibold text-ink-600">Isi ulang Energy belum dibuka. Coba lagi nanti.</p>
             ) : order && !closedOrder ? (
               <PayView order={order} method={orderMethod} onBack={() => setOrder(null)} onCheck={check} checking={checking} />
             ) : (
@@ -333,8 +339,47 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                   </p>
                 )}
 
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  {pricing.packs.map((p) => {
+                <div className="mt-5 grid grid-cols-2 gap-x-2 gap-y-5">
+                  {[pricing.packs[0]?.id, 'custom', ...pricing.packs.slice(1).map((p) => p.id)].filter(Boolean).map((id) => {
+                    if (id === 'custom') {
+                      const on = selected === 'custom';
+                      return (
+                        <label
+                          key="custom"
+                          htmlFor="custom-credits"
+                          className={`block rounded-2xl p-3 cursor-text ${on ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/80 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
+                        >
+                          <span className="block text-xs font-extrabold text-ink-700">Isi Energy Sendiri</span>
+                          <span className="mt-1.5 flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-ink-900/25 focus-within:ring-2 focus-within:ring-ink-900">
+                            <input
+                              id="custom-credits"
+                              type="number"
+                              inputMode="numeric"
+                              min={pricing.custom.min}
+                              max={pricing.custom.max}
+                              step={pricing.custom.step}
+                              value={custom}
+                              placeholder={String(pricing.custom.min)}
+                              onFocus={() => setSelected('custom')}
+                              onChange={(e) => setCustom(e.target.value)}
+                              aria-label="Jumlah Energy"
+                              className="no-spin w-full min-w-0 bg-transparent font-display text-lg font-extrabold text-ink-900 outline-none"
+                            />
+                            <Pencil className="w-3.5 h-3.5 shrink-0 text-ink-400" aria-hidden="true" />
+                          </span>
+                          <span className="mt-1 block text-sm font-extrabold text-ink-800">
+                            {on && !quote?.valid ? (
+                              <span className="text-[11px] text-coral-600">
+                                Min. {formatRupiah(pricing.custom.min * pricing.pricePerCredit)}, kelipatan {pricing.custom.step} Energy
+                              </span>
+                            ) : (
+                              formatRupiah((Number(custom) || 0) * pricing.pricePerCredit)
+                            )}
+                          </span>
+                        </label>
+                      );
+                    }
+                    const p = pricing.packs.find((x) => x.id === id);
                     const save = p.credits * pricing.pricePerCredit - p.price;
                     const on = selected === p.id;
                     return (
@@ -346,53 +391,21 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                         className={`relative text-left rounded-2xl p-3 transition-shadow ${on ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/80 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
                       >
                         {save > 0 && (
-                          <span className="absolute -top-2 right-2 rounded-full bg-leaf-600 text-white text-[10px] font-extrabold px-2 py-0.5">
+                          <span className="absolute -top-2.5 right-2 rounded-full bg-leaf-600 text-white text-[10px] font-extrabold px-2 py-0.5">
                             Hemat {formatRupiah(save)}
                           </span>
                         )}
                         <p className="font-display text-lg font-extrabold text-ink-900">
-                          {p.credits.toLocaleString('id-ID')} <span className="text-xs font-bold text-ink-500">kredit</span>
+                          {p.credits.toLocaleString('id-ID')} <span className="text-xs font-bold text-ink-500">Energy</span>
                         </p>
                         <p className="text-sm font-extrabold text-ink-800">{formatRupiah(p.price)}</p>
                         {save > 0 && <p className="text-[11px] font-semibold text-ink-400 line-through">{formatRupiah(p.credits * pricing.pricePerCredit)}</p>}
                       </button>
                     );
                   })}
-                  <div
-                    onClick={() => setSelected('custom')}
-                    className={`text-left rounded-2xl p-3 cursor-text ${selected === 'custom' ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/80 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
-                  >
-                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-ink-500" htmlFor="custom-credits">
-                      Jumlah lain
-                    </label>
-                    <div className="flex items-baseline gap-1">
-                      <input
-                        id="custom-credits"
-                        type="number"
-                        inputMode="numeric"
-                        min={pricing.custom.min}
-                        max={pricing.custom.max}
-                        step={pricing.custom.step}
-                        value={custom}
-                        onFocus={() => setSelected('custom')}
-                        onChange={(e) => setCustom(e.target.value)}
-                        className="w-full min-w-0 bg-transparent font-display text-lg font-extrabold text-ink-900 outline-none"
-                      />
-                      <span className="text-xs font-bold text-ink-500">kredit</span>
-                    </div>
-                    <p className="text-sm font-extrabold text-ink-800">
-                      {selected === 'custom' && !quote?.valid ? (
-                        <span className="text-[11px] text-coral-600">
-                          Min. {formatRupiah(pricing.custom.min * pricing.pricePerCredit)}, kelipatan {pricing.custom.step} kredit
-                        </span>
-                      ) : (
-                        formatRupiah((Number(custom) || 0) * pricing.pricePerCredit)
-                      )}
-                    </p>
-                  </div>
                 </div>
 
-                <p className="mt-4 text-[11px] font-extrabold uppercase tracking-wider text-ink-500">Bayar pakai</p>
+                <p className="mt-5 text-xs font-extrabold text-ink-700">Bayar pakai</p>
                 {methodsError ? (
                   <p className="mt-1 text-xs font-semibold text-coral-600">{methodsError}</p>
                 ) : !methods ? (
@@ -400,8 +413,8 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                     <Loader2 className="w-5 h-5 animate-spin text-ink-400" />
                   </div>
                 ) : (
-                  <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {methods.items.map((m) => {
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    {sortMethods(methods.items).map((m) => {
                       const on = m.code === methodCode;
                       return (
                         <button
@@ -409,13 +422,13 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                           type="button"
                           onClick={() => setMethodCode(m.code)}
                           aria-pressed={on}
-                          className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-left ${on ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/70 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
+                          className={`${WIDE_METHODS.has(m.code) ? 'col-span-2' : ''} flex items-center gap-2 rounded-xl px-2.5 py-2 text-left ${on ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/70 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
                         >
                           <span className="w-10 h-7 shrink-0 rounded-md bg-white flex items-center justify-center overflow-hidden">
                             {m.image ? <img src={m.image} alt="" className="max-w-[34px] max-h-[22px] object-contain" loading="lazy" /> : <Coins className="w-4 h-4 text-ink-400" />}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-xs font-extrabold text-ink-900 truncate">{m.name.replace(' Virtual Account', ' VA')}</span>
+                            <span className="block text-xs font-extrabold text-ink-900 leading-snug break-words">{m.name.replace(' Virtual Account', ' VA')}</span>
                             {!methods.feePaidBySeller && <span className="block text-[10px] font-semibold text-ink-500">biaya {formatRupiah(m.fee)}</span>}
                           </span>
                         </button>
@@ -432,23 +445,23 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                   onClick={pay}
                   className="sm-press mt-4 w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-ink-900 text-white text-sm font-extrabold disabled:opacity-50"
                 >
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Coins className="w-4 h-4 text-marigold-300" />}
-                  {quote?.valid ? `Bayar ${formatRupiah(quote.price + fee)}` : 'Pilih jumlah kredit'}
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <BatteryCharging className="w-4 h-4 text-marigold-300" aria-hidden="true" />}
+                  {quote?.valid ? `Bayar ${formatRupiah(quote.price + fee)}` : 'Pilih jumlah Energy'}
                 </button>
                 <p className="mt-2 text-[11px] font-semibold text-ink-500 text-center leading-relaxed">
-                  Kredit masuk ke akun {options.email}. Tanpa langganan, kredit tidak hangus.
+                  Energy masuk ke akun {options.email}. Tanpa langganan, Energy tidak hangus.
                 </p>
 
                 {Object.keys(costs).length > 0 && (
                   <details className="mt-3 rounded-2xl bg-paper-100/70 px-3 py-2">
-                    <summary className="text-[11px] font-extrabold text-ink-600 cursor-pointer">Biaya kredit per aksi AI</summary>
+                    <summary className="text-[11px] font-extrabold text-ink-600 cursor-pointer">Energy yang terpakai per bantuan AI</summary>
                     <ul className="mt-1.5 grid gap-1 pb-1">
                       {Object.entries(costs)
                         .sort((a, b) => b[1] - a[1])
                         .map(([k, v]) => (
                           <li key={k} className="flex items-center justify-between text-xs font-semibold text-ink-700">
                             <span>{COST_LABELS[k] || k}</span>
-                            <span className="font-extrabold text-ink-900">{v} kredit</span>
+                            <span className="font-extrabold text-ink-900">{v} Energy</span>
                           </li>
                         ))}
                     </ul>
@@ -458,6 +471,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
             )}
           </>
         )}
+        </div>
       </div>
     </div>
   );

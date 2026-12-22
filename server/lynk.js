@@ -130,14 +130,14 @@ export async function handleLynkWebhook(request, env) {
   let balance = null;
   if (credits > 0) {
     const { data: newBalance, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: credits, p_reason: 'purchase', p_ref: `lynk:${refId}` });
-    if (error) throw new HttpError(500, `Gagal menambah kredit: ${error.message}`);
+    if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
     balance = newBalance;
   } else {
     console.warn('[lynk] Produk tidak dikenali, kredit 0. Atur LYNK_CREDIT_PACKS. Judul:', titles.join(' | '));
   }
 
   await admin.update('purchases', [['id', 'eq', purchase.id]], { app_user_id: userId });
-  return { ok: true, credits, balance, ...(credits ? {} : { warning: 'Produk tidak dikenali, tidak ada kredit ditambahkan.' }) };
+  return { ok: true, credits, balance, ...(credits ? {} : { warning: 'Produk tidak dikenali, tidak ada Energy ditambahkan.' }) };
 }
 
 /**

@@ -132,6 +132,34 @@
   animation: roadmapFlowDash 1.8s linear infinite;
 }
 
+.no-spin::-webkit-outer-spin-button,
+.no-spin::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.no-spin {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.scroll-inset::-webkit-scrollbar {
+  width: 5px;
+}
+.scroll-inset::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 14px;
+}
+.scroll-inset::-webkit-scrollbar-thumb {
+  background: rgba(16, 36, 29, 0.18);
+  border-radius: 9999px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-inset {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(16, 36, 29, 0.2) transparent;
+  }
+}
+
 /* Hide scrollbars cleanly on horizontal step rail */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

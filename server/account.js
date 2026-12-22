@@ -140,7 +140,7 @@ export async function creditSummary(admin, user) {
       p_amount: CREDITS.monthlyFree,
       p_month_start: monthStart.toISOString()
     });
-    if (error) throw new HttpError(500, `Gagal memperbarui kredit: ${error.message}`);
+    if (error) throw new HttpError(500, `Gagal memperbarui Energy: ${error.message}`);
     balance = data ?? balance;
   }
   return { balance, monthlyFree: CREDITS.monthlyFree, nextFreeTopUpAt: nextMonthStart.toISOString() };

@@ -35,7 +35,7 @@ export async function callAIProxy({ action, prompt, temperature, responseMimeTyp
   if (response.status === 402) {
     window.dispatchEvent(new CustomEvent(QUOTA_EVENT, { detail: data }));
     if (data?.credits) window.dispatchEvent(new CustomEvent(ACCOUNT_EVENT, { detail: { credits: data.credits } }));
-    throw new QuotaError(data?.error || 'Kredit AI habis.', data);
+    throw new QuotaError(data?.error || 'Energy habis.', data);
   }
   if (response.status === 401) {
     throw new Error(data?.error || 'Sesi login berakhir. Muat ulang halaman lalu masuk lagi.');

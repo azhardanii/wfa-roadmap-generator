@@ -15,14 +15,14 @@ const REFUSALS = {
   MINIMUM_PAYMENT: 'Nominal ini di bawah minimum metode pembayaran tersebut. Pilih metode lain.',
   PAYMENT_METHOD_UNAVAILABLE: 'Metode pembayaran ini sedang tidak tersedia. Pilih metode lain.',
   PAYMENT_METHOD_LINK_ONLY: 'Metode ini tidak bisa dibayar di dalam aplikasi. Pilih metode lain.',
-  BID_REQUIRED: 'Produk kredit di Lynk.id harus berjenis "bayar sesukamu" (pay as you wish).',
-  BID_BELOW_MINIMUM: 'Nominal di bawah harga minimum produk kredit di Lynk.id. Turunkan harga minimum produknya.',
-  BUYER_INVALID: 'Lynk.id menolak data pembeli. Matikan kewajiban nomor HP di produk kredit.',
-  CHECKOUT_LINK_ONLY: 'Produk kredit di Lynk.id belum bisa dibayar lewat API (checkout mode masih "link").',
+  BID_REQUIRED: 'Produk Energy di Lynk.id harus berjenis "bayar sesukamu" (pay as you wish).',
+  BID_BELOW_MINIMUM: 'Nominal di bawah harga minimum produk Energy di Lynk.id. Turunkan harga minimum produknya.',
+  BUYER_INVALID: 'Lynk.id menolak data pembeli. Matikan kewajiban nomor HP di produk Energy.',
+  CHECKOUT_LINK_ONLY: 'Produk Energy di Lynk.id belum bisa dibayar lewat API (checkout mode masih "link").',
   CHECKOUT_NOT_ENABLED: 'API key Lynk.id ini mode "link". Aktifkan checkout API di Lynk.id.',
-  BLOCK_NOT_FOUND: 'Produk kredit tidak ditemukan di Lynk.id. Cek LYNK_CREDIT_BLOCK_ID.',
-  BLOCK_UNPUBLISHED: 'Produk kredit di Lynk.id belum dipublikasikan.',
-  BLOCK_TYPE_UNSUPPORTED: 'Jenis produk kredit di Lynk.id tidak bisa dibeli lewat API. Pakai produk digital.',
+  BLOCK_NOT_FOUND: 'Produk Energy tidak ditemukan di Lynk.id. Cek LYNK_CREDIT_BLOCK_ID.',
+  BLOCK_UNPUBLISHED: 'Produk Energy di Lynk.id belum dipublikasikan.',
+  BLOCK_TYPE_UNSUPPORTED: 'Jenis produk Energy di Lynk.id tidak bisa dibeli lewat API. Pakai produk digital.',
   INVALID_API_KEY: 'LYNK_API_KEY tidak valid atau sudah dicabut.',
   API_KEY_EXPIRED: 'LYNK_API_KEY sudah kedaluwarsa. Buat key baru di Lynk.id.',
   API_ACCESS_DISABLED: 'Akses API belum aktif untuk akun Lynk.id ini.',
@@ -71,7 +71,7 @@ export async function fulfillOrder(admin, row) {
     p_reason: 'purchase',
     p_ref: `lynk:${row.order_id}`
   });
-  if (error) throw new HttpError(500, `Gagal menambah kredit: ${error.message}`);
+  if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
   if (row.status === 'PAID') return { ...row, balance_after: row.balance_after ?? balance };
   return patch(admin, row, { status: 'PAID', paid_at: nowIso(), balance_after: balance, error_code: null, error_message: null });
 }
@@ -190,7 +190,7 @@ export async function handlePaymentMethods(request, env) {
 /** POST /api/billing/checkout { packId | credits, method, intentId } */
 export async function handleCreateCheckout(request, env, body) {
   const blockId = (env.LYNK_CREDIT_BLOCK_ID || '').trim();
-  if (!blockId) throw new HttpError(503, 'Pembelian kredit belum diatur (LYNK_CREDIT_BLOCK_ID kosong).');
+  if (!blockId) throw new HttpError(503, 'Isi ulang Energy belum diatur (LYNK_CREDIT_BLOCK_ID kosong).');
 
   const intentId = String(body.intentId || '');
   if (!/^[0-9a-f-]{16,64}$/i.test(intentId)) throw new HttpError(400, 'intentId tidak valid.');

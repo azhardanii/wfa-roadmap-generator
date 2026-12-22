@@ -63,7 +63,7 @@ async function handleAi(request, env) {
     p_daily_limit: CREDITS.dailyActions,
     p_day_since: dayStart.toISOString()
   });
-  if (error) throw new HttpError(500, `Gagal mengecek kredit: ${error.message}`);
+  if (error) throw new HttpError(500, `Gagal mengecek Energy: ${error.message}`);
   const row = Array.isArray(data) ? data[0] : data;
   const credits = (balance) => ({ ...summary, balance });
 
@@ -73,7 +73,7 @@ async function handleAi(request, env) {
       402,
       dailyHit
         ? `Batas ${CREDITS.dailyActions} aksi AI per hari sudah tercapai. Coba lagi besok.`
-        : `Kredit tidak cukup: butuh ${cost}, sisa ${row?.balance ?? 0}. Isi ulang kredit untuk lanjut.`,
+        : `Energy tidak cukup: butuh ${cost}, sisa ${row?.balance ?? 0}. Isi ulang Energy untuk lanjut.`,
       { code: dailyHit ? 'daily_limit' : 'no_credits', cost, credits: credits(row?.balance ?? summary.balance) }
     );
   }
