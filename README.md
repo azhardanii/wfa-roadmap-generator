@@ -62,7 +62,7 @@ Ara gratis selamanya. Login hanya dengan Google (Supabase Auth). Aksi AI (genera
 
 - Akun baru dapat kredit sambutan sekali.
 - Tiap bulan saldo diisi gratis sampai jumlah tertentu kalau sedang di bawahnya.
-- Kredit tambahan dibeli sebagai paket di Lynk.id, masuk otomatis berdasarkan email pembeli.
+- Kredit tambahan dibeli langsung di dalam app (QRIS, virtual account, e-wallet) lewat Lynk.id API, tanpa isi form. Email akun Google dipakai otomatis.
 
 Angka kredit dan biaya per aksi ada di `server/plans.js`.
 
@@ -79,11 +79,13 @@ Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan seb
    - Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`.
 4. Supabase > Authentication > Sign In / Providers > Google: aktifkan, isi Client ID dan Client Secret.
 5. Supabase > Authentication > URL Configuration: Site URL = domain produksi; Redirect URLs = domain produksi dan `http://localhost:5173`.
-6. Lynk.id > Webhook: URL `https://<domain>/api/webhooks/lynk`, event `payment.received`. Salin merchant key ke `LYNK_MERCHANT_KEY`.
+6. Lynk.id: buat produk digital "bayar sesukamu" (harga minimum <= Rp10.000, nomor HP tidak wajib), aktifkan checkout API, isi `block_id`-nya ke `LYNK_CREDIT_BLOCK_ID`. Settings > Integrations > Webhook: URL `https://<domain>/api/webhooks/lynk`, simpan, salin Merchant Key ke `LYNK_MERCHANT_KEY`.
 7. Cloudflare (Workers & Pages > project > Settings):
-   - Build variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `LYNK_STORE_URL` (dibaca saat `vite build`).
-   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS`, plus kunci Gemini.
+   - Build variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (dibaca saat `vite build`).
+   - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_API_KEY` (secret), `LYNK_CREDIT_BLOCK_ID`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS` (opsional), plus kunci Gemini.
 
-### Paket kredit Lynk.id
+### Beli kredit di dalam app
 
-`LYNK_CREDIT_PACKS` mencocokkan judul produk, contoh `[{"match":"Paket Starter","credits":50},{"match":"Paket Hemat","credits":150}]`. Tanpa aturan, angka sebelum kata "kredit" di judul produk dipakai ("100 Kredit Ara" = 100). Jumlah (qty) dikalikan. Order yang produknya tidak dikenali tetap tercatat di tabel `purchases` dengan 0 kredit dan muncul di log Cloudflare.
+Paket dan harga ada di `server/plans.js` (`CREDIT_PRICING`): 100 kredit Rp10.000, 500 kredit Rp45.000, 1.000 kredit Rp90.000, atau jumlah sendiri (Rp100 per kredit). Server membuat order lewat `POST /v1/checkouts` ke satu produk "bayar sesukamu" dengan `bid_price` = harga paket, lalu app menampilkan QRIS / nomor VA / tombol e-wallet. Kredit ditambahkan sekali per order, dari webhook `payment.received` (signature v2) atau dari cek status order saat app menunggu atau dibuka lagi.
+
+`LYNK_CREDIT_PACKS` (opsional) hanya untuk produk lain yang dibeli langsung di halaman Lynk.id: mencocokkan judul produk, contoh `[{"match":"Paket Hemat","credits":150}]`.

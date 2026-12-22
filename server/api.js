@@ -4,6 +4,7 @@ import { executeGeminiFallback } from './geminiHandler.js';
 import { HttpError, getAdmin, verifyUser, ensureAppUser, creditSummary } from './account.js';
 import { handleLynkWebhook } from './lynk.js';
 import { CREDITS, ACTION_COSTS, usageWindow } from './plans.js';
+import { handleBillingOptions, handlePaymentMethods, handleCreateCheckout, handleOrderStatus, reconcileUser } from './billing.js';
 
 const MAX_PROMPT_CHARS = 60000;
 
@@ -24,12 +25,19 @@ async function handleMe(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
   const user = await ensureAppUser(admin, identity);
-  const credits = await creditSummary(admin, user);
+  // Unpaid in-app orders may have been paid while the app was closed.
+  const paid = await reconcileUser(admin, env, user.id).catch((err) => console.warn('[billing]', err?.message || err));
+  const credits = await creditSummary(admin, paid ? { ...user, ...(await freshBalance(admin, user.id)) } : user);
   return json({
     user: { email: user.email, name: user.full_name || identity.name, avatar: identity.avatar || user.avatar_url },
     credits,
     costs: ACTION_COSTS
   });
+}
+
+async function freshBalance(admin, userId) {
+  const { data } = await admin.selectOne('app_users', [['id', 'eq', userId]]);
+  return data ? { credit_balance: data.credit_balance } : {};
 }
 
 async function handleAi(request, env) {
@@ -89,6 +97,11 @@ export async function handleApi(request, env) {
     if (pathname === '/api/me' && request.method === 'GET') return await handleMe(request, env);
     if (pathname === '/api/gemini' && request.method === 'POST') return await handleAi(request, env);
     if (pathname === '/api/webhooks/lynk' && request.method === 'POST') return json(await handleLynkWebhook(request, env));
+    if (pathname === '/api/billing/options' && request.method === 'GET') return json(await handleBillingOptions(request, env));
+    if (pathname === '/api/billing/methods' && request.method === 'GET') return json(await handlePaymentMethods(request, env));
+    if (pathname === '/api/billing/checkout' && request.method === 'POST') return json(await handleCreateCheckout(request, env, await readJson(request)));
+    const orderMatch = pathname.match(/^\/api\/billing\/orders\/([^/]+)$/);
+    if (orderMatch && request.method === 'GET') return json(await handleOrderStatus(request, env, orderMatch[1]));
     return json({ error: 'Not found' }, 404);
   } catch (err) {
     const status = err?.statusCode || 500;

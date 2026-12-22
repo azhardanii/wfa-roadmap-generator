@@ -36,8 +36,7 @@ export default defineConfig(({ mode }) => {
     // Only these public values are baked into the browser bundle. Never add a secret here.
     define: {
       __ARA_SUPABASE_URL__: JSON.stringify(env.SUPABASE_URL || ''),
-      __ARA_SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(env.SUPABASE_PUBLISHABLE_KEY || ''),
-      __ARA_UPGRADE_URL__: JSON.stringify(env.LYNK_STORE_URL || '')
+      __ARA_SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(env.SUPABASE_PUBLISHABLE_KEY || '')
     },
     server: {
       port: 5173,

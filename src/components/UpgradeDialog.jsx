@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { X, Coins, ExternalLink, RefreshCw } from 'lucide-react';
-import { UPGRADE_URL } from '../services/supabase';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { X, Coins, Copy, Check, ExternalLink, Loader2, RefreshCw, ArrowLeft, Clock, AlertTriangle } from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { getBillingOptions, getPaymentMethods, createCreditCheckout, getCreditOrder, formatRupiah, newIntentId } from '../services/billing';
 
 const COST_LABELS = {
   roadmap: 'Generate roadmap',
@@ -10,15 +11,162 @@ const COST_LABELS = {
   phase_insight: 'Insight fase',
   refine_step: 'Bantu AI per langkah'
 };
+const POLL_MS = 4000;
+const OPEN = new Set(['CREATING', 'PROCESSING', 'PENDING']);
 
-/** Top-up dialog: shown when an AI action lacks credits, or from the account menu. */
+function useCountdown(iso) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!iso) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [iso]);
+  if (!iso) return null;
+  const left = Math.max(0, Date.parse(iso) - now);
+  const h = Math.floor(left / 3600000);
+  const m = Math.floor((left % 3600000) / 60000);
+  const s = Math.floor((left % 60000) / 1000);
+  return { left, label: h > 0 ? `${h} jam ${m} menit` : `${m}:${String(s).padStart(2, '0')}` };
+}
+
+function CopyButton({ text, label }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        } catch {
+          // clipboard blocked: the number stays selectable
+        }
+      }}
+      className="sm-press-soft inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-paper-200 hover:bg-paper-300 text-xs font-extrabold text-ink-800"
+    >
+      {done ? <Check className="w-3.5 h-3.5 text-leaf-700" /> : <Copy className="w-3.5 h-3.5" />} {done ? 'Disalin' : label}
+    </button>
+  );
+}
+
+function QrImage({ value }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let alive = true;
+    import('qrcode').then(({ default: QRCode }) =>
+      QRCode.toDataURL(value, { margin: 1, width: 260, errorCorrectionLevel: 'M' }).then((url) => alive && setSrc(url))
+    );
+    return () => {
+      alive = false;
+    };
+  }, [value]);
+  return (
+    <div className="w-[220px] h-[220px] mx-auto rounded-2xl bg-white p-2.5 ring-1 ring-ink-900/10 flex items-center justify-center">
+      {src ? <img src={src} alt="Kode QRIS" className="w-full h-full" /> : <Loader2 className="w-6 h-6 animate-spin text-ink-400" />}
+    </div>
+  );
+}
+
+/** Waiting for payment: QR code, virtual account number or e-wallet link, checked automatically. */
+function PayView({ order, method, onBack, onCheck, checking }) {
+  const countdown = useCountdown(order.expiresAt);
+  const flow = method?.flow || (order.qrString ? 'qr' : order.vaNumber ? 'va_number' : 'redirect');
+  const total = order.grandTotal ?? order.price;
+
+  return (
+    <div className="mt-1">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-extrabold text-ink-500 hover:text-ink-800">
+        <ArrowLeft className="w-3.5 h-3.5" /> Ganti paket atau metode
+      </button>
+      <div className="mt-3 text-center">
+        <p className="text-xs font-bold text-ink-500">
+          {order.credits.toLocaleString('id-ID')} kredit · {method?.name || order.method}
+        </p>
+        <p className="font-display text-3xl font-extrabold text-ink-900 mt-0.5">{formatRupiah(total)}</p>
+        {countdown && (
+          <p className={`mt-1 inline-flex items-center gap-1 text-xs font-bold ${countdown.left < 5 * 60000 ? 'text-coral-600' : 'text-ink-500'}`}>
+            <Clock className="w-3.5 h-3.5" /> Bayar dalam {countdown.label}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-4">
+        {flow === 'qr' && order.qrString ? (
+          <>
+            <QrImage value={order.qrString} />
+            <p className="text-xs font-semibold text-ink-600 text-center mt-2.5 leading-relaxed">
+              Scan pakai m-banking atau e-wallet apa pun (GoPay, OVO, DANA, ShopeePay, BCA, dll).
+            </p>
+          </>
+        ) : order.vaNumber ? (
+          <div className="rounded-2xl bg-paper-100/80 p-4 text-center">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink-500">
+              {order.method === 'FT' ? 'Kode bayar di kasir' : `Nomor ${method?.name || 'virtual account'}`}
+            </p>
+            <p className="font-mono text-2xl font-extrabold text-ink-900 tracking-wider mt-1 select-all break-all">{order.vaNumber}</p>
+            <div className="mt-2.5 flex justify-center gap-2">
+              <CopyButton text={order.vaNumber} label="Salin nomor" />
+              <CopyButton text={String(total)} label="Salin nominal" />
+            </div>
+            <p className="text-[11px] font-semibold text-ink-500 mt-2.5">Transfer tepat {formatRupiah(total)}.</p>
+          </div>
+        ) : order.paymentUrl ? (
+          <a
+            href={order.paymentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sm-press w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-ink-900 text-white text-sm font-extrabold"
+          >
+            Bayar dengan {method?.name || 'e-wallet'} <ExternalLink className="w-4 h-4 opacity-70" />
+          </a>
+        ) : (
+          <p className="text-sm font-semibold text-ink-600 text-center">Menyiapkan instruksi pembayaran...</p>
+        )}
+        {order.paymentUrl && flow !== 'redirect' && (
+          <a
+            href={order.paymentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 flex justify-center items-center gap-1 text-[11px] font-bold text-ink-500 hover:text-ink-800"
+          >
+            Buka halaman pembayaran <ExternalLink className="w-3 h-3" />
+          </a>
+        )}
+      </div>
+
+      <div className="mt-4 rounded-2xl bg-leaf-100/70 px-3 py-2.5 flex items-center gap-2 text-xs font-bold text-leaf-700">
+        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+        Menunggu pembayaran. Kredit masuk otomatis begitu terbayar, jendela ini boleh ditutup.
+      </div>
+      <button
+        type="button"
+        disabled={checking}
+        onClick={onCheck}
+        className="sm-press-soft mt-2 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-paper-200 hover:bg-paper-300 text-ink-800 text-sm font-extrabold disabled:opacity-60"
+      >
+        <RefreshCw className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} /> Saya sudah bayar
+      </button>
+    </div>
+  );
+}
+
+/** Credit top-up: pick a pack, pick a payment method, pay inside the app. */
 export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh }) {
+  const [options, setOptions] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [selected, setSelected] = useState('p100');
+  const [custom, setCustom] = useState('200');
+  const [methods, setMethods] = useState(null);
+  const [methodsError, setMethodsError] = useState('');
+  const [methodCode, setMethodCode] = useState('SQ');
+  const [order, setOrder] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  const intentRef = useRef(null);
   const balance = account?.credits?.balance ?? detail.credits?.balance ?? 0;
   const dailyHit = detail.code === 'daily_limit';
-  const email = account?.user?.email;
-  const costs = account?.costs || {};
-  const startBalance = useRef(balance);
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -26,93 +174,288 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Credits arrived after a purchase: close when the needed amount is there.
   useEffect(() => {
-    if (balance > startBalance.current && (!detail.cost || balance >= detail.cost)) onClose();
-  }, [balance, detail.cost, onClose]);
+    getBillingOptions()
+      .then((o) => {
+        setOptions(o);
+        if (o.pending) setOrder(o.pending);
+      })
+      .catch((err) => setLoadError(err.message));
+  }, []);
 
-  const freeDate = account?.credits?.nextFreeTopUpAt
-    ? new Date(account.credits.nextFreeTopUpAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })
-    : null;
+  const pricing = options?.pricing;
+  const quote = useMemo(() => {
+    if (!pricing) return null;
+    if (selected !== 'custom') {
+      const p = pricing.packs.find((x) => x.id === selected);
+      return p ? { credits: p.credits, price: p.price, valid: true } : null;
+    }
+    const n = Math.floor(Number(custom));
+    const { min, max, step } = pricing.custom;
+    const valid = Number.isFinite(n) && n >= min && n <= max && n % step === 0;
+    return { credits: n || 0, price: (n || 0) * pricing.pricePerCredit, valid };
+  }, [pricing, selected, custom]);
+
+  // Fees depend on the amount; reload the method list when it changes.
+  useEffect(() => {
+    if (!quote?.valid || !options?.configured) return undefined;
+    let alive = true;
+    const t = setTimeout(
+      () => {
+        setMethodsError('');
+        getPaymentMethods(quote.price)
+          .then((m) => alive && setMethods(m))
+          .catch((err) => alive && setMethodsError(err.message));
+      },
+      selected === 'custom' ? 400 : 0
+    );
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [quote?.price, quote?.valid, options?.configured, selected]);
+
+  // A new choice is a new buyer intent; a retry of the same choice reuses it.
+  useEffect(() => {
+    intentRef.current = null;
+  }, [selected, custom, methodCode]);
+
+  const method = methods?.items?.find((m) => m.code === methodCode) || null;
+  const orderMethod = order ? methods?.items?.find((m) => m.code === order.method) || null : null;
+  const fee = method && !methods?.feePaidBySeller ? method.fee : 0;
+
+  const finishPaid = useCallback(
+    async (o) => {
+      setOrder(o);
+      confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 }, zIndex: 90 });
+      await onRefresh?.();
+    },
+    [onRefresh]
+  );
+
+  const check = useCallback(async () => {
+    if (!order?.id) return;
+    setChecking(true);
+    try {
+      const { order: next } = await getCreditOrder(order.id);
+      if (next.status === 'PAID' && order.status !== 'PAID') await finishPaid(next);
+      else setOrder(next);
+    } catch {
+      // keep waiting; the next poll tries again
+    } finally {
+      setChecking(false);
+    }
+  }, [order, finishPaid]);
+
+  // Poll while the order is open and the tab is visible.
+  useEffect(() => {
+    if (!order || !OPEN.has(order.status)) return undefined;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') check();
+    }, POLL_MS);
+    return () => clearInterval(t);
+  }, [order, check]);
+
+  const pay = async () => {
+    if (!quote?.valid || !method || busy) return;
+    setBusy(true);
+    setError('');
+    intentRef.current = intentRef.current || newIntentId();
+    try {
+      const body = { method: method.code, intentId: intentRef.current, ...(selected === 'custom' ? { credits: quote.credits } : { packId: selected }) };
+      const { order: created } = await createCreditCheckout(body);
+      intentRef.current = null;
+      if (created.status === 'PAID') await finishPaid(created);
+      else setOrder(created);
+    } catch (err) {
+      setError(err.message);
+      if (!err.retryable) intentRef.current = null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const costs = account?.costs || {};
+  const paid = order?.status === 'PAID';
+  const closedOrder = order && (order.status === 'EXPIRED' || order.status === 'FAILED');
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="topup-title">
       <button type="button" className="absolute inset-0 bg-ink-900/45 backdrop-blur-[2px]" aria-label="Tutup" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-[28px] bg-paper-50 shadow-[0_24px_60px_-20px_rgba(8,28,21,0.6)] p-5 sm:p-6 sm-live-pop max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg rounded-[28px] bg-paper-50 shadow-[0_24px_60px_-20px_rgba(8,28,21,0.6)] p-5 sm:p-6 sm-live-pop max-h-[92vh] overflow-y-auto">
         <button type="button" onClick={onClose} className="absolute right-3 top-3 p-1.5 rounded-full hover:bg-paper-200 text-ink-500" aria-label="Tutup">
           <X className="w-4 h-4" />
         </button>
 
-        <span className="w-12 h-12 rounded-full bg-marigold-200 flex items-center justify-center text-2xl">{dailyHit ? '⏳' : '🪙'}</span>
-        <h2 id="topup-title" className="font-display text-xl font-extrabold text-ink-900 mt-3">
-          {dailyHit ? 'Istirahat dulu, ya' : detail.code ? 'Kreditmu kurang' : 'Isi ulang kredit'}
-        </h2>
-        <p className="text-sm font-semibold text-ink-600 mt-1.5 leading-relaxed">
-          {detail.error || 'Ara gratis selamanya. Kredit hanya dipakai saat kamu meminta AI membuat roadmap atau insight.'}
-        </p>
-        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-extrabold text-ink-800 bg-paper-200/80 rounded-full px-2.5 py-1">
-          <Coins className="w-3.5 h-3.5 text-marigold-600" /> Saldo: {balance} kredit
-        </p>
-
-        {!dailyHit && (
+        {paid ? (
+          <div className="text-center py-4">
+            <span className="w-14 h-14 mx-auto rounded-full bg-leaf-100 flex items-center justify-center text-3xl">🎉</span>
+            <h2 id="topup-title" className="font-display text-2xl font-extrabold text-ink-900 mt-3">
+              +{order.credits.toLocaleString('id-ID')} kredit masuk
+            </h2>
+            <p className="text-sm font-semibold text-ink-600 mt-1">
+              Saldomu sekarang <span className="font-extrabold text-ink-900">{(order.balance ?? balance).toLocaleString('id-ID')} kredit</span>. Terima kasih!
+            </p>
+            <button type="button" onClick={onClose} className="sm-press mt-5 px-6 py-2.5 rounded-full bg-ink-900 text-white text-sm font-extrabold">
+              Lanjut pakai Ara
+            </button>
+          </div>
+        ) : (
           <>
-            {Object.keys(costs).length > 0 && (
-              <div className="mt-4 rounded-2xl bg-paper-100/80 p-3">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-ink-500">Biaya per aksi AI</p>
-                <ul className="mt-1.5 grid grid-cols-1 gap-1">
-                  {Object.entries(costs)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => (
-                      <li key={k} className="flex items-center justify-between text-xs font-semibold text-ink-700">
-                        <span>{COST_LABELS[k] || k}</span>
-                        <span className="font-extrabold text-ink-900">{v} kredit</span>
-                      </li>
-                    ))}
-                </ul>
-                {freeDate && account?.credits?.monthlyFree > 0 && (
-                  <p className="text-[11px] font-semibold text-ink-500 mt-2">
-                    Gratis {account.credits.monthlyFree} kredit lagi mulai {freeDate} kalau saldomu di bawah itu.
+            <div className="flex items-center gap-3 pr-8">
+              <span className="w-11 h-11 shrink-0 rounded-full bg-marigold-200 flex items-center justify-center text-xl">{dailyHit ? '⏳' : '🪙'}</span>
+              <div className="min-w-0">
+                <h2 id="topup-title" className="font-display text-xl font-extrabold text-ink-900 leading-tight">
+                  {dailyHit ? 'Istirahat dulu, ya' : detail.code ? 'Kreditmu kurang' : 'Isi ulang kredit'}
+                </h2>
+                <p className="text-xs font-bold text-ink-500 mt-0.5 inline-flex items-center gap-1">
+                  <Coins className="w-3.5 h-3.5 text-marigold-600" /> Saldo {balance.toLocaleString('id-ID')} kredit
+                </p>
+              </div>
+            </div>
+            {detail.error && <p className="text-sm font-semibold text-ink-600 mt-3 leading-relaxed">{detail.error}</p>}
+
+            {dailyHit ? null : loadError ? (
+              <p className="mt-4 text-sm font-semibold text-coral-600">{loadError}</p>
+            ) : !options ? (
+              <div className="mt-6 flex justify-center">
+                <Loader2 className="w-6 h-6 animate-spin text-ink-400" />
+              </div>
+            ) : !options.configured ? (
+              <p className="mt-4 rounded-2xl bg-paper-100 p-3 text-sm font-semibold text-ink-600">Pembelian kredit belum diaktifkan. Coba lagi nanti.</p>
+            ) : order && !closedOrder ? (
+              <PayView order={order} method={orderMethod} onBack={() => setOrder(null)} onCheck={check} checking={checking} />
+            ) : (
+              <>
+                {closedOrder && (
+                  <p className="mt-3 rounded-2xl bg-coral-600/10 px-3 py-2 text-xs font-bold text-coral-600 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0" /> {order.error || 'Pembayaran sebelumnya tidak selesai.'} Buat pembayaran baru di bawah.
                   </p>
                 )}
-              </div>
-            )}
 
-            <div className="mt-3 rounded-2xl bg-marigold-100/70 p-3 text-xs font-semibold text-ink-700 leading-relaxed">
-              Saat checkout di Lynk.id, pakai email yang sama dengan akun Google-mu
-              {email ? (
-                <>
-                  : <span className="font-extrabold text-ink-900 break-all">{email}</span>
-                </>
-              ) : null}
-              . Kredit masuk otomatis setelah pembayaran berhasil.
-            </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  {pricing.packs.map((p) => {
+                    const save = p.credits * pricing.pricePerCredit - p.price;
+                    const on = selected === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelected(p.id)}
+                        aria-pressed={on}
+                        className={`relative text-left rounded-2xl p-3 transition-shadow ${on ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/80 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
+                      >
+                        {save > 0 && (
+                          <span className="absolute -top-2 right-2 rounded-full bg-leaf-600 text-white text-[10px] font-extrabold px-2 py-0.5">
+                            Hemat {formatRupiah(save)}
+                          </span>
+                        )}
+                        <p className="font-display text-lg font-extrabold text-ink-900">
+                          {p.credits.toLocaleString('id-ID')} <span className="text-xs font-bold text-ink-500">kredit</span>
+                        </p>
+                        <p className="text-sm font-extrabold text-ink-800">{formatRupiah(p.price)}</p>
+                        {save > 0 && <p className="text-[11px] font-semibold text-ink-400 line-through">{formatRupiah(p.credits * pricing.pricePerCredit)}</p>}
+                      </button>
+                    );
+                  })}
+                  <div
+                    onClick={() => setSelected('custom')}
+                    className={`text-left rounded-2xl p-3 cursor-text ${selected === 'custom' ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/80 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
+                  >
+                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-ink-500" htmlFor="custom-credits">
+                      Jumlah lain
+                    </label>
+                    <div className="flex items-baseline gap-1">
+                      <input
+                        id="custom-credits"
+                        type="number"
+                        inputMode="numeric"
+                        min={pricing.custom.min}
+                        max={pricing.custom.max}
+                        step={pricing.custom.step}
+                        value={custom}
+                        onFocus={() => setSelected('custom')}
+                        onChange={(e) => setCustom(e.target.value)}
+                        className="w-full min-w-0 bg-transparent font-display text-lg font-extrabold text-ink-900 outline-none"
+                      />
+                      <span className="text-xs font-bold text-ink-500">kredit</span>
+                    </div>
+                    <p className="text-sm font-extrabold text-ink-800">
+                      {selected === 'custom' && !quote?.valid ? (
+                        <span className="text-[11px] text-coral-600">
+                          {pricing.custom.min}–{pricing.custom.max.toLocaleString('id-ID')}, kelipatan {pricing.custom.step}
+                        </span>
+                      ) : (
+                        formatRupiah((Number(custom) || 0) * pricing.pricePerCredit)
+                      )}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="mt-4 flex flex-col sm:flex-row gap-2">
-              {UPGRADE_URL ? (
-                <a
-                  href={UPGRADE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sm-press flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-ink-900 text-white text-sm font-extrabold"
+                <p className="mt-4 text-[11px] font-extrabold uppercase tracking-wider text-ink-500">Bayar pakai</p>
+                {methodsError ? (
+                  <p className="mt-1 text-xs font-semibold text-coral-600">{methodsError}</p>
+                ) : !methods ? (
+                  <div className="mt-2 flex justify-center">
+                    <Loader2 className="w-5 h-5 animate-spin text-ink-400" />
+                  </div>
+                ) : (
+                  <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {methods.items.map((m) => {
+                      const on = m.code === methodCode;
+                      return (
+                        <button
+                          key={m.code}
+                          type="button"
+                          onClick={() => setMethodCode(m.code)}
+                          aria-pressed={on}
+                          className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-left ${on ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-paper-100/70 ring-1 ring-ink-900/10 hover:ring-ink-900/30'}`}
+                        >
+                          <span className="w-10 h-7 shrink-0 rounded-md bg-white flex items-center justify-center overflow-hidden">
+                            {m.image ? <img src={m.image} alt="" className="max-w-[34px] max-h-[22px] object-contain" loading="lazy" /> : <Coins className="w-4 h-4 text-ink-400" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-extrabold text-ink-900 truncate">{m.name.replace(' Virtual Account', ' VA')}</span>
+                            {!methods.feePaidBySeller && <span className="block text-[10px] font-semibold text-ink-500">biaya {formatRupiah(m.fee)}</span>}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {error && <p className="mt-3 text-xs font-bold text-coral-600">{error}</p>}
+
+                <button
+                  type="button"
+                  disabled={!quote?.valid || !method || busy}
+                  onClick={pay}
+                  className="sm-press mt-4 w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-ink-900 text-white text-sm font-extrabold disabled:opacity-50"
                 >
-                  <Coins className="w-4 h-4 text-marigold-300" /> Beli kredit <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                </a>
-              ) : (
-                <span className="flex-1 text-center px-4 py-2.5 rounded-full bg-paper-200 text-ink-500 text-sm font-extrabold">Link pembelian belum diatur</span>
-              )}
-              <button
-                type="button"
-                disabled={checking}
-                onClick={async () => {
-                  setChecking(true);
-                  await onRefresh?.();
-                  setChecking(false);
-                }}
-                className="sm-press-soft inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-paper-200 hover:bg-paper-300 text-ink-800 text-sm font-extrabold disabled:opacity-60"
-              >
-                <RefreshCw className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} /> Sudah bayar? Cek saldo
-              </button>
-            </div>
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Coins className="w-4 h-4 text-marigold-300" />}
+                  {quote?.valid ? `Bayar ${formatRupiah(quote.price + fee)}` : 'Pilih jumlah kredit'}
+                </button>
+                <p className="mt-2 text-[11px] font-semibold text-ink-500 text-center leading-relaxed">
+                  Kredit masuk ke akun {options.email}. Tanpa langganan, kredit tidak hangus.
+                </p>
+
+                {Object.keys(costs).length > 0 && (
+                  <details className="mt-3 rounded-2xl bg-paper-100/70 px-3 py-2">
+                    <summary className="text-[11px] font-extrabold text-ink-600 cursor-pointer">Biaya kredit per aksi AI</summary>
+                    <ul className="mt-1.5 grid gap-1 pb-1">
+                      {Object.entries(costs)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([k, v]) => (
+                          <li key={k} className="flex items-center justify-between text-xs font-semibold text-ink-700">
+                            <span>{COST_LABELS[k] || k}</span>
+                            <span className="font-extrabold text-ink-900">{v} kredit</span>
+                          </li>
+                        ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            )}
           </>
         )}
       </div>

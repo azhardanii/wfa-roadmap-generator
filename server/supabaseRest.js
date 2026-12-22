@@ -38,8 +38,9 @@ export function createRestClient(url, secretKey) {
 
   return {
     /** Rows matching filters: [[column, 'eq'|'gte'|..., value], ...] */
-    select(table, filters, columns = '*') {
-      return request(`/rest/v1/${table}?select=${encodeURIComponent(columns)}${filters?.length ? `&${query(filters)}` : ''}`);
+    select(table, filters, columns = '*', { order, limit } = {}) {
+      const extra = `${order ? `&order=${encodeURIComponent(order)}` : ''}${limit ? `&limit=${limit}` : ''}`;
+      return request(`/rest/v1/${table}?select=${encodeURIComponent(columns)}${filters?.length ? `&${query(filters)}` : ''}${extra}`);
     },
     async selectOne(table, filters) {
       const { data, error } = await this.select(table, filters);

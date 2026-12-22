@@ -20,6 +20,32 @@ export const ACTION_COSTS = {
   refine_step: 1
 };
 
+// In-app credit purchase (Lynk.id API). 1 credit = Rp100; bigger packs are cheaper.
+export const CREDIT_PRICING = {
+  pricePerCredit: 100,
+  packs: [
+    { id: 'p100', credits: 100, price: 10000 },
+    { id: 'p500', credits: 500, price: 45000 },
+    { id: 'p1000', credits: 1000, price: 90000 }
+  ],
+  // Custom amount, charged at pricePerCredit.
+  custom: { min: 100, max: 20000, step: 10 }
+};
+
+/** Credits and price for a pack id, or for a custom credit amount. Throws a message on bad input. */
+export function quoteCredits({ packId, credits }) {
+  if (packId && packId !== 'custom') {
+    const pack = CREDIT_PRICING.packs.find((p) => p.id === packId);
+    if (!pack) throw new Error('Paket kredit tidak dikenal.');
+    return { pack: pack.id, credits: pack.credits, price: pack.price };
+  }
+  const n = Math.floor(Number(credits));
+  const { min, max, step } = CREDIT_PRICING.custom;
+  if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Jumlah kredit harus ${min} sampai ${max}.`);
+  if (n % step) throw new Error(`Jumlah kredit harus kelipatan ${step}.`);
+  return { pack: 'custom', credits: n, price: n * CREDIT_PRICING.pricePerCredit };
+}
+
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 /** Start of the current calendar month and day in Asia/Jakarta, as UTC Dates, plus the next month. */
