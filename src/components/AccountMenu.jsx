@@ -52,6 +52,7 @@ export default function AccountMenu() {
   const name = account?.user?.name || meta.full_name || meta.name || user.email;
   const avatar = account?.user?.avatar || meta.avatar_url || meta.picture;
   const balance = account?.credits?.balance;
+  const shown = typeof balance === 'number' ? balance.toLocaleString('id-ID') : balance;
   const low = typeof balance === 'number' && balance < (account?.credits?.lowBalance ?? 5);
   const syncUi = SYNC_UI[sync.state] || SYNC_UI.idle;
   const SyncIcon = syncUi.icon;
@@ -66,11 +67,11 @@ export default function AccountMenu() {
           type="button"
           onClick={openUpgrade}
           className={`sm-press-soft relative inline-flex items-center gap-1 h-9 px-2.5 sm:px-3 rounded-full text-xs font-extrabold text-ink-900 ${low ? 'bg-coral-100 hover:bg-coral-200 ring-1 ring-coral-300' : 'bg-marigold-100 hover:bg-marigold-200'}`}
-          title={low ? `Energy tinggal ${balance}. Fitur tanpa AI tetap bisa dipakai. Klik untuk isi ulang.` : 'Energy Kamu. Klik untuk isi ulang.'}
-          aria-label={low ? `Energy tinggal ${balance}, hampir habis. Isi ulang` : `Energy Kamu ${balance}. Isi ulang`}
+          title={low ? `Energy tinggal ${shown}. Fitur tanpa AI tetap bisa dipakai. Klik untuk isi ulang.` : 'Energy Kamu. Klik untuk isi ulang.'}
+          aria-label={low ? `Energy tinggal ${shown}, hampir habis. Isi ulang` : `Energy Kamu ${shown}. Isi ulang`}
         >
           {low ? <BatteryLow className="w-4 h-4 text-coral-600" aria-hidden="true" /> : <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" />}
-          {balance}
+          {shown}
           {low && <span className="hidden md:inline font-bold text-coral-600">· hampir habis</span>}
           {low && <span className="sm-nudge md:hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-coral-500 border-2 border-paper-50" aria-hidden="true" />}
         </button>
@@ -108,7 +109,7 @@ export default function AccountMenu() {
               <span className="text-xs font-bold text-ink-700">Energy Kamu</span>
               <span className="inline-flex items-center gap-1 text-sm font-extrabold text-ink-900">
                 <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" />
-                {typeof balance === 'number' ? balance : '–'}
+                {typeof balance === 'number' ? shown : '–'}
               </span>
             </div>
             {typeof balance !== 'number' && <p className="text-[11px] font-semibold text-ink-500 mt-1.5">{accountError || 'Memuat Energy...'}</p>}

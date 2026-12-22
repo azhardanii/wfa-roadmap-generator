@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Hourglass, Link2, Loader2, Users, Wallet, Ban } from 'lucide-react';
+import { Check, Copy, Hourglass, Link2, Loader2, Users, Wallet, Ban, Landmark, BatteryCharging } from 'lucide-react';
+import NumberInput from './NumberInput';
 import { useAuth } from '../context/AuthContext';
 import { RetryButton } from './SettingsView';
 import {
@@ -18,6 +19,7 @@ export const PAYOUT_METHODS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niag
 const WITHDRAW_STATUS = {
   pending: { label: 'Diproses', tone: 'bg-marigold-100 text-ink-900' },
   paid: { label: 'Sudah ditransfer', tone: 'bg-leaf-100 text-leaf-700' },
+  energy: { label: 'Jadi Energy', tone: 'bg-marigold-100 text-ink-900' },
   rejected: { label: 'Ditolak', tone: 'bg-coral-100 text-coral-600' }
 };
 
@@ -280,23 +282,40 @@ function PayoutForm({ payout, onSaved }) {
   );
 }
 
-function WithdrawForm({ affiliate, minWithdrawal, onDone }) {
+const WITHDRAW_KINDS = [
+  { id: 'cash', label: 'Rupiah', icon: Landmark },
+  { id: 'energy', label: 'Energy', icon: BatteryCharging }
+];
+
+function WithdrawForm({ affiliate, limits, onDone }) {
+  const { refreshAccount } = useAuth();
+  const [kind, setKind] = useState('cash');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [done, setDone] = useState('');
   const hasPayout = affiliate.payout.method && affiliate.payout.accountName && affiliate.payout.accountNumber;
   const pending = affiliate.pending > 0;
+  const energy = kind === 'energy';
+  const price = limits.energyPrice || 100;
+  const min = energy ? limits.minWithdrawalEnergy ?? 10000 : limits.minWithdrawal ?? 50000;
   const n = Math.floor(Number(amount));
-  const canAsk = hasPayout && !pending && affiliate.available >= minWithdrawal;
+  const canAsk = energy ? affiliate.available >= min : hasPayout && !pending && affiliate.available >= min;
+  const energyOut = Math.floor((n || 0) / price);
 
   const submit = async (e) => {
     e.preventDefault();
     if (!canAsk || !(n > 0) || busy) return;
     setBusy(true);
     setError('');
+    setDone('');
     try {
-      onDone(await requestWithdrawal(n));
+      const res = await requestWithdrawal(n, kind);
+      onDone(res);
       setAmount('');
+      if (res.payout?.kind === 'energy') refreshAccount?.();
+      if (res.payout?.kind === 'energy') setDone(`+${res.payout.energy.toLocaleString('id-ID')} Energy sudah masuk ke akunmu.`);
+      else setDone('Permintaan terkirim. Admin mentransfer ke rekeningmu.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -304,34 +323,55 @@ function WithdrawForm({ affiliate, minWithdrawal, onDone }) {
     }
   };
 
-  let hint = `Minimal ${formatRupiah(minWithdrawal)}.`;
-  if (pending) hint = `Penarikan ${formatRupiah(affiliate.pending)} sedang diproses admin.`;
-  else if (!hasPayout) hint = 'Isi rekening tujuan dulu.';
-  else if (affiliate.available < minWithdrawal) hint = `Komisi bisa ditarik setelah mencapai ${formatRupiah(minWithdrawal)}.`;
+  let hint = energy
+    ? `Langsung masuk. ${formatRupiah(price)} komisi = 1 Energy. Minimal ${formatRupiah(min)}.`
+    : `Ditransfer admin ke rekeningmu. Minimal ${formatRupiah(min)}.`;
+  if (!energy && pending) hint = `Penarikan ${formatRupiah(affiliate.pending)} sedang diproses admin.`;
+  else if (!energy && !hasPayout) hint = 'Isi rekening tujuan dulu.';
+  else if (affiliate.available < min) hint = `Komisi bisa ${energy ? 'ditukar' : 'ditarik'} setelah mencapai ${formatRupiah(min)}.`;
 
   return (
     <form onSubmit={submit} aria-labelledby="withdraw-title">
       <h3 id="withdraw-title" className="text-xs font-extrabold text-ink-800">
-        Tarik komisi
+        Cairkan komisi jadi
       </h3>
+      <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-full bg-paper-200 p-1" role="radiogroup" aria-label="Cairkan komisi jadi">
+        {WITHDRAW_KINDS.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            role="radio"
+            aria-checked={kind === k.id}
+            onClick={() => {
+              setKind(k.id);
+              setError('');
+              setDone('');
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-extrabold ${kind === k.id ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'}`}
+          >
+            <k.icon className="w-3.5 h-3.5" aria-hidden="true" /> {k.label}
+          </button>
+        ))}
+      </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <label htmlFor="withdraw-amount" className="sr-only">
-          Jumlah penarikan dalam rupiah
+          Jumlah komisi dalam rupiah
         </label>
         <div className="relative flex-1 basis-40">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-extrabold text-ink-500" aria-hidden="true">
             Rp
           </span>
-          <input
+          <NumberInput
             id="withdraw-amount"
-            type="number"
-            inputMode="numeric"
-            min={minWithdrawal}
-            max={affiliate.available}
             value={amount}
             disabled={!canAsk}
-            onChange={(e) => setAmount(e.target.value)}
-            className="no-spin w-full rounded-xl bg-white pl-9 pr-3 py-2.5 text-sm font-extrabold text-ink-900 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none disabled:bg-paper-100 disabled:cursor-not-allowed"
+            maxDigits={10}
+            placeholder={min.toLocaleString('id-ID')}
+            onChange={(v) => {
+              setAmount(v);
+              setDone('');
+            }}
+            className="w-full rounded-xl bg-white pl-9 pr-3 py-2.5 text-sm font-extrabold text-ink-900 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none disabled:bg-paper-100 disabled:cursor-not-allowed"
           />
         </div>
         <button
@@ -348,10 +388,21 @@ function WithdrawForm({ affiliate, minWithdrawal, onDone }) {
           className="sm-press inline-flex items-center gap-1.5 rounded-full bg-ink-900 px-4 py-2 text-sm font-extrabold text-white disabled:opacity-45 disabled:cursor-not-allowed"
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-          Ajukan
+          {energy ? 'Tukar' : 'Ajukan'}
         </button>
       </div>
+      {energy && n > 0 && (
+        <p className="mt-1.5 text-xs font-extrabold text-ink-800">
+          Jadi {energyOut.toLocaleString('id-ID')} Energy
+          {n % price ? <span className="font-semibold text-ink-500"> (sisa {formatRupiah(n % price)} tetap jadi komisi)</span> : null}
+        </p>
+      )}
       <p className="mt-1.5 text-[11px] font-semibold text-ink-500">{hint}</p>
+      {done && (
+        <p className="mt-1 text-xs font-bold text-leaf-700" role="status">
+          {done}
+        </p>
+      )}
       {error && (
         <p className="mt-1 text-xs font-bold text-coral-600" role="alert">
           {error}
@@ -418,10 +469,10 @@ function Dashboard({ data, onChange }) {
             <Wallet className="w-5 h-5 text-marigold-700" aria-hidden="true" /> Pencairan
           </h2>
           <p className="text-xs font-bold text-ink-600">
-            Sudah ditransfer {formatRupiah(a.paid)} · diproses {formatRupiah(a.pending)}
+            Sudah dicairkan {formatRupiah(a.paid)} · diproses {formatRupiah(a.pending)}
           </p>
         </div>
-        <WithdrawForm affiliate={a} minWithdrawal={data.minWithdrawal} onDone={onChange} />
+        <WithdrawForm affiliate={a} limits={data} onDone={onChange} />
         <PayoutForm payout={a.payout} onSaved={onChange} />
       </section>
 
@@ -468,7 +519,9 @@ function Dashboard({ data, onChange }) {
               <li key={w.id} className="flex items-start justify-between gap-3 py-2.5">
                 <div className="min-w-0">
                   <p className="text-[13px] font-extrabold text-ink-900">
-                    {formatRupiah(w.amount)} ke {w.method} {w.accountNumber}
+                    {w.kind === 'energy'
+                      ? `${formatRupiah(w.amount)} ditukar jadi ${(w.energy || 0).toLocaleString('id-ID')} Energy`
+                      : `${formatRupiah(w.amount)} ke ${w.method} ${w.accountNumber}`}
                   </p>
                   <p className="text-[11px] font-semibold text-ink-500">
                     Diajukan {formatDateTime(w.requestedAt)}
@@ -477,7 +530,9 @@ function Dashboard({ data, onChange }) {
                   </p>
                   {w.adminNote && <p className="text-xs font-semibold text-ink-700 mt-0.5">Catatan admin: {w.adminNote}</p>}
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${WITHDRAW_STATUS[w.status]?.tone}`}>{WITHDRAW_STATUS[w.status]?.label}</span>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${WITHDRAW_STATUS[w.kind === 'energy' ? 'energy' : w.status]?.tone}`}>
+                  {WITHDRAW_STATUS[w.kind === 'energy' ? 'energy' : w.status]?.label}
+                </span>
               </li>
             ))}
           </ul>

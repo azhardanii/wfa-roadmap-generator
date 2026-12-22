@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BatteryCharging, Check, Loader2, Trash2, UserRound, AlertTriangle, RefreshCw, X, TicketPercent } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './AccountMenu';
@@ -92,7 +93,7 @@ function DeleteAccountDialog({ userId, onClose }) {
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
       <button type="button" className="absolute inset-0 bg-ink-900/55 backdrop-blur-[2px]" aria-label="Tutup" onClick={() => !busy && onClose()} />
       <form onSubmit={submit} className="relative w-full max-w-md rounded-[28px] bg-paper-50 border-2 border-ink-900 shadow-pop p-6 sm-live-pop">
@@ -145,7 +146,8 @@ function DeleteAccountDialog({ userId, onClose }) {
           </button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 }
 

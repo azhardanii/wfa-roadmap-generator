@@ -44,7 +44,7 @@ export function quoteCredits({ packId, credits }) {
   }
   const n = Math.floor(Number(credits));
   const { min, max, step } = CREDIT_PRICING.custom;
-  if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Jumlah Energy harus ${min} sampai ${max}.`);
+  if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Jumlah Energy harus ${min.toLocaleString('id-ID')} sampai ${max.toLocaleString('id-ID')}.`);
   if (n % step) throw new Error(`Jumlah Energy harus kelipatan ${step}.`);
   return { pack: 'custom', credits: n, price: n * CREDIT_PRICING.pricePerCredit };
 }

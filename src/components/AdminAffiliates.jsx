@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Copy, Loader2, Search, X, Send, UserCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { RetryButton } from './SettingsView';
 import { TierLadder } from './AffiliateView';
+import NumberInput from './NumberInput';
 import {
   adminListAffiliates,
   adminSaveAffiliateSettings,
@@ -29,7 +31,7 @@ export function Modal({ title, onClose, busy = false, children, wide = false }) 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" className="absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" aria-label="Tutup" onClick={() => !busy && onClose()} />
       <div className={`relative w-full ${wide ? 'max-w-2xl' : 'max-w-md'} flex flex-col max-h-[92vh] overflow-hidden rounded-[28px] bg-paper-50 border-2 border-ink-900 shadow-pop sm-live-pop`}>
@@ -41,7 +43,8 @@ export function Modal({ title, onClose, busy = false, children, wide = false }) 
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -95,7 +98,7 @@ function RatesFields({ value, onChange, idPrefix }) {
             <label htmlFor={`${idPrefix}-min-${i}`} className="text-[11px] font-bold text-ink-600 whitespace-nowrap">
               mulai
             </label>
-            <input id={`${idPrefix}-min-${i}`} type="number" min="1" value={t.min} onChange={(e) => setTier(i, 'min', e.target.value)} className={`${field} no-spin`} />
+            <NumberInput id={`${idPrefix}-min-${i}`} value={t.min} onChange={(v) => setTier(i, 'min', v)} maxDigits={7} className={field} />
             <span className="text-[11px] font-bold text-ink-600">orang</span>
           </div>
           <div className="relative">
@@ -260,7 +263,12 @@ function ProcessDialog({ withdrawal, mode, onClose, onDone }) {
 }
 
 function DefaultsForm({ settings, onSaved }) {
-  const [value, setValue] = useState({ baseRate: settings.baseRate, tiers: settings.tiers.map((t) => ({ ...t })), minWithdrawal: settings.minWithdrawal });
+  const [value, setValue] = useState({
+    baseRate: settings.baseRate,
+    tiers: settings.tiers.map((t) => ({ ...t })),
+    minWithdrawal: String(settings.minWithdrawal ?? 50000),
+    minWithdrawalEnergy: String(settings.minWithdrawalEnergy ?? 10000)
+  });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const save = async (e) => {
@@ -268,7 +276,7 @@ function DefaultsForm({ settings, onSaved }) {
     setBusy(true);
     setMsg(null);
     try {
-      const { settings: next } = await adminSaveAffiliateSettings({ ...toRates(value), minWithdrawal: Number(value.minWithdrawal) });
+      const { settings: next } = await adminSaveAffiliateSettings({ ...toRates(value), minWithdrawal: Number(value.minWithdrawal), minWithdrawalEnergy: Number(value.minWithdrawalEnergy) });
       onSaved(next);
       setMsg({ ok: true, text: 'Tersimpan.' });
     } catch (err) {
@@ -286,11 +294,15 @@ function DefaultsForm({ settings, onSaved }) {
       <div className="mt-3">
         <RatesFields value={value} onChange={(v) => setValue((s) => ({ ...s, ...v }))} idPrefix="defaults" />
       </div>
-      <div className="mt-2 grid grid-cols-[1fr_8rem] items-center gap-2">
+      <div className="mt-3 grid grid-cols-[1fr_9rem] items-center gap-x-2 gap-y-2">
         <label htmlFor="defaults-min" className="text-xs font-extrabold text-ink-800">
-          Minimal penarikan (Rp)
+          Minimal tarik ke rekening <span className="font-semibold text-ink-500">(Rp)</span>
         </label>
-        <input id="defaults-min" type="number" min="1000" step="1000" value={value.minWithdrawal} onChange={(e) => setValue((s) => ({ ...s, minWithdrawal: e.target.value }))} className={`${field} no-spin`} />
+        <NumberInput id="defaults-min" value={value.minWithdrawal} onChange={(v) => setValue((s) => ({ ...s, minWithdrawal: v }))} maxDigits={9} className={field} />
+        <label htmlFor="defaults-min-energy" className="text-xs font-extrabold text-ink-800">
+          Minimal tukar jadi Energy <span className="font-semibold text-ink-500">(Rp komisi)</span>
+        </label>
+        <NumberInput id="defaults-min-energy" value={value.minWithdrawalEnergy} onChange={(v) => setValue((s) => ({ ...s, minWithdrawalEnergy: v }))} maxDigits={9} className={field} />
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
         {msg && (
@@ -597,16 +609,18 @@ export default function AdminAffiliates() {
               <li key={w.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                 <div className="min-w-0">
                   <p className="text-[13px] font-extrabold text-ink-900 break-all">
-                    {formatRupiah(w.amount)} · {w.code} · {w.method} {w.accountNumber}
+                    {w.kind === 'energy'
+                      ? `${formatRupiah(w.amount)} · ${w.code} · ditukar jadi ${(w.energy || 0).toLocaleString('id-ID')} Energy`
+                      : `${formatRupiah(w.amount)} · ${w.code} · ${w.method} ${w.accountNumber}`}
                   </p>
                   <p className="text-[11px] font-semibold text-ink-500 break-all">
-                    {formatDateTime(w.processedAt)} oleh {w.processedBy}
+                    {formatDateTime(w.processedAt)} {w.kind === 'energy' ? 'otomatis' : `oleh ${w.processedBy}`}
                     {w.transferRef ? ` · ref ${w.transferRef}` : ''}
                     {w.adminNote ? ` · ${w.adminNote}` : ''}
                   </p>
                 </div>
-                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${w.status === 'paid' ? 'bg-leaf-100 text-leaf-700' : 'bg-coral-100 text-coral-600'}`}>
-                  {w.status === 'paid' ? 'Ditransfer' : 'Ditolak'}
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${w.status === 'paid' ? (w.kind === 'energy' ? 'bg-marigold-100 text-ink-900' : 'bg-leaf-100 text-leaf-700') : 'bg-coral-100 text-coral-600'}`}>
+                  {w.status !== 'paid' ? 'Ditolak' : w.kind === 'energy' ? 'Jadi Energy' : 'Ditransfer'}
                 </span>
               </li>
             ))}

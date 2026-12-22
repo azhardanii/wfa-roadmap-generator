@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock, Users, Handshake, TicketPercent, LineChart } from 'lucide-react';
 import AdminAffiliates from './AdminAffiliates';
 import AdminVouchers from './AdminVouchers';
@@ -6,6 +7,7 @@ import AdminStats from './AdminStats';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './AccountMenu';
 import DeleteConfirmModal from './DeleteConfirmModal';
+import NumberInput from './NumberInput';
 import { EnergyHistory, RetryButton } from './SettingsView';
 import { adminListUsers, adminAddUser, adminUpdateUser, adminUserLedger, adminDeleteUser, formatDateTime } from '../services/accountApi';
 
@@ -44,7 +46,7 @@ function EnergyDialog({ target, onClose, onSaved }) {
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="energy-dialog-title">
       <button type="button" className="absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" aria-label="Tutup" onClick={() => !busy && onClose()} />
       <div className="relative w-full max-w-lg flex flex-col max-h-[92vh] overflow-hidden rounded-[28px] bg-paper-50 border-2 border-ink-900 shadow-pop sm-live-pop">
@@ -81,15 +83,13 @@ function EnergyDialog({ target, onClose, onSaved }) {
             <label htmlFor="energy-amount" className="block mt-3 text-xs font-extrabold text-ink-700">
               Jumlah Energy
             </label>
-            <input
+            <NumberInput
               id="energy-amount"
-              type="number"
-              inputMode="numeric"
-              min="1"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={setAmount}
+              maxDigits={7}
               placeholder="contoh 50"
-              className="no-spin mt-1 w-full rounded-xl bg-white px-3 py-2 text-sm font-extrabold text-ink-900 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none"
+              className="mt-1 w-full rounded-xl bg-white px-3 py-2 text-sm font-extrabold text-ink-900 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none"
             />
             <label htmlFor="energy-note" className="block mt-3 text-xs font-extrabold text-ink-700">
               Catatan untuk pengguna <span className="font-semibold text-ink-500">(opsional, tampil di riwayatnya)</span>
@@ -121,7 +121,8 @@ function EnergyDialog({ target, onClose, onSaved }) {
           <EnergyHistory load={load} showActor refreshKey={historyKey} />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -217,7 +218,7 @@ function UserRow({ u, isMe, onEnergy, onRole, onDelete, busy }) {
           type="button"
           onClick={onEnergy}
           className="sm-press-soft inline-flex items-center gap-1 rounded-full bg-marigold-100 hover:bg-marigold-200 px-3 py-1.5 text-xs font-extrabold text-ink-900"
-          aria-label={`Atur Energy ${u.email}, sekarang ${u.balance}`}
+          aria-label={`Atur Energy ${u.email}, sekarang ${u.balance.toLocaleString('id-ID')}`}
         >
           <BatteryCharging className="w-4 h-4 text-marigold-700" aria-hidden="true" /> {u.balance.toLocaleString('id-ID')}
         </button>

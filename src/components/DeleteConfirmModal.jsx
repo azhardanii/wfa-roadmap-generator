@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 
 export default function DeleteConfirmModal({
@@ -12,7 +13,7 @@ export default function DeleteConfirmModal({
 }) {
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/65 backdrop-blur-sm animate-fadeIn">
       <div className="bg-paper-50 rounded-3xl w-full max-w-sm overflow-hidden shadow-pop border-2 border-ink-900">
         <div className="p-6 text-center paper-sheet-grid">
@@ -48,6 +49,7 @@ export default function DeleteConfirmModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

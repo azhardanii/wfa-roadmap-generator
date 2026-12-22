@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Coins, BatteryCharging, Copy, Check, ExternalLink, Loader2, RefreshCw, ArrowLeft, Clock, AlertTriangle, Pencil } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Coins, BatteryCharging, Copy, Check, ExternalLink, Loader2, RefreshCw, ArrowLeft, Clock, AlertTriangle, Pencil, TicketPercent } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { getBillingOptions, getPaymentMethods, createCreditCheckout, getCreditOrder, formatRupiah, newIntentId } from '../services/billing';
+import { claimVoucher } from '../services/accountApi';
+import NumberInput from './NumberInput';
 
 const COST_LABELS = {
   roadmap: 'Generate roadmap',
@@ -155,6 +158,103 @@ function PayView({ order, method, onBack, onCheck, checking }) {
   );
 }
 
+function VoucherView({ onBack, onClaimed, onClose }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [claimed, setClaimed] = useState(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!code.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await claimVoucher(code.trim());
+      setClaimed(r);
+      confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, zIndex: 90, disableForReducedMotion: true });
+      await onClaimed?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (claimed) {
+    return (
+      <div className="text-center py-4">
+        <span className="w-14 h-14 mx-auto rounded-full bg-leaf-100 flex items-center justify-center text-3xl" aria-hidden="true">
+          🎟️
+        </span>
+        <h2 id="topup-title" className="font-display text-2xl font-extrabold text-ink-900 mt-3">
+          +{Number(claimed.energy).toLocaleString('id-ID')} Energy masuk
+        </h2>
+        <p className="text-sm font-semibold text-ink-600 mt-1">
+          Voucher {claimed.code} terpakai. Energy Kamu sekarang <span className="font-extrabold text-ink-900">{Number(claimed.balance).toLocaleString('id-ID')}</span>.
+        </p>
+        <button type="button" onClick={onClose} className="sm-press mt-5 px-6 py-2.5 rounded-full bg-ink-900 text-white text-sm font-extrabold">
+          Lanjut pakai Ara
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-extrabold text-ink-500 hover:text-ink-800">
+        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Kembali ke isi ulang
+      </button>
+      <div className="mt-3 flex items-center gap-3 pr-8">
+        <span className="w-11 h-11 shrink-0 rounded-full bg-marigold-200 text-marigold-700 flex items-center justify-center">
+          <TicketPercent className="w-6 h-6" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 id="topup-title" className="font-display text-xl font-extrabold text-ink-900 leading-tight">
+            Pakai kode voucher
+          </h2>
+          <p className="text-xs font-semibold text-ink-500 mt-0.5">Satu voucher hanya bisa dipakai sekali per akun.</p>
+        </div>
+      </div>
+      <label htmlFor="topup-voucher" className="block mt-4 text-xs font-extrabold text-ink-700">
+        Kode voucher
+      </label>
+      <input
+        ref={inputRef}
+        id="topup-voucher"
+        value={code}
+        onChange={(e) => {
+          setCode(e.target.value.toUpperCase().replace(/s/g, ''));
+          setError('');
+        }}
+        maxLength={32}
+        placeholder="Contoh: ENERGYARA"
+        autoComplete="off"
+        spellCheck={false}
+        className="mt-1 w-full rounded-xl bg-white px-3 py-3 font-mono text-base font-bold tracking-wide text-ink-900 placeholder:font-sans placeholder:tracking-normal placeholder:text-ink-400 ring-1 ring-ink-900/25 focus:ring-2 focus:ring-ink-900 outline-none"
+      />
+      {error && (
+        <p className="mt-2 text-xs font-bold text-coral-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={!code.trim() || busy}
+        className="sm-press mt-4 w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-ink-900 text-white text-sm font-extrabold disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <TicketPercent className="w-4 h-4 text-marigold-300" aria-hidden="true" />}
+        {busy ? 'Mengecek kode...' : 'Pakai voucher'}
+      </button>
+    </form>
+  );
+}
+
 /** Credit top-up: pick a pack, pick a payment method, pay inside the app. */
 export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh }) {
   const [options, setOptions] = useState(null);
@@ -168,6 +268,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  const [voucherOpen, setVoucherOpen] = useState(false);
   const intentRef = useRef(null);
   const balance = account?.credits?.balance ?? detail.credits?.balance ?? 0;
   const dailyHit = detail.code === 'daily_limit';
@@ -283,7 +384,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
   const paid = order?.status === 'PAID';
   const closedOrder = order && (order.status === 'EXPIRED' || order.status === 'FAILED');
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="topup-title">
       <button type="button" className="absolute inset-0 bg-ink-900/45 backdrop-blur-[2px]" aria-label="Tutup" onClick={onClose} />
       <div className="relative w-full max-w-lg flex flex-col max-h-[92vh] overflow-hidden rounded-[28px] bg-paper-50 shadow-[0_24px_60px_-20px_rgba(8,28,21,0.6)] sm-live-pop">
@@ -292,7 +393,9 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
         </button>
         <div className="scroll-inset min-h-0 overflow-y-auto overscroll-contain my-2 mr-1.5 py-3 pl-5 pr-3.5 sm:py-4 sm:pl-6 sm:pr-[18px]">
 
-        {paid ? (
+        {voucherOpen ? (
+          <VoucherView onBack={() => setVoucherOpen(false)} onClaimed={onRefresh} onClose={onClose} />
+        ) : paid ? (
           <div className="text-center py-4">
             <span className="w-14 h-14 mx-auto rounded-full bg-leaf-100 flex items-center justify-center text-3xl">🎉</span>
             <h2 id="topup-title" className="font-display text-2xl font-extrabold text-ink-900 mt-3">
@@ -320,6 +423,17 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                 </p>
               </div>
             </div>
+            {!dailyHit && !(order && !closedOrder) && (
+              <button
+                type="button"
+                onClick={() => setVoucherOpen(true)}
+                className="sm-press-soft mt-4 w-full flex items-center gap-2.5 rounded-2xl border-2 border-dashed border-marigold-500/70 bg-marigold-100/60 hover:bg-marigold-100 px-3 py-2.5 text-left"
+              >
+                <TicketPercent className="w-5 h-5 shrink-0 text-marigold-700" aria-hidden="true" />
+                <span className="min-w-0 flex-1 text-sm font-extrabold text-ink-900">Punya kode voucher?</span>
+                <span className="shrink-0 rounded-full bg-ink-900 px-3 py-1 text-xs font-extrabold text-white">Pakai</span>
+              </button>
+            )}
             {detail.error && <p className="text-sm font-semibold text-ink-600 mt-3 leading-relaxed">{detail.error}</p>}
             {detail.code && (
               <p className="mt-2 rounded-2xl bg-leaf-100/70 px-3 py-2 text-xs font-bold text-leaf-700 leading-relaxed">
@@ -357,26 +471,22 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                         >
                           <span className="block text-xs font-extrabold text-ink-700">Isi Energy Sendiri</span>
                           <span className="mt-1.5 flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-ink-900/25 focus-within:ring-2 focus-within:ring-ink-900">
-                            <input
+                            <NumberInput
                               id="custom-credits"
-                              type="number"
-                              inputMode="numeric"
-                              min={pricing.custom.min}
-                              max={pricing.custom.max}
-                              step={pricing.custom.step}
                               value={custom}
-                              placeholder={String(pricing.custom.min)}
+                              maxDigits={6}
+                              placeholder={pricing.custom.min.toLocaleString('id-ID')}
                               onFocus={() => setSelected('custom')}
-                              onChange={(e) => setCustom(e.target.value)}
+                              onChange={setCustom}
                               aria-label="Jumlah Energy"
-                              className="no-spin w-full min-w-0 bg-transparent font-display text-lg font-extrabold text-ink-900 outline-none"
+                              className="w-full min-w-0 bg-transparent font-display text-lg font-extrabold text-ink-900 outline-none"
                             />
                             <Pencil className="w-3.5 h-3.5 shrink-0 text-ink-400" aria-hidden="true" />
                           </span>
                           <span className="mt-1 block text-sm font-extrabold text-ink-800">
                             {on && !quote?.valid ? (
                               <span className="text-[11px] text-coral-600">
-                                Min. {formatRupiah(pricing.custom.min * pricing.pricePerCredit)}, kelipatan {pricing.custom.step} Energy
+                                Min. {formatRupiah(pricing.custom.min * pricing.pricePerCredit)}, kelipatan {pricing.custom.step.toLocaleString('id-ID')} Energy
                               </span>
                             ) : (
                               formatRupiah((Number(custom) || 0) * pricing.pricePerCredit)
@@ -467,7 +577,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                         .map(([k, v]) => (
                           <li key={k} className="flex items-center justify-between text-xs font-semibold text-ink-700">
                             <span>{COST_LABELS[k] || k}</span>
-                            <span className="font-extrabold text-ink-900">{v} Energy</span>
+                            <span className="font-extrabold text-ink-900">{v.toLocaleString('id-ID')} Energy</span>
                           </li>
                         ))}
                     </ul>
@@ -482,6 +592,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
         )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

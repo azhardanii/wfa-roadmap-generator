@@ -41,6 +41,8 @@ export function describeLedger(entry) {
       return 'Bonus menyelesaikan panduan awal';
     case 'voucher':
       return entry.code ? `Voucher ${entry.code}` : 'Voucher Energy';
+    case 'commission':
+      return 'Komisi afiliasi ditukar jadi Energy';
     default:
       return 'Penyesuaian';
   }
@@ -56,7 +58,7 @@ export const claimVoucher = (code) => apiRequest('/api/vouchers/claim', { method
 export const getMyAffiliate = () => apiRequest('/api/affiliate');
 export const applyAffiliate = (form) => apiRequest('/api/affiliate', { method: 'POST', body: form });
 export const saveAffiliatePayout = (payout) => apiRequest('/api/affiliate/payout', { method: 'PUT', body: payout });
-export const requestWithdrawal = (amount) => apiRequest('/api/affiliate/withdrawals', { method: 'POST', body: { amount } });
+export const requestWithdrawal = (amount, kind = 'cash') => apiRequest('/api/affiliate/withdrawals', { method: 'POST', body: { amount, kind } });
 
 export const claimOnboardingBonus = () => apiRequest('/api/me/onboarding-bonus', { method: 'POST' });
 export const adminStats = (days = 30) => apiRequest(`/api/admin/stats?days=${days}`);
@@ -107,6 +109,7 @@ export async function submitStoredReferral() {
 
 export const affiliateLink = (code) => `${window.location.origin}/?aff=${encodeURIComponent(code)}`;
 
+export const formatNumber = (n) => Math.round(Number(n) || 0).toLocaleString('id-ID');
 export const formatRupiah = (n) => `Rp${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
 
 export const formatRate = (n) => `${Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;

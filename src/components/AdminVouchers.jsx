@@ -3,6 +3,7 @@ import { BatteryCharging, Loader2, Plus, Trash2 } from 'lucide-react';
 import { RetryButton } from './SettingsView';
 import { Modal } from './AdminAffiliates';
 import DeleteConfirmModal from './DeleteConfirmModal';
+import NumberInput from './NumberInput';
 import {
   adminListVouchers,
   adminCreateVoucher,
@@ -71,13 +72,13 @@ function CreateForm({ onCreated }) {
           <label htmlFor="v-energy" className="block text-xs font-extrabold text-ink-800">
             Energy per klaim
           </label>
-          <input id="v-energy" type="number" min="1" inputMode="numeric" value={form.energy} onChange={set('energy')} placeholder="contoh 50" className={`${field} mt-1 no-spin`} />
+          <NumberInput id="v-energy" value={form.energy} onChange={(v) => setForm((f) => ({ ...f, energy: v }))} maxDigits={7} placeholder="contoh 50" className={`${field} mt-1`} />
         </div>
         <div>
           <label htmlFor="v-max" className="block text-xs font-extrabold text-ink-800">
             Batas pemakaian <span className="font-semibold text-ink-500">(orang)</span>
           </label>
-          <input id="v-max" type="number" min="1" inputMode="numeric" value={form.maxClaims} onChange={set('maxClaims')} placeholder="tanpa batas" className={`${field} mt-1 no-spin`} />
+          <NumberInput id="v-max" value={form.maxClaims} onChange={(v) => setForm((f) => ({ ...f, maxClaims: v }))} maxDigits={9} placeholder="tanpa batas" className={`${field} mt-1`} />
         </div>
         <div>
           <label htmlFor="v-exp" className="block text-xs font-extrabold text-ink-800">

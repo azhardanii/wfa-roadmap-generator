@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import { X } from 'lucide-react';
 import { MOODS } from '../services/insights';
@@ -68,7 +69,7 @@ export default function CelebrationDialog({ celebration: c, onRequestInsight, on
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
       <button type="button" className="absolute inset-0 bg-ink-900/55 backdrop-blur-[2px]" aria-label="Tutup" onClick={() => state !== 'loading' && onClose()} />
       <div
@@ -202,6 +203,7 @@ export default function CelebrationDialog({ celebration: c, onRequestInsight, on
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
