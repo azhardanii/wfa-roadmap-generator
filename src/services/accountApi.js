@@ -118,3 +118,8 @@ export function formatDate(iso) {
   if (!iso) return '';
   return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+export const acceptTerms = () => apiRequest('/api/me/consent', { method: 'POST', body: { accepted: true } });
+export const adminOps = () => apiRequest('/api/admin/ops');
+export const adminUpdateOps = (patch) => apiRequest('/api/admin/ops', { method: 'PUT', body: patch });
+export const adminAiUsage = (days = 30) => apiRequest(`/api/admin/ai-usage?days=${days}`);

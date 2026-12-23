@@ -1,0 +1,17 @@
+{
+  "name": "Ara: Dari Impian ke Jadwal Harian",
+  "short_name": "Ara",
+  "description": "Ubah impian jadi roadmap dan jadwal harian.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF5EA",
+  "theme_color": "#163B30",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

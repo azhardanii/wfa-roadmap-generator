@@ -8,6 +8,11 @@ import { isAuthConfigured, initSupabase } from './services/supabase';
 import { selectDatabaseForUser } from './services/db';
 import { startSync } from './services/cloudSync';
 import { captureReferralFromUrl } from './services/accountApi';
+import LegalPage, { legalPageFromPath } from './components/LegalPages.jsx';
+import { loadRuntimeConfig } from './services/runtimeConfig';
+import { initMonitoring, setMonitoringUser } from './services/monitoring';
+import PageBoundary from './components/PageBoundary.jsx';
+import { registerServiceWorker } from './services/pwa';
 import './index.css';
 
 function Splash({ message }) {
@@ -25,6 +30,7 @@ function SyncedApp({ userId }) {
   useEffect(() => {
     let alive = true;
     selectDatabaseForUser(userId);
+    setMonitoringUser(userId);
     startSync(userId).finally(() => alive && setReady(true));
     return () => {
       alive = false;
@@ -48,12 +54,25 @@ function AuthGate() {
 
 captureReferralFromUrl();
 
-initSupabase().finally(() => {
+loadRuntimeConfig().then((cfg) => initMonitoring({ dsn: cfg?.sentryDsn, release: __ARA_VERSION__, environment: cfg?.environment }));
+registerServiceWorker();
+
+const legalPage = legalPageFromPath(window.location.pathname);
+
+if (legalPage) {
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
-      <AuthProvider>
-        <AuthGate />
-      </AuthProvider>
+      <LegalPage page={legalPage} />
+    </React.StrictMode>
+  );
+} else initSupabase().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <PageBoundary name="root">
+        <AuthProvider>
+          <AuthGate />
+        </AuthProvider>
+      </PageBoundary>
     </React.StrictMode>
   );
 });

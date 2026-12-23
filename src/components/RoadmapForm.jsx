@@ -443,6 +443,7 @@ export default function RoadmapForm({
             <textarea
               ref={goalInputRef}
               id="goal-input"
+              maxLength={400}
               rows={2}
               value={goal}
               onFocus={() => setActiveField('goal')}
@@ -473,6 +474,7 @@ export default function RoadmapForm({
             </label>
             <textarea
               id="finish-input"
+              maxLength={600}
               rows={2}
               value={finishLine}
               onFocus={() => setActiveField('finish')}

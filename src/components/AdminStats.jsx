@@ -7,7 +7,7 @@ const RANGES = [14, 30, 90];
 const DAILY_TARGET = 1000000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-const shortDay = (ymd) => {
+export const shortDay = (ymd) => {
   const [, m, d] = String(ymd).split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 };
@@ -21,7 +21,7 @@ const METRICS = [
   { key: 'signups', title: 'Pendaftar baru per hari', format: (n) => `${num(n)} orang` }
 ];
 
-function Tile({ label, value, sub, focal = false }) {
+export function Tile({ label, value, sub, focal = false }) {
   return (
     <div className={`rounded-2xl border-2 px-4 py-3 ${focal ? 'bg-pine-950 text-white border-ink-900 shadow-edge-sm' : 'bg-paper-50 border-ink-900/10'}`}>
       <p className={`text-[11px] font-bold ${focal ? 'text-leaf-200' : 'text-ink-600'}`}>{label}</p>
@@ -31,7 +31,7 @@ function Tile({ label, value, sub, focal = false }) {
   );
 }
 
-function DailyBars({ days, metric }) {
+export function DailyBars({ days, metric }) {
   const [hover, setHover] = useState(null);
   const values = days.map((d) => Number(d[metric.key]) || 0);
   const max = Math.max(1, ...values);

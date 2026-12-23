@@ -52,7 +52,7 @@ export async function deleteLocalDatabase(userId) {
     return;
   }
 }
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export const STORES = {
   ITEMS: 'items',
@@ -61,7 +61,9 @@ export const STORES = {
   ACTIVITY: 'activity',
   INSIGHT_CACHE: 'insightCache',
   // pending cloud writes (see cloudSync.js); not synced itself
-  OUTBOX: 'outbox'
+  OUTBOX: 'outbox',
+  QUARANTINE: 'quarantine',
+  HISTORY: 'history'
 };
 
 // Stores whose records are copied to the cloud, with each one's key field.
@@ -121,6 +123,13 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains(STORES.OUTBOX)) {
         db.createObjectStore(STORES.OUTBOX, { keyPath: 'k' });
+      }
+      if (!db.objectStoreNames.contains(STORES.QUARANTINE)) {
+        db.createObjectStore(STORES.QUARANTINE, { keyPath: 'k' });
+      }
+      if (!db.objectStoreNames.contains(STORES.HISTORY)) {
+        const s = db.createObjectStore(STORES.HISTORY, { keyPath: 'k' });
+        s.createIndex('itemId', 'itemId', { unique: false });
       }
     };
     req.onsuccess = () => resolve(req.result);

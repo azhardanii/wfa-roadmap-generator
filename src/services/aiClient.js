@@ -13,9 +13,9 @@ export class QuotaError extends Error {
   }
 }
 
-export async function callAIProxy({ action, prompt, temperature, responseMimeType = 'application/json', images }) {
+export async function callAIProxy({ action, input, images }) {
   const token = await getAccessToken();
-  const response = await fetch('/api/gemini', {
+  const response = await fetch(`/api/ai/${encodeURIComponent(action)}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -23,9 +23,7 @@ export async function callAIProxy({ action, prompt, temperature, responseMimeTyp
     },
     body: JSON.stringify({
       action,
-      prompt,
-      temperature,
-      responseMimeType,
+      input,
       ...(images && images.length ? { images } : {})
     })
   });

@@ -296,8 +296,8 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
       return p ? { credits: p.credits, price: p.price, valid: true } : null;
     }
     const n = Math.floor(Number(custom));
-    const { min, max, step } = pricing.custom;
-    const valid = Number.isFinite(n) && n >= min && n <= max && n % step === 0;
+    const { min, max, step = 1 } = pricing.custom;
+    const valid = Number.isFinite(n) && n >= min && n <= max && (step <= 1 || n % step === 0);
     return { credits: n || 0, price: (n || 0) * pricing.pricePerCredit, valid };
   }, [pricing, selected, custom]);
 
@@ -486,7 +486,9 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                           <span className="mt-1 block text-sm font-extrabold text-ink-800">
                             {on && !quote?.valid ? (
                               <span className="text-[11px] text-coral-600">
-                                Min. {formatRupiah(pricing.custom.min * pricing.pricePerCredit)}, kelipatan {pricing.custom.step.toLocaleString('id-ID')} Energy
+                                {(Number(custom) || 0) > pricing.custom.max
+                                  ? `Maks. ${pricing.custom.max.toLocaleString('id-ID')} Energy`
+                                  : `Min. ${pricing.custom.min.toLocaleString('id-ID')} Energy (${formatRupiah(pricing.custom.min * pricing.pricePerCredit)})`}
                               </span>
                             ) : (
                               formatRupiah((Number(custom) || 0) * pricing.pricePerCredit)

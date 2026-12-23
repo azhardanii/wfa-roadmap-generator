@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock, Users, Handshake, TicketPercent, LineChart } from 'lucide-react';
+import { BatteryCharging, Loader2, Search, ShieldCheck, Trash2, UserPlus, X, Minus, Plus, Lock, Users, Handshake, TicketPercent, LineChart, Gauge } from 'lucide-react';
 import AdminAffiliates from './AdminAffiliates';
 import AdminVouchers from './AdminVouchers';
 import AdminStats from './AdminStats';
+import AdminOps from './AdminOps';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from './AccountMenu';
 import DeleteConfirmModal from './DeleteConfirmModal';
@@ -359,7 +360,8 @@ export default function AdminView({ onBack }) {
           { id: 'users', label: 'Pengguna', icon: Users },
           { id: 'affiliates', label: 'Afiliasi', icon: Handshake, count: alertCount },
           { id: 'vouchers', label: 'Voucher', icon: TicketPercent },
-          { id: 'stats', label: 'Statistik', icon: LineChart }
+          { id: 'stats', label: 'Statistik', icon: LineChart },
+          { id: 'ops', label: 'Operasional', icon: Gauge }
         ].map((t) => (
           <button
             key={t.id}
@@ -382,6 +384,7 @@ export default function AdminView({ onBack }) {
       {tab === 'affiliates' && <AdminAffiliates />}
       {tab === 'vouchers' && <AdminVouchers />}
       {tab === 'stats' && <AdminStats />}
+      {tab === 'ops' && <AdminOps />}
       {tab === 'users' && (
       <>
       <AddUserForm onAdded={(u) => setUsers((list) => [u, ...(list || [])])} />

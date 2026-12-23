@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import html2canvas from 'html2canvas';
 import confetti from 'canvas-confetti';
 import {
   Sparkles,
@@ -271,6 +270,7 @@ export default function VisionBoardView({
     setExporting(true);
     try {
       await document.fonts?.ready;
+      const { default: html2canvas } = await import('html2canvas');
       const canvas = await html2canvas(boardRef.current, {
         scale: 2.5,
         backgroundColor: palette[3] || '#FFFDF7',

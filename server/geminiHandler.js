@@ -104,6 +104,7 @@ export async function executeGeminiFallback({ prompt, temperature = 0.4, respons
   }
 
   let lastError = null;
+  const usage = { input: 0, output: 0, attempts: 0 };
 
   for (const { key, keySlot, model } of attempts) {
     try {
@@ -139,6 +140,10 @@ export async function executeGeminiFallback({ prompt, temperature = 0.4, respons
       }
 
       const data = await response.json();
+      const meta = data?.usageMetadata || {};
+      usage.input += Number(meta.promptTokenCount) || 0;
+      usage.output += (Number(meta.candidatesTokenCount) || 0) + (Number(meta.thoughtsTokenCount) || 0);
+      usage.attempts += 1;
       const text = extractCandidateText(data);
 
       if (!text) {
@@ -159,7 +164,7 @@ export async function executeGeminiFallback({ prompt, temperature = 0.4, respons
         }
       }
 
-      return { text, modelUsed: model, keySlot };
+      return { text, modelUsed: model, keySlot, usage };
     } catch (err) {
       console.warn(`[Gemini Fallback] Error pada ${model} (key ${keySlot}):`, err?.message || err);
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -170,6 +175,7 @@ export async function executeGeminiFallback({ prompt, temperature = 0.4, respons
     `Semua kombinasi model & kunci AI gagal merespons. ${lastError?.message || 'Silakan coba beberapa saat lagi.'}`
   );
   finalErr.statusCode = 502;
+  finalErr.usage = usage;
   throw finalErr;
 }
 

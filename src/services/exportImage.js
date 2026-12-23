@@ -1,5 +1,3 @@
-import html2canvas from 'html2canvas';
-
 function buildExportFilename(roadmap, ext) {
   const sanitizedTitle = (roadmap?.title || 'Roadmap')
     .replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -17,6 +15,7 @@ async function renderRoadmapCanvas(containerElement, scale = 3.5, backgroundColo
   }
 
   await document.fonts?.ready;
+  const { default: html2canvas } = await import('html2canvas');
 
   const requestedScale = Math.max(2.5, Number(scale) || 3.5);
   const targetWidth = 2200;

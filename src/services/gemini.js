@@ -1,7 +1,7 @@
 // Gemini API Client via Server Proxy (/api/gemini) — Zero Credentials in Frontend
 import { callAIProxy } from './aiClient';
 import { makeId } from './db';
-import { cleanTimeframe, formatDate, scheduleSteps, toYMD } from './timeframe';
+import { cleanTimeframe, scheduleSteps, toYMD } from './timeframe';
 
 const DEFAULT_MODELS = [
   'gemini-4-hydrogen',
@@ -139,65 +139,9 @@ export async function generateRoadmapAI({
   const finish = (finishLine || '').trim();
   const tf = cleanTimeframe(timeframe);
 
-  const targetStepsCount =
-    detailLevel === 'ringkas'
-      ? '5 langkah'
-      : detailLevel === 'mendalam'
-      ? '8 hingga 9 langkah'
-      : '6 hingga 7 langkah';
-
-  const finishSchema = finish ? '' : '\n  "finishLine": "Indikator berhasil yang konkret dan terukur, 1 kalimat",';
-  const timeRules = tf
-    ? `
-8. Jangka waktu roadmap TEPAT ${tf.days} hari kalender, dari ${formatDate(tf.start)} sampai ${formatDate(tf.end)}. Isi "durationDays" (bilangan bulat hari) untuk tiap langkah, dan JUMLAH seluruh durationDays HARUS sama dengan ${tf.days}. Sesuaikan ambisi dan jumlah tugas dengan waktu yang tersedia: kalau waktunya pendek, fokus ke hasil paling penting yang realistis dicapai dalam ${tf.days} hari.`
-    : '';
-  const finishRule = finish
-    ? ''
-    : `
-9. Pengguna belum menulis garis finish. Tentukan sendiri "finishLine" yang konkret, terukur, dan realistis untuk jangka waktunya.`;
-
-  const systemInstruction = `Kamu adalah perencana langkah hidup dan strategi tujuan yang ramah, praktis, dan mudah dipahami siapa saja.
-Tugasmu adalah mengubah input pengguna ("Apa yang ingin dilakukan" dan "Seperti apa garis finish-nya") menjadi roadmap terstruktur yang jelas, realistis, membumi, dan bebas dari istilah teknis yang membingungkan jika topiknya bersifat umum.
-
-ATURAN WAJIB:
-1. Bahasa: Gunakan bahasa yang sama dengan input pengguna (jika Indonesia, jawab dalam bahasa Indonesia yang hangat, lugas, dan mudah dipraktikkan orang awam).
-2. Tanda Baca: DILARANG menggunakan tanda pisah panjang atau long dash (— atau –). Gunakan tanda koma, titik, atau tanda hubung biasa (-) bila diperlukan.
-3. Format: Kamu HARUS merespons HANYA dengan JSON valid murni tanpa teks pembuka atau penutup.
-4. Skema JSON harus tepat seperti ini:
-{
-  "title": "Judul roadmap yang memikat dan spesifik",
-  "summary": "Ringkasan strategi 1-2 kalimat padat yang menjelaskan arah eksekusi",${finishSchema}
-  "steps": [
-    {
-      "id": "step-1",
-      "title": "Nama langkah tindakan konkret",
-      "duration": "Estimasi durasi (misal: '2 Minggu' atau '5 Hari')",${tf ? '\n      "durationDays": 14,' : ''}
-      "description": "Deskripsi singkat 1-2 kalimat tentang fokus dan tujuan langkah ini",
-      "tasks": [
-        { "id": "t1-1", "text": "Aksi spesifik yang bisa dicentang", "completed": false }
-      ]
-    }
-  ]
-}
-5. Jumlah langkah: buat tepat ${targetStepsCount}.
-6. Tugas per langkah: buat 3 sampai 5 aksi checklist per langkah.
-7. Setiap tugas harus berupa kata kerja tindakan nyata yang langsung bisa dikerjakan hari ini.${timeRules}${finishRule}
-10. Jika ada KONTEKS atau CATATAN PENGGUNA, pakai untuk menyesuaikan titik awal, batasan, dan tingkat kesulitan. Catatan pengguna lebih penting daripada asumsi umum.`;
-
-  const userPrompt = `Tujuan / Apa yang ingin dicapai:
-"${goal.trim()}"
-
-Garis Finish / Indikator Berhasil:
-${finish ? `"${finish}"` : '(belum ditulis, tentukan sendiri)'}
-${tf ? `Jangka Waktu: ${formatDate(tf.start)} sampai ${formatDate(tf.end)} (${tf.days} hari)` : typeof timeframe === 'string' && timeframe ? `Target Jangka Waktu: ${timeframe}` : ''}
-${context ? `\nKONTEKS:\n${context}\n` : ''}${note?.trim() ? `\nCATATAN PENGGUNA:\n"${note.trim()}"\n` : ''}
-Buat roadmap JSON sesuai instruksi sekarang.`;
-
   const { text, modelUsed } = await callGeminiProxy({
     action: 'roadmap',
-    prompt: `${systemInstruction}\n\n${userPrompt}`,
-    temperature: 0.4,
-    responseMimeType: 'application/json'
+    input: { goal: goal.trim(), finishLine: finish, detailLevel, timeframe: tf || (typeof timeframe === 'string' ? timeframe : null), context, note }
   });
 
   const parsedRoadmap = parseDefensiveJSON(text);
@@ -226,38 +170,13 @@ export async function refineStepWithAI({
   action,
   goal
 }) {
-  let instruction = '';
-  if (action === 'expand') {
-    instruction = `Pecah langkah berikut menjadi lebih detail dengan sub-tugas yang lebih spesifik, taktis, dan terurai. Pertahankan konteks tujuan umum: "${goal}".`;
-  } else if (action === 'simplify') {
-    instruction = `Sederhanakan langkah berikut agar lebih ringkas, fokus hanya pada hal paling esensial (3 tugas kunci saja). Pertahankan konteks tujuan umum: "${goal}".`;
-  } else {
-    instruction = `Tambahkan 2-3 tugas checklist relevan baru untuk memperkuat langkah ini.`;
-  }
-
-  const prompt = `${instruction}
-Pastikan bahasa mudah dipahami dan JANGAN gunakan tanda pisah panjang (— atau –).
-Langkah saat ini:
-Judul: ${step.title}
-Deskripsi: ${step.description}
-Durasi: ${step.duration}
-Tugas saat ini: ${step.tasks.map(t => `- ${t.text}`).join('\n')}
-
-Keluarkan HANYA JSON dengan format:
-{
-  "title": "string (opsional update)",
-  "description": "string",
-  "duration": "string",
-  "tasks": [
-    { "text": "string", "completed": false }
-  ]
-}`;
-
   const { text } = await callGeminiProxy({
     action: 'refine_step',
-    prompt,
-    temperature: 0.3,
-    responseMimeType: 'application/json'
+    input: {
+      action,
+      goal,
+      step: { title: step.title, description: step.description, duration: step.duration, tasks: (step.tasks || []).map((t) => ({ text: t.text })) }
+    }
   });
 
   const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();

@@ -1,11 +1,27 @@
 import { createClient } from '@supabase/supabase-js';
+import { loadRuntimeConfig } from './runtimeConfig';
 
-/* global __ARA_SUPABASE_URL__, __ARA_SUPABASE_PUBLISHABLE_KEY__ */
 const builtUrl = typeof __ARA_SUPABASE_URL__ === 'string' ? __ARA_SUPABASE_URL__ : '';
 const builtKey = typeof __ARA_SUPABASE_PUBLISHABLE_KEY__ === 'string' ? __ARA_SUPABASE_PUBLISHABLE_KEY__ : '';
 
 export let isAuthConfigured = false;
 export let supabase = null;
+
+export const E2E_SESSION = {
+  access_token: 'e2e-token',
+  user: { id: 'e2e-user', email: 'tester@ara.test', user_metadata: { full_name: 'Penguji Ara' } }
+};
+
+function connectE2E() {
+  supabase = {
+    auth: {
+      getSession: async () => ({ data: { session: E2E_SESSION } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signOut: async () => {}
+    }
+  };
+  isAuthConfigured = true;
+}
 
 function connect(url, key) {
   if (!url || !key) return;
@@ -20,15 +36,10 @@ let initPromise = null;
 export function initSupabase() {
   if (!initPromise) {
     initPromise = (async () => {
+      if (__ARA_E2E__) return connectE2E();
       if (builtUrl && builtKey) return connect(builtUrl, builtKey);
-      try {
-        const res = await fetch('/api/config', { cache: 'no-store' });
-        if (!res.ok) return;
-        const cfg = await res.json();
-        connect(String(cfg?.supabaseUrl || ''), String(cfg?.supabasePublishableKey || ''));
-      } catch {
-        return;
-      }
+      const cfg = await loadRuntimeConfig();
+      connect(String(cfg?.supabaseUrl || ''), String(cfg?.supabasePublishableKey || ''));
     })();
   }
   return initPromise;
@@ -49,6 +60,5 @@ export function signInWithGoogle() {
 
 export async function signOut() {
   await supabase?.auth.signOut();
-  // Reset in-memory state (open IndexedDB, caches) for the next account.
   window.location.replace('/');
 }

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Loader2, Cloud, BatteryCharging, Wallet, Check } from 'lucide-react';
-import OrbVisual from './OrbVisual';
+import { Loader2 } from 'lucide-react';
 import { BrandMark } from './Header';
 import { signInWithGoogle } from '../services/supabase';
 import { CREDITS } from '../../server/plans.js';
+import { LegalLinks } from './LegalPages';
 
 function GoogleIcon() {
   return (
@@ -15,49 +15,6 @@ function GoogleIcon() {
     </svg>
   );
 }
-
-const SAMPLE_TASKS = [
-  { text: 'Jalan cepat 20 menit', done: true },
-  { text: 'Peregangan 10 menit', done: true },
-  { text: 'Tidur sebelum jam 11', done: false }
-];
-
-function SamplePlan() {
-  return (
-    <div className="relative mx-auto w-full max-w-[290px]" aria-label="Contoh impian yang dipecah jadi tugas harian">
-      <div className="relative z-10 -rotate-2 rounded-2xl bg-marigold-200 px-4 py-3 shadow-[0_6px_0_0_rgba(16,36,29,0.18)]">
-        <span className="absolute -top-2 left-1/2 -translate-x-1/2 w-14 h-4 rounded-sm bg-paper-50/80 rotate-1" aria-hidden="true" />
-        <p className="text-[11px] font-extrabold text-ink-600">Impianku</p>
-        <p className="font-display text-base font-extrabold text-ink-900 leading-snug">Bisa lari 10 km tanpa berhenti</p>
-      </div>
-      <div className="relative -mt-1.5 ml-4 rotate-1 rounded-2xl bg-paper-50 px-4 pt-4 pb-3 sm-card-tactile">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-extrabold text-ink-800">Tugas hari ini</p>
-          <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[10px] font-bold text-ink-600">Contoh</span>
-        </div>
-        <ul className="mt-2 grid gap-1.5">
-          {SAMPLE_TASKS.map((t) => (
-            <li key={t.text} className="flex items-center gap-2 text-xs font-semibold text-ink-700">
-              <span
-                className={`w-4 h-4 shrink-0 rounded-[5px] flex items-center justify-center ${t.done ? 'bg-leaf-600 text-white' : 'ring-2 ring-ink-900/25 bg-white'}`}
-                aria-hidden="true"
-              >
-                {t.done && <Check className="w-3 h-3" strokeWidth={3.5} />}
-              </span>
-              <span className={t.done ? 'line-through text-ink-500' : ''}>{t.text}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-const PERKS = [
-  { icon: Cloud, text: 'Catatanmu tersimpan otomatis dan bisa dibuka di HP maupun laptop.' },
-  { icon: BatteryCharging, text: `Gratis dipakai. Akun baru langsung dapat ${CREDITS.welcome} Energy untuk mencoba bantuan AI.` },
-  { icon: Wallet, text: 'Pernah isi ulang Energy? Masuk dengan email yang sama, Energy-nya langsung muncul.' }
-];
 
 export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
@@ -74,79 +31,31 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-paper-100 roadmap-grid-bg flex items-center justify-center p-4 sm:p-8">
-      <main className="w-full max-w-4xl grid gap-4 md:grid-cols-[1.08fr_1fr] md:gap-5">
-        <section className="sm-enter relative overflow-hidden rounded-[28px] bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-6 sm:p-8 shadow-[0_22px_44px_-22px_rgba(8,28,21,0.7)]">
-          <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" aria-hidden="true" />
-          <div
-            className="absolute inset-x-0 bottom-0 pointer-events-none"
-            style={{
-              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.35) 30%, #000 75%)',
-              maskImage: 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.35) 30%, #000 75%)'
-            }}
-            aria-hidden="true"
-          >
-            <OrbVisual size="banner" fit="width" showSun={false} className="w-full" />
-          </div>
-          <div className="relative flex h-full flex-col">
-            <div className="flex items-center gap-2.5">
-              <BrandMark className="w-11 h-11 sm-sticker-bob" />
-              <span className="font-display text-2xl font-extrabold tracking-tight">Ara</span>
-            </div>
-            <h1 className="font-display text-[30px] sm:text-[34px] font-extrabold leading-[1.1] mt-6">
-              Dari impian
-              <br />
-              ke jadwal harian.
-            </h1>
-            <p className="text-sm font-semibold text-paper-100/85 mt-3 leading-relaxed max-w-[34ch]">
-              Tulis impianmu, Ara bantu memecahnya jadi langkah kecil. Kamu tinggal centang tugas tiap hari.
-            </p>
-            <div className="hidden sm:block mt-7 pb-20 md:mt-auto md:pt-8">
-              <SamplePlan />
-            </div>
-            <div className="h-14 sm:hidden" aria-hidden="true" />
-          </div>
-        </section>
+    <div className="min-h-screen bg-paper-100 flex flex-col items-center justify-center gap-6 p-4 sm:p-8">
+      <main className="sm-enter w-full max-w-sm rounded-[28px] bg-paper-50 ring-1 ring-ink-900/[0.07] shadow-[0_12px_32px_-18px_rgba(16,36,29,0.28)] px-6 py-8 sm:px-8 text-center">
+        <BrandMark className="mx-auto w-14 h-14 sm-sticker-bob" />
+        <h1 className="font-display text-[28px] font-extrabold leading-tight text-ink-900 mt-4 text-balance">Dari impian ke jadwal harian.</h1>
+        <p className="text-sm font-semibold text-ink-600 mt-2 leading-relaxed">Tulis impianmu, Ara pecah jadi tugas kecil.</p>
 
-        <section
-          className="sm-enter rounded-[28px] bg-paper-50 ring-1 ring-ink-900/[0.07] shadow-[0_12px_32px_-18px_rgba(16,36,29,0.28)] p-6 sm:p-8 flex flex-col justify-center"
-          style={{ animationDelay: '90ms' }}
-          aria-labelledby="login-title"
+        <button
+          type="button"
+          onClick={start}
+          disabled={busy}
+          className="sm-press mt-7 w-full inline-flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-full bg-white ring-2 ring-ink-900 shadow-[0_4px_0_0_rgba(16,36,29,0.9)] hover:bg-paper-100 text-[15px] font-extrabold text-ink-900 disabled:opacity-70 disabled:cursor-not-allowed"
         >
-          <h2 id="login-title" className="font-display text-2xl font-extrabold text-ink-900">
-            Masuk ke Ara
-          </h2>
-          <p className="text-sm font-semibold text-ink-600 mt-1.5 leading-relaxed">
-            Cukup pakai akun Google. Tidak perlu daftar atau mengingat kata sandi baru.
+          {busy ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <GoogleIcon />}
+          {busy ? 'Membuka Google...' : 'Masuk dengan Google'}
+        </button>
+        {error && (
+          <p className="mt-3 rounded-xl bg-coral-100 px-3 py-2 text-xs font-bold text-coral-600" role="alert">
+            {error}
           </p>
-
-          <button
-            type="button"
-            onClick={start}
-            disabled={busy}
-            className="sm-press mt-6 w-full inline-flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-full bg-white ring-2 ring-ink-900 shadow-[0_4px_0_0_rgba(16,36,29,0.9)] hover:bg-paper-100 text-[15px] font-extrabold text-ink-900 disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            {busy ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <GoogleIcon />}
-            {busy ? 'Membuka Google...' : 'Masuk dengan Google'}
-          </button>
-          {error && (
-            <p className="mt-3 rounded-xl bg-coral-100 px-3 py-2 text-xs font-bold text-coral-600 text-center" role="alert">
-              {error}
-            </p>
-          )}
-
-          <ul className="mt-7 grid gap-3.5">
-            {PERKS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3">
-                <span className="w-8 h-8 shrink-0 rounded-xl bg-pine-100 text-pine-700 flex items-center justify-center">
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <span className="text-[13px] font-semibold text-ink-700 leading-relaxed pt-1">{text}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        )}
+        <p className="mt-4 text-xs font-semibold text-ink-600">Gratis. Akun baru dapat {CREDITS.welcome} Energy.</p>
       </main>
+      <footer className="text-xs">
+        <LegalLinks />
+      </footer>
     </div>
   );
 }

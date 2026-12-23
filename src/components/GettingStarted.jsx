@@ -216,7 +216,7 @@ export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, 
                   )}
                   {current && <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-coral-500 border-2 border-white sm-beacon" />}
                 </span>
-                <span className={`hidden md:inline text-[10px] font-extrabold uppercase tracking-wider ${s.done ? 'text-leaf-700' : 'text-ink-400'}`}>{s.done ? 'Selesai' : `Langkah ${i + 1}`}</span>
+                <span className={`hidden md:inline text-[10px] font-extrabold uppercase tracking-wider ${s.done ? 'text-leaf-700' : 'text-ink-600'}`}>{s.done ? 'Selesai' : `Langkah ${i + 1}`}</span>
               </div>
               <div className="min-w-0 flex-1 flex flex-col">
                 <p className={`text-sm font-extrabold leading-snug ${s.done ? 'text-ink-600' : 'text-ink-900'}`}>

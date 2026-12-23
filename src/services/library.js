@@ -1,5 +1,7 @@
 // Library service: full documents (roadmaps + vision boards) and nested folders in IndexedDB.
-import { dbGet, dbGetAll, dbPut, dbPutMany, dbDelete, STORES, makeId } from './db';
+import { dbGet, dbGetAll, dbPut, dbPutMany, dbDelete, dbPutLocal, dbDeleteLocal, STORES, makeId } from './db';
+import { normalizeItem, SCHEMA_VERSION } from './schema';
+import { reportProblem } from './monitoring';
 import { computePace } from './timeframe';
 import { downloadImage } from './cloudSync';
 
@@ -78,12 +80,40 @@ export async function migrateFromLocalStorage() {
 
 // ---------- Items ----------
 
-export async function listItems() {
-  const all = await dbGetAll(STORES.ITEMS);
-  return all.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+export const QUARANTINE_EVENT = 'ara:quarantine';
+
+async function quarantine(raw, errors) {
+  const id = typeof raw?.id === 'string' && raw.id ? raw.id : null;
+  const record = { k: id || makeId('broken'), itemId: id, title: typeof raw?.title === 'string' ? raw.title : '', errors, at: new Date().toISOString(), data: raw };
+  await dbPutLocal(STORES.QUARANTINE, record);
+  if (id) await dbDeleteLocal(STORES.ITEMS, id);
+  reportProblem('Item rusak dikarantina', { itemId: id, errors });
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(QUARANTINE_EVENT));
 }
 
-export const getItem = (id) => dbGet(STORES.ITEMS, id);
+async function readSafe(raw) {
+  if (raw == null) return null;
+  const { item, errors } = normalizeItem(raw);
+  if (item) return item;
+  await quarantine(raw, errors).catch((err) => console.warn('[library] karantina gagal:', err));
+  return null;
+}
+
+export async function listItems() {
+  const all = await dbGetAll(STORES.ITEMS);
+  const items = [];
+  for (const raw of all) {
+    const item = await readSafe(raw);
+    if (item) items.push(item);
+  }
+  return items.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+}
+
+export const getItem = async (id) => readSafe(await dbGet(STORES.ITEMS, id));
+
+export const listQuarantine = () => dbGetAll(STORES.QUARANTINE);
+
+export const discardQuarantined = (k) => dbDeleteLocal(STORES.QUARANTINE, k);
 
 export async function saveItem(item) {
   const existing = await dbGet(STORES.ITEMS, item.id);
@@ -92,7 +122,9 @@ export async function saveItem(item) {
     type: item.type || existing?.type || 'roadmap',
     folderId: item.folderId !== undefined ? item.folderId : existing?.folderId ?? null,
     createdAt: item.createdAt || existing?.createdAt || new Date().toISOString(),
-    updatedAt: item.updatedAt || new Date().toISOString()
+    updatedAt: item.updatedAt || new Date().toISOString(),
+    schemaVersion: SCHEMA_VERSION,
+    version: Math.max(Number(existing?.version) || 0, Number(item.version) || 0) + 1
   };
   await dbPut(STORES.ITEMS, next);
   return next;
@@ -255,3 +287,19 @@ export const getImage = async (id) => {
 };
 export const deleteImage = (id) => dbDelete(STORES.IMAGES, id);
 export const listImages = () => dbGetAll(STORES.IMAGES);
+
+export async function restoreVersion(k) {
+  const { getVersion, saveVersion } = await import('./history');
+  const version = await getVersion(k);
+  if (!version?.data?.id) throw new Error('Versi ini sudah tidak ada.');
+  const current = await dbGet(STORES.ITEMS, version.data.id);
+  if (current) await saveVersion(current, 'restored_over');
+  return saveItem({ ...version.data, folderId: current?.folderId ?? version.data.folderId ?? null, updatedAt: new Date().toISOString() });
+}
+
+export async function restoreQuarantined(k, repaired) {
+  const { item, errors } = normalizeItem(repaired);
+  if (!item) throw new Error(`Item masih rusak: ${errors.join(', ')}`);
+  await saveItem({ ...item, updatedAt: new Date().toISOString() });
+  await dbDeleteLocal(STORES.QUARANTINE, k);
+}

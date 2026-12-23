@@ -37,6 +37,10 @@ import {
   handleAdminVoucherClaims
 } from './vouchers.js';
 import { onboardingClaimed, affiliateBrief, handleClaimOnboarding, handleAdminStats } from './growth.js';
+import { buildAiRequest } from '../src/shared/aiPrompts.js';
+import { readOps, resolveFlags, publicStatus, handleAdminOps, handleAdminUpdateOps, handleAdminAiUsage, logAiUsage, handleConsent, handleHealth } from './ops.js';
+import { handlePushSubscribe, handlePushUnsubscribe, handlePushStatus, vapidPublicKey } from './push.js';
+import { TERMS_VERSION } from './accountRules.js';
 
 const MAX_PROMPT_CHARS = 60000;
 
@@ -60,9 +64,10 @@ async function handleMe(request, env) {
   // Unpaid in-app orders may have been paid while the app was closed.
   const paid = await reconcileUser(admin, env, user.id).catch((err) => console.warn('[billing]', err?.message || err));
   const credits = await creditSummary(admin, paid ? { ...user, ...(await freshBalance(admin, user.id)) } : user);
-  const [claimed, affiliate] = await Promise.all([
+  const [claimed, affiliate, ops] = await Promise.all([
     onboardingClaimed(admin, user.id).catch(() => false),
-    affiliateBrief(admin, user.id).catch(() => null)
+    affiliateBrief(admin, user.id).catch(() => null),
+    readOps(env)
   ]);
   return json({
     user: {
@@ -76,7 +81,10 @@ async function handleMe(request, env) {
     credits: { ...credits, lowBalance: CREDITS.lowBalance },
     costs: ACTION_COSTS,
     onboarding: { bonus: CREDITS.onboardingBonus, claimed },
-    affiliate
+    affiliate,
+    consent: { accepted: Boolean(user.terms_accepted_at), version: TERMS_VERSION },
+    flags: resolveFlags(ops, user.role || 'member'),
+    status: publicStatus(ops)
   });
 }
 
@@ -99,19 +107,31 @@ async function freshBalance(admin, userId) {
   return data ? { credit_balance: data.credit_balance } : {};
 }
 
-async function handleAi(request, env) {
+async function handleAi(request, env, pathAction = null) {
   const identity = await verifyUser(request, env);
   const body = await readJson(request);
 
-  const action = String(body.action || '');
+  const action = String(pathAction || body.action || '');
   const cost = ACTION_COSTS[action];
   if (cost == null) throw new HttpError(400, `Aksi AI tidak dikenal: ${action || '(kosong)'}`);
-  if (typeof body.prompt !== 'string' || body.prompt.length > MAX_PROMPT_CHARS) {
-    throw new HttpError(413, 'Permintaan terlalu panjang.');
+
+  const ops = await readOps(env);
+  if (ops.aiPause.paused) {
+    throw new HttpError(503, ops.aiPause.message || 'Bantuan AI sedang dihentikan sementara. Energy kamu tidak dipotong. Coba lagi nanti.', { code: 'ai_paused' });
+  }
+
+  let built;
+  try {
+    built = buildAiRequest(action, body.input, body.images);
+  } catch (err) {
+    throw new HttpError(err?.statusCode || 400, err?.message || 'Data permintaan AI tidak valid.');
   }
 
   const admin = getAdmin(env);
   const user = await ensureAppUser(admin, identity);
+  const prompt = withUserContext(built.prompt, user.ai_context);
+  if (prompt.length > MAX_PROMPT_CHARS) throw new HttpError(413, 'Permintaan terlalu panjang.');
+
   const summary = await creditSummary(admin, user);
   const { dayStart } = usageWindow();
 
@@ -137,12 +157,14 @@ async function handleAi(request, env) {
     );
   }
 
+  const startedAt = Date.now();
   try {
-    const result = await executeGeminiFallback({ ...body, prompt: withUserContext(body.prompt, user.ai_context) }, env);
-    return json({ ...result, cost, credits: credits(row.balance) });
+    const result = await executeGeminiFallback({ prompt, temperature: built.temperature, responseMimeType: built.responseMimeType, images: body.images }, env);
+    await logAiUsage(admin, env, { userId: user.id, ledgerId: row.ledger_id, action, model: result.modelUsed, usage: result.usage, ok: true, startedAt });
+    return json({ text: result.text, modelUsed: result.modelUsed, cost, credits: credits(row.balance) });
   } catch (err) {
-    // The AI failed: give the credits back.
     await admin.rpc('refund_credits', { p_ledger_id: row.ledger_id });
+    await logAiUsage(admin, env, { userId: user.id, ledgerId: row.ledger_id, action, model: null, usage: err?.usage, ok: false, startedAt });
     throw err;
   }
 }
@@ -156,9 +178,24 @@ export async function handleApi(request, env) {
     if (pathname === '/api/config' && request.method === 'GET') {
       return json({
         supabaseUrl: String(env.SUPABASE_URL || '').trim(),
-        supabasePublishableKey: String(env.SUPABASE_PUBLISHABLE_KEY || '').trim()
+        supabasePublishableKey: String(env.SUPABASE_PUBLISHABLE_KEY || '').trim(),
+        sentryDsn: String(env.SENTRY_DSN_BROWSER || '').trim(),
+        environment: String(env.ARA_ENV || 'production'),
+        vapidPublicKey: vapidPublicKey(env),
+        status: publicStatus(await readOps(env))
       });
     }
+    if (pathname === '/api/health' && request.method === 'GET') {
+      const health = await handleHealth(env);
+      return json(health, health.ok ? 200 : 503);
+    }
+    if (pathname === '/api/me/consent' && request.method === 'POST') return json(await handleConsent(request, env, await readJson(request)));
+    if (pathname === '/api/push' && request.method === 'GET') return json(await handlePushStatus(request, env));
+    if (pathname === '/api/push' && request.method === 'POST') return json(await handlePushSubscribe(request, env, await readJson(request)));
+    if (pathname === '/api/push' && request.method === 'DELETE') return json(await handlePushUnsubscribe(request, env, await readJson(request)));
+    if (pathname === '/api/admin/ops' && request.method === 'GET') return json(await handleAdminOps(request, env));
+    if (pathname === '/api/admin/ops' && request.method === 'PUT') return json(await handleAdminUpdateOps(request, env, await readJson(request)));
+    if (pathname === '/api/admin/ai-usage' && request.method === 'GET') return json(await handleAdminAiUsage(request, env));
     if (pathname === '/api/me' && request.method === 'GET') return await handleMe(request, env);
     if (pathname === '/api/me' && request.method === 'PATCH') return json(await handleUpdateMe(request, env, await readJson(request)));
     if (pathname === '/api/me' && request.method === 'DELETE') return json(await handleDeleteMe(request, env, await readJson(request)));
@@ -191,6 +228,8 @@ export async function handleApi(request, env) {
     if (adminVoucher && !adminVoucher[2] && request.method === 'PATCH') return json(await handleAdminUpdateVoucher(request, env, adminVoucher[1], await readJson(request)));
     if (adminVoucher && !adminVoucher[2] && request.method === 'DELETE') return json(await handleAdminDeleteVoucher(request, env, adminVoucher[1]));
     if (pathname === '/api/gemini' && request.method === 'POST') return await handleAi(request, env);
+    const aiMatch = pathname.match(/^\/api\/ai\/([a-z_]{2,40})$/);
+    if (aiMatch && request.method === 'POST') return await handleAi(request, env, aiMatch[1]);
     if (pathname === '/api/webhooks/lynk' && request.method === 'POST') return json(await handleLynkWebhook(request, env));
     if (pathname === '/api/billing/options' && request.method === 'GET') return json(await handleBillingOptions(request, env));
     if (pathname === '/api/billing/methods' && request.method === 'GET') return json(await handlePaymentMethods(request, env));
@@ -200,7 +239,10 @@ export async function handleApi(request, env) {
     return json({ error: 'Not found' }, 404);
   } catch (err) {
     const status = err?.statusCode || 500;
-    if (status >= 500) console.error('[api]', pathname, err?.message || err);
+    if (status >= 500) {
+      console.error('[api]', pathname, err?.message || err);
+      env.reportError?.(err, { pathname });
+    }
     return json({ error: err?.message || 'Terjadi kesalahan server.', ...(err?.extra || {}) }, status);
   }
 }

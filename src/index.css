@@ -575,3 +575,11 @@ body > div[style*="visibility: hidden"] > img {
     animation: none !important;
   }
 }
+
+@supports (-webkit-touch-callout: none) {
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}

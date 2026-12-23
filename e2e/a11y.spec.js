@@ -1,0 +1,65 @@
+import AxeBuilder from '@axe-core/playwright';
+import { test, expect, openApp, createRoadmap, ACCOUNT } from './fixtures';
+
+async function scan(page, label) {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const summary = result.violations.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 6).map((n) => `${n.target.join(' ')} [${(n.any[0]?.message || '').slice(0, 140)}] <${n.html.slice(0, 90)}>`).join(' | ')}`);
+  expect(summary, `${label}\n${summary.join('\n')}`).toEqual([]);
+}
+
+test('beranda lolos audit aksesibilitas', async ({ page, api: _api }) => {
+  await openApp(page);
+  await expect(page.getByText('Akses cepat')).toBeVisible({ timeout: 30000 });
+  await scan(page, 'beranda');
+});
+
+test('pengaturan lolos audit aksesibilitas', async ({ page, api: _api }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Menu akun' }).click();
+  await page.getByText('Pengaturan akun').click();
+  await expect(page.getByRole('heading', { name: 'Data kamu' })).toBeVisible({ timeout: 30000 });
+  await scan(page, 'pengaturan');
+});
+
+test('halaman roadmap dan kalender lolos audit aksesibilitas', async ({ page, api: _api }) => {
+  await createRoadmap(page);
+  await scan(page, 'roadmap');
+  await page.getByRole('button', { name: 'Kalender' }).first().click();
+  await expect(page.getByText(/Jalan cepat 30 menit/).first()).toBeVisible({ timeout: 30000 });
+  await scan(page, 'kalender');
+});
+
+for (const path of ['/syarat-ketentuan', '/kebijakan-privasi', '/kontak']) {
+  test(`halaman ${path} terbuka tanpa login dan lolos audit`, async ({ page }) => {
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('link', { name: /Kembali ke Ara/ }).first()).toBeVisible();
+    await scan(page, path);
+  });
+}
+
+test('persetujuan muncul untuk pengguna baru dan hilang setelah setuju', async ({ page, api }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...ACCOUNT, consent: { accepted: false, version: '2026-12-23' } }) }));
+  await openApp(page);
+  const dialog = page.getByRole('dialog', { name: 'Sebelum mulai' });
+  await expect(dialog).toBeVisible({ timeout: 30000 });
+  await expect(dialog.getByText(/Gemini/)).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Syarat dan Ketentuan' })).toHaveAttribute('href', '/syarat-ketentuan');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await scan(page, 'persetujuan');
+  await dialog.getByRole('button', { name: 'Setuju' }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.calls.some((c) => c.path === '/api/me/consent' && c.body?.accepted === true)).toBe(true);
+});
+
+test('tombol hapus akun di persetujuan meminta konfirmasi tulisan', async ({ page, api: _api }) => {
+  await page.route('**/api/me', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...ACCOUNT, consent: { accepted: false, version: '2026-12-23' } }) }));
+  await openApp(page);
+  await page.getByRole('dialog', { name: 'Sebelum mulai' }).getByRole('button', { name: 'Hapus akun' }).click();
+  const confirm = page.getByRole('dialog').filter({ hasText: 'HAPUS AKUN SAYA' });
+  await expect(confirm).toBeVisible();
+  const submit = confirm.getByRole('button', { name: 'Hapus permanen' });
+  await expect(submit).toBeDisabled();
+});

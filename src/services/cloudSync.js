@@ -16,6 +16,7 @@ import {
   dbPutManyLocal,
   dbDeleteLocal
 } from './db';
+import { saveVersion } from './history';
 
 export const REMOTE_CHANGE_EVENT = 'ara:remote-change';
 
@@ -187,7 +188,13 @@ async function applyRemote(row) {
   if (!row?.store || row.id == null) return false;
   const k = `${row.store}:${row.id}`;
   const pending = await dbGet(STORES.OUTBOX, k);
-  if (pending && pending.updatedAt > row.updated_at) return false; // ours is newer; it will be pushed
+  if (pending && pending.updatedAt > row.updated_at) {
+    if (row.store === STORES.ITEMS && !row.deleted && row.data) {
+      const local = await dbGet(STORES.ITEMS, row.id);
+      if (local && !sameJson(local, row.data)) await saveVersion(row.data, 'cloud_overwritten').catch(() => {});
+    }
+    return false;
+  }
   if (pending) await dbDeleteLocal(STORES.OUTBOX, k);
 
   if (row.store === SETTINGS) {
@@ -205,6 +212,7 @@ async function applyRemote(row) {
   const local = await dbGet(row.store, row.id);
   if (row.deleted) {
     if (!local) return false;
+    if (row.store === STORES.ITEMS) await saveVersion(local, 'deleted_by_cloud').catch(() => {});
     await dbDeleteLocal(row.store, row.id);
     return true;
   }
@@ -219,6 +227,7 @@ async function applyRemote(row) {
   }
 
   if (local && sameJson(local, row.data)) return false; // our own change coming back
+  if (local && row.store === STORES.ITEMS) await saveVersion(local, 'replaced_by_cloud').catch(() => {});
   await dbPutLocal(row.store, row.data);
   return true;
 }
@@ -325,7 +334,7 @@ function bindListeners() {
  * account's data; syncing continues in the background either way.
  */
 export async function startSync(userId, { timeoutMs = 8000 } = {}) {
-  if (!supabase || !userId) return;
+  if (!supabase || !userId || __ARA_E2E__) return;
   uid = userId;
   setWriteHook((store, keys, deleted) => {
     enqueue(store, keys, deleted).catch((err) => console.warn('[sync] gagal mengantre:', err));

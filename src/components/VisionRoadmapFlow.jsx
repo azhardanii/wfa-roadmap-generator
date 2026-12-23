@@ -274,6 +274,7 @@ export default function VisionRoadmapFlow({
                 </label>
                 <input
                   value={goalText}
+                  maxLength={400}
                   onChange={(e) => setGoalText(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-ink-900/20 focus:border-ink-900 text-sm font-bold text-ink-900 outline-none"
                 />

@@ -1,24 +1,18 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import PageBoundary, { PageLoading } from './components/PageBoundary';
+import { writeReminderSummary } from './services/reminder';
 import Header from './components/Header';
-import RoadmapForm from './components/RoadmapForm';
-import RoadmapView from './components/RoadmapView';
-import ExportPreviewModal from './components/ExportPreviewModal';
 import LibraryDrawer from './components/LibraryDrawer';
 import DeleteConfirmModal from './components/DeleteConfirmModal';
-import FeedbackModal from './components/FeedbackModal';
-import VisionWizard from './components/VisionWizard';
-import VisionBoardView from './components/VisionBoardView';
-import GlobalInsightView from './components/GlobalInsightView';
-import VisionRoadmapFlow from './components/VisionRoadmapFlow';
 import DashboardView from './components/DashboardView';
-import CalendarView from './components/CalendarView';
 import RoadmapQueuePanel from './components/RoadmapQueuePanel';
-import LibraryListView from './components/LibraryListView';
-import ActivityLogView from './components/ActivityLogView';
-import SettingsView from './components/SettingsView';
-import AdminView from './components/AdminView';
-import AffiliateView from './components/AffiliateView';
 import CelebrationDialog from './components/CelebrationDialog';
+import { LegalLinks } from './components/LegalPages';
+import ReportIssueLink from './components/ReportIssueLink';
+import ConsentDialog from './components/ConsentDialog';
+import StatusBanner from './components/StatusBanner';
+import WhatsNewDialog, { hasUnseenChanges, markChangesSeen } from './components/WhatsNewDialog';
+import { useAuth } from './context/AuthContext';
 import { OPEN_PAGE_EVENT } from './services/accountApi';
 import { useRoadmapQueue } from './hooks/useRoadmapQueue';
 import { DioramaLoadingScene } from './components/StopMotionWidgets';
@@ -45,12 +39,27 @@ import {
 import { logActivity, diffRoadmapProgress, diffRoadmapEdits, diffVisionEdits, logAppOpened } from './services/activity';
 import { generateRoadmapAI, refineStepWithAI } from './services/gemini';
 import { getPhaseInsight, getVisionInsight, getVisionRoadmapsInsight, getRescheduleAI, summarizeRoadmapForAI } from './services/insights';
-import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals } from './services/visionRoadmap';
+import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals, syncBoardGoals, isRoadmapComplete } from './services/visionRoadmap';
 import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe, applyReschedule } from './services/timeframe';
 import { createEmptyVision, AREA_LABELS } from './services/visionImageGen';
 import { blobToBase64 } from './services/imageCompress';
 import { REMOTE_CHANGE_EVENT } from './services/cloudSync';
 import { makeId } from './services/db';
+
+const RoadmapForm = lazy(() => import('./components/RoadmapForm'));
+const RoadmapView = lazy(() => import('./components/RoadmapView'));
+const ExportPreviewModal = lazy(() => import('./components/ExportPreviewModal'));
+const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
+const VisionRoadmapFlow = lazy(() => import('./components/VisionRoadmapFlow'));
+const VisionWizard = lazy(() => import('./components/VisionWizard'));
+const VisionBoardView = lazy(() => import('./components/VisionBoardView'));
+const GlobalInsightView = lazy(() => import('./components/GlobalInsightView'));
+const CalendarView = lazy(() => import('./components/CalendarView'));
+const LibraryListView = lazy(() => import('./components/LibraryListView'));
+const ActivityLogView = lazy(() => import('./components/ActivityLogView'));
+const SettingsView = lazy(() => import('./components/SettingsView'));
+const AdminView = lazy(() => import('./components/AdminView'));
+const AffiliateView = lazy(() => import('./components/AffiliateView'));
 
 const FEEDBACK_META_KEY = 'jalur_feedback_meta';
 const LEGACY_DEMO_ID = 'demo-sehat-90-hari';
@@ -77,39 +86,6 @@ function writeFeedbackMeta(patch) {
 }
 
 const isStepDone = (s) => (s.tasks?.length || 0) > 0 && s.tasks.every((t) => t.completed);
-const isRoadmapComplete = (r) => {
-  const tasks = (r?.steps || []).flatMap((s) => s.tasks || []);
-  return tasks.length > 0 && tasks.every((t) => t.completed);
-};
-
-/** Vision goals linked to a roadmap follow it: 100% done = achieved, otherwise open again. */
-function syncBoardGoals(board, roadmapsById) {
-  let changed = false;
-  const events = [];
-  const areas = (board.areas || []).map((a) => ({
-    ...a,
-    goals: (a.goals || []).map((g) => {
-      const r = g.roadmapId ? roadmapsById.get(g.roadmapId) : null;
-      if (!r || (g.period || 'mendatang') === 'lalu') return g;
-      const done = isRoadmapComplete(r);
-      if (done && g.status !== 'tercapai') {
-        changed = true;
-        events.push({ type: 'vision_goal_achieved', meta: { goal: g.text, title: board.title, roadmap: r.title } });
-        return { ...g, status: 'tercapai', achievedAt: new Date().toISOString() };
-      }
-      if (!done && g.status === 'tercapai') {
-        changed = true;
-        events.push({ type: 'vision_goal_reopened', meta: { goal: g.text, title: board.title } });
-        const { achievedAt, ...rest } = g;
-        return { ...rest, status: 'rencana' };
-      }
-      return g;
-    })
-  }));
-  return { board: changed ? { ...board, areas } : board, changed, events };
-}
-
-// The library drawer owns folder placement; documents saved from the editors keep their folder.
 const persistDoc = (doc) => {
   const { folderId, ...rest } = doc;
   return saveItem(rest).catch((e) => console.error('Gagal menyimpan:', e));
@@ -128,6 +104,14 @@ function BackLink({ label, onClick }) {
 }
 
 export default function App() {
+  const { account, user } = useAuth();
+  const [consentDone, setConsentDone] = useState(false);
+  const needsConsent = account?.consent?.accepted === false && !consentDone;
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  useEffect(() => {
+    if (!account?.consent || needsConsent || account?.flags?.whatsNew === false) return;
+    if (hasUnseenChanges()) setWhatsNewOpen(true);
+  }, [account?.consent, account?.flags?.whatsNew, needsConsent]);
   const [ready, setReady] = useState(false);
   const [activeItem, setActiveItem] = useState(null);
   const [librarySummaries, setLibrarySummaries] = useState([]);
@@ -195,6 +179,7 @@ export default function App() {
       setLibrarySummaries(items.map(summarizeItem));
       setLibraryItems(items.filter((i) => !i.isLegacyStub));
       setFolders(fs);
+      writeReminderSummary(items.filter((i) => !i.isLegacyStub));
       return items;
     } catch (e) {
       console.error('Gagal memuat library:', e);
@@ -784,7 +769,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen paper-craft-bg flex flex-col font-sans overflow-x-clip pb-[76px] md:pb-0 selection:bg-marigold-200 selection:text-ink-900">
-      {/* Top Navbar */}
       <Header
         onNavigate={navigate}
         onOpenHistory={() => setIsHistoryOpen(true)}
@@ -797,8 +781,11 @@ export default function App() {
         historyCount={librarySummaries.length}
       />
 
-      {/* Main Content Area */}
+      <StatusBanner status={account?.status} />
+
       <main className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-6 pt-5 sm:pt-8 pb-12">
+        <PageBoundary name={viewMode} resetKey={`${viewMode}:${activeItem?.id || ''}`} onHome={() => navigate('dashboard')}>
+        <Suspense fallback={<PageLoading />}>
         {!ready ? (
           <div className="flex items-center justify-center gap-2 py-24 text-sm font-semibold text-ink-600">
             <Loader2 className="w-4 h-4 animate-spin" /> Memuat rencanamu...
@@ -924,6 +911,8 @@ export default function App() {
         ) : (
           <RoadmapForm onGenerate={handleGenerate} isLoading={isLoading} error={apiError} />
         )}
+        </Suspense>
+        </PageBoundary>
       </main>
 
       {/* Visible Non-Overlapping Feedback Banner (above Footer on all viewports) */}
@@ -946,7 +935,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* Footer */}
       <footer className="border-t-2 border-ink-900/15 py-5 text-center text-xs text-ink-600 bg-paper-50/90 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
@@ -954,9 +942,15 @@ export default function App() {
             <span className="text-ink-300">|</span>
             <span className="font-semibold">Perencana Langkah Visual</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-medium text-ink-500">
-            <span>Teman merancang langkah nyata hingga garis finish</span>
-            <span className="text-ink-300">•</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-ink-500">
+            <button type="button" onClick={() => setWhatsNewOpen(true)} className="font-extrabold text-ink-700 hover:text-ink-900 hover:underline">
+              Yang baru
+            </button>
+            <span className="text-ink-300" aria-hidden="true">•</span>
+            <LegalLinks />
+            <span className="text-ink-300" aria-hidden="true">•</span>
+            <ReportIssueLink className="font-extrabold text-coral-600 hover:text-ink-900 hover:underline inline-flex items-center gap-1" />
+            <span className="text-ink-300" aria-hidden="true">•</span>
             <button
               type="button"
               onClick={() => openFeedback()}
@@ -969,8 +963,18 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Crafting Overlay while Generating Roadmap */}
       {isLoading && <DioramaLoadingScene goal={generatingGoal} />}
+
+      {needsConsent && user && (
+        <ConsentDialog
+          userId={user.id}
+          onAccepted={() => {
+            markChangesSeen();
+            setConsentDone(true);
+          }}
+        />
+      )}
+      {whatsNewOpen && !needsConsent && <WhatsNewDialog onClose={() => setWhatsNewOpen(false)} />}
 
       {celebration && (
         <CelebrationDialog
@@ -993,7 +997,7 @@ export default function App() {
         />
       )}
 
-      {/* Modals & Drawers */}
+      <Suspense fallback={null}>
       {roadmapFlow && (
         <VisionRoadmapFlow
           key={roadmapFlow.nonce}
@@ -1018,6 +1022,7 @@ export default function App() {
           }}
         />
       )}
+      </Suspense>
 
       {!roadmapFlow && (
         <RoadmapQueuePanel
@@ -1033,6 +1038,8 @@ export default function App() {
         />
       )}
 
+      <Suspense fallback={null}>
+      {isExportModalOpen && isRoadmapActive && (
       <ExportPreviewModal
         isOpen={isExportModalOpen && Boolean(isRoadmapActive)}
         onClose={() => setIsExportModalOpen(false)}
@@ -1042,7 +1049,9 @@ export default function App() {
           if (activeItem) logActivity('roadmap_exported', activeItem.id, { title: activeItem.title });
         }}
       />
+      )}
 
+      {feedbackModal.isOpen && (
       <FeedbackModal
         isOpen={feedbackModal.isOpen}
         triggerReason={feedbackModal.reason}
@@ -1061,6 +1070,8 @@ export default function App() {
           });
         }}
       />
+      )}
+      </Suspense>
 
       <LibraryDrawer
         isOpen={isHistoryOpen}

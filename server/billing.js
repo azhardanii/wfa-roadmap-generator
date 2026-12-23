@@ -3,7 +3,8 @@
 // and polls the order here. Credits are added once per Lynk.id order, whichever
 // arrives first: the payment.received webhook or a status check.
 import { HttpError, getAdmin, verifyUser, ensureAppUser } from './account.js';
-import { CREDIT_PRICING, quoteCredits } from './plans.js';
+import { quoteCredits } from './plans.js';
+import { getPricing } from './ops.js';
 import { createCheckout, getCheckout, getOrder, listPaymentMethods } from './lynkApi.js';
 import { recordCommission } from './affiliates.js';
 
@@ -175,7 +176,7 @@ export async function handleBillingOptions(request, env) {
   const stillOpen = pending && OPEN.has(pending.status) && (!pending.expires_at || Date.parse(pending.expires_at) > Date.now());
   return {
     configured: !!((env.LYNK_API_KEY || '').trim() && (env.LYNK_CREDIT_BLOCK_ID || '').trim()),
-    pricing: CREDIT_PRICING,
+    pricing: await getPricing(env),
     email: user.email,
     pending: stillOpen ? publicOrder(pending) : null
   };
@@ -200,7 +201,7 @@ export async function handleCreateCheckout(request, env, body) {
   if (!/^[A-Z0-9]{1,10}$/.test(method)) throw new HttpError(400, 'Pilih metode pembayaran.');
   let quote;
   try {
-    quote = quoteCredits(body);
+    quote = quoteCredits(body, await getPricing(env));
   } catch (err) {
     throw new HttpError(400, err.message);
   }

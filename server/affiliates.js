@@ -1,7 +1,7 @@
 import { HttpError } from './account.js';
 import { currentUser, requireAdmin } from './users.js';
 import { notifyAdmins } from './notify.js';
-import { CREDIT_PRICING } from './plans.js';
+import { getPricing } from './ops.js';
 
 const CODE_RE = /^[A-Z0-9]{4,20}$/;
 const STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
@@ -152,7 +152,7 @@ export async function handleMyAffiliate(request, env) {
   const { admin, user } = await currentUser(request, env);
   const settings = await readSettings(admin);
   const row = await findAffiliate(admin, user.id);
-  const limits = { minWithdrawal: settings.minWithdrawal, minWithdrawalEnergy: settings.minWithdrawalEnergy, energyPrice: CREDIT_PRICING.pricePerCredit };
+  const limits = { minWithdrawal: settings.minWithdrawal, minWithdrawalEnergy: settings.minWithdrawalEnergy, energyPrice: (await getPricing(env)).pricePerCredit };
   if (!row) return { ...limits, defaults: { baseRate: settings.baseRate, tiers: settings.tiers }, affiliate: null, commissions: [], withdrawals: [] };
 
   const stats = (await readOverview(admin, user.id)).get(user.id);
@@ -240,7 +240,7 @@ export async function handleAffiliateWithdraw(request, env, body) {
   const amount = Math.floor(Number(body?.amount));
   const kind = body?.kind === 'energy' ? 'energy' : 'cash';
   if (!Number.isFinite(amount) || amount <= 0) throw new HttpError(400, 'Isi jumlah penarikan.');
-  const { data, error } = await admin.rpc('request_affiliate_payout', { p_user: user.id, p_amount: amount, p_kind: kind, p_price_per_energy: CREDIT_PRICING.pricePerCredit });
+  const { data, error } = await admin.rpc('request_affiliate_payout', { p_user: user.id, p_amount: amount, p_kind: kind, p_price_per_energy: (await getPricing(env)).pricePerCredit });
   if (error) throw new HttpError(500, `Gagal mengajukan penarikan: ${error.message}`);
   if (data?.error) {
     if (data.error === 'below_min') throw new HttpError(400, `Minimal ${kind === 'energy' ? 'tukar ke Energy' : 'penarikan'} Rp${Number(data.min).toLocaleString('id-ID')}.`);
@@ -300,8 +300,9 @@ export async function handleAdminAffiliateSettings(request, env, body) {
   const minWithdrawal = Math.floor(Number(body?.minWithdrawal));
   if (!Number.isFinite(minWithdrawal) || minWithdrawal < 1000 || minWithdrawal > 100000000) throw new HttpError(400, 'Minimal penarikan rupiah antara Rp1.000 dan Rp100.000.000.');
   const minWithdrawalEnergy = Math.floor(Number(body?.minWithdrawalEnergy));
-  if (!Number.isFinite(minWithdrawalEnergy) || minWithdrawalEnergy < CREDIT_PRICING.pricePerCredit || minWithdrawalEnergy > 100000000) {
-    throw new HttpError(400, `Minimal tukar ke Energy antara Rp${CREDIT_PRICING.pricePerCredit.toLocaleString('id-ID')} dan Rp100.000.000.`);
+  const energyPrice = (await getPricing(env)).pricePerCredit;
+  if (!Number.isFinite(minWithdrawalEnergy) || minWithdrawalEnergy < energyPrice || minWithdrawalEnergy > 100000000) {
+    throw new HttpError(400, `Minimal tukar ke Energy antara Rp${energyPrice.toLocaleString('id-ID')} dan Rp100.000.000.`);
   }
   const { error } = await admin.update('affiliate_settings', [['id', 'eq', 'true']], {
     base_rate: baseRate,

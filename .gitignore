@@ -25,3 +25,12 @@ Thumbs.db
 .vscode/
 .idea/
 .dev.vars
+
+# Local secrets for wrangler dev
+.dev.vars.*
+
+# Test output
+playwright-report/
+test-results/
+coverage/
+.wrangler/

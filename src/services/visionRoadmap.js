@@ -91,3 +91,34 @@ export function linkGoalToRoadmap(board, goalId, roadmapId) {
 export function findGoal(board, goalId) {
   return listFutureGoals(board).find((g) => g.id === goalId) || null;
 }
+
+export const isRoadmapComplete = (r) => {
+  const tasks = (r?.steps || []).flatMap((s) => s.tasks || []);
+  return tasks.length > 0 && tasks.every((t) => t.completed);
+};
+
+export function syncBoardGoals(board, roadmapsById) {
+  let changed = false;
+  const events = [];
+  const areas = (board.areas || []).map((a) => ({
+    ...a,
+    goals: (a.goals || []).map((g) => {
+      const r = g.roadmapId ? roadmapsById.get(g.roadmapId) : null;
+      if (!r || (g.period || 'mendatang') === 'lalu') return g;
+      const done = isRoadmapComplete(r);
+      if (done && g.status !== 'tercapai') {
+        changed = true;
+        events.push({ type: 'vision_goal_achieved', meta: { goal: g.text, title: board.title, roadmap: r.title } });
+        return { ...g, status: 'tercapai', achievedAt: new Date().toISOString() };
+      }
+      if (!done && g.status === 'tercapai') {
+        changed = true;
+        events.push({ type: 'vision_goal_reopened', meta: { goal: g.text, title: board.title } });
+        const { achievedAt: _achievedAt, ...rest } = g;
+        return { ...rest, status: 'rencana' };
+      }
+      return g;
+    })
+  }));
+  return { board: changed ? { ...board, areas } : board, changed, events };
+}

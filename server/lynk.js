@@ -5,6 +5,7 @@
 //   hex SHA-256 of grandTotal + refId + message_id + merchant key.
 import { getAdmin, HttpError, grantWelcome } from './account.js';
 import { creditsForOrder, creditItemsAmount } from './plans.js';
+import { getPricing } from './ops.js';
 import { recordCommission } from './affiliates.js';
 import { fulfillOrder } from './billing.js';
 import { getOrder } from './lynkApi.js';
@@ -91,7 +92,8 @@ export async function handleLynkWebhook(request, env) {
 
   const items = Array.isArray(order.items) ? order.items : [];
   const titles = items.map((i) => String(i?.title || '')).filter(Boolean);
-  const credits = creditsForOrder(items, env);
+  const pricing = await getPricing(env);
+  const credits = creditsForOrder(items, env, pricing);
 
   // 1) Record the order once per refId. A retried webhook continues with the
   //    stored order, so a delivery that failed halfway still ends with the credits.
@@ -133,7 +135,7 @@ export async function handleLynkWebhook(request, env) {
     const { data: newBalance, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: credits, p_reason: 'purchase', p_ref: `lynk:${refId}` });
     if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
     balance = newBalance;
-    await recordCommission(admin, userId, `lynk:${refId}`, creditItemsAmount(items, env));
+    await recordCommission(admin, userId, `lynk:${refId}`, creditItemsAmount(items, env, pricing));
   } else {
     console.warn('[lynk] Produk tidak dikenali, kredit 0. Atur LYNK_CREDIT_PACKS. Judul:', titles.join(' | '));
   }
