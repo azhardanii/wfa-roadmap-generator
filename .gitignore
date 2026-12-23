@@ -34,3 +34,7 @@ playwright-report/
 test-results/
 coverage/
 .wrangler/
+
+# graphify (local knowledge graph, not pushed)
+graphify-out/
+.graphify_*

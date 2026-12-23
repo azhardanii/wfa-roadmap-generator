@@ -47,7 +47,7 @@ function validSubscription(sub) {
 async function currentUser(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
-  return { admin, user: await ensureAppUser(admin, identity) };
+  return { admin, user: await ensureAppUser(admin, identity, env) };
 }
 
 export async function handlePushStatus(request, env) {

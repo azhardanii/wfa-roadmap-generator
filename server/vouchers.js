@@ -1,5 +1,6 @@
 import { HttpError } from './account.js';
 import { currentUser, requireAdmin } from './users.js';
+import { mirrorGrantToCore } from './core.js';
 
 const CODE_RE = /^[A-Z0-9_-]{3,32}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,7 +46,8 @@ export async function handleClaimVoucher(request, env, body) {
     const [status, message] = CLAIM_ERRORS[data?.status] || [400, 'Voucher tidak bisa dipakai.'];
     throw new HttpError(status, message);
   }
-  return { code: data.code, energy: data.energy, balance: data.balance };
+  const coreBalance = await mirrorGrantToCore(env, user, Number(data.energy) || 0, 'voucher', `voucher:${data.code}:${user.id}`);
+  return { code: data.code, energy: data.energy, balance: coreBalance ?? data.balance };
 }
 
 async function readVoucher(admin, id) {

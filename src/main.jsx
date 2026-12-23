@@ -13,7 +13,10 @@ import { loadRuntimeConfig } from './services/runtimeConfig';
 import { initMonitoring, setMonitoringUser } from './services/monitoring';
 import PageBoundary from './components/PageBoundary.jsx';
 import { registerServiceWorker } from './services/pwa';
+import { applyStoredPalette } from './services/palette';
 import './index.css';
+
+applyStoredPalette();
 
 function Splash({ message }) {
   return (

@@ -10,6 +10,7 @@ import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX } from '../../server/accountRules
 import DataSafetySection from './DataSafetySection';
 import ReminderSection from './ReminderSection';
 import DeleteAccountDialog from './DeleteAccountDialog';
+import EcosystemSettings from './EcosystemSettings';
 
 const STARTERS = [
   { label: 'Kesibukan', text: 'Kesibukanku sehari-hari: ' },
@@ -199,6 +200,8 @@ export default function SettingsView() {
       </section>
 
       <VoucherClaim onClaimed={refreshAccount} />
+
+      <EcosystemSettings />
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
         <section className="sm-enter rounded-[24px] bg-paper-50 border-2 border-ink-900/15 p-5 sm:p-6" style={{ animationDelay: '60ms' }} aria-labelledby="about-title">

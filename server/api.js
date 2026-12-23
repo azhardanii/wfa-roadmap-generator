@@ -13,7 +13,9 @@ import {
   handleAdminAddUser,
   handleAdminUpdateUser,
   handleAdminUserLedger,
-  handleAdminDeleteUser
+  handleAdminDeleteUser,
+  handleSetPalette,
+  handleUpdateProfile
 } from './users.js';
 import {
   handleMyAffiliate,
@@ -41,6 +43,7 @@ import { buildAiRequest } from '../src/shared/aiPrompts.js';
 import { readOps, resolveFlags, publicStatus, handleAdminOps, handleAdminUpdateOps, handleAdminAiUsage, logAiUsage, handleConsent, handleHealth } from './ops.js';
 import { handlePushSubscribe, handlePushUnsubscribe, handlePushStatus, vapidPublicKey } from './push.js';
 import { TERMS_VERSION } from './accountRules.js';
+import { getCore, spendCoreEnergy, refundCoreEnergy, spendRefusal } from './core.js';
 
 const MAX_PROMPT_CHARS = 60000;
 
@@ -60,10 +63,12 @@ async function readJson(request) {
 async function handleMe(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
-  const user = await ensureAppUser(admin, identity);
+  const user = await ensureAppUser(admin, identity, env);
   // Unpaid in-app orders may have been paid while the app was closed.
   const paid = await reconcileUser(admin, env, user.id).catch((err) => console.warn('[billing]', err?.message || err));
-  const credits = await creditSummary(admin, paid ? { ...user, ...(await freshBalance(admin, user.id)) } : user);
+  const { core: coreAccount, ...credits } = await creditSummary(admin, paid ? { ...user, ...(await freshBalance(admin, user.id)) } : user, env);
+  // An admin in WFA Core (managed in Sekolah WFA, Ruang Arsip) is an admin here too.
+  const role = user.role === 'admin' || coreAccount?.is_admin ? 'admin' : user.role || 'member';
   const [claimed, affiliate, ops] = await Promise.all([
     onboardingClaimed(admin, user.id).catch(() => false),
     affiliateBrief(admin, user.id).catch(() => null),
@@ -72,18 +77,19 @@ async function handleMe(request, env) {
   return json({
     user: {
       email: user.email,
-      name: user.full_name || identity.name,
+      name: coreAccount?.name || user.full_name || identity.name,
       avatar: identity.avatar || user.avatar_url,
-      role: user.role || 'member',
+      role,
       aiContext: user.ai_context || ''
     },
-    ...(user.role === 'admin' ? { adminAlerts: await adminAlerts(admin) } : {}),
+    ...(coreAccount ? { ecosystem: { palette: coreAccount.palette || 'wfa', profile: { displayName: coreAccount.name || '', niche: coreAccount.niche || '', bio: coreAccount.bio || '' } } } : {}),
+    ...(role === 'admin' ? { adminAlerts: await adminAlerts(admin) } : {}),
     credits: { ...credits, lowBalance: CREDITS.lowBalance },
     costs: ACTION_COSTS,
     onboarding: { bonus: CREDITS.onboardingBonus, claimed },
     affiliate,
     consent: { accepted: Boolean(user.terms_accepted_at), version: TERMS_VERSION },
-    flags: resolveFlags(ops, user.role || 'member'),
+    flags: resolveFlags(ops, role),
     status: publicStatus(ops)
   });
 }
@@ -128,9 +134,12 @@ async function handleAi(request, env, pathAction = null) {
   }
 
   const admin = getAdmin(env);
-  const user = await ensureAppUser(admin, identity);
+  const user = await ensureAppUser(admin, identity, env);
   const prompt = withUserContext(built.prompt, user.ai_context);
   if (prompt.length > MAX_PROMPT_CHARS) throw new HttpError(413, 'Permintaan terlalu panjang.');
+
+  const core = getCore(env);
+  if (core) return handleAiWithCore({ env, core, admin, user, action, built, prompt, images: body.images });
 
   const summary = await creditSummary(admin, user);
   const { dayStart } = usageWindow();
@@ -169,6 +178,32 @@ async function handleAi(request, env, pathAction = null) {
   }
 }
 
+/**
+ * The AI route when Energy lives in WFA Core: the price comes from Core's price list
+ * (set in Sekolah WFA, Ruang Arsip), the spend and the daily cap are checked there,
+ * and a failed AI call gets its Energy back.
+ */
+async function handleAiWithCore({ env, core, admin, user, action, built, prompt, images }) {
+  const ref = `ara:${crypto.randomUUID()}`;
+  const spend = await spendCoreEnergy(core, user.email, action, ref);
+  const credits = (balance) => ({ balance, monthlyFree: 0, nextFreeTopUpAt: null });
+  if (!spend.ok) {
+    const refusal = spendRefusal(spend, ACTION_COSTS[action]);
+    throw new HttpError(refusal.status, refusal.message, { code: refusal.code, cost: spend.cost ?? null, credits: credits(spend.balance ?? 0) });
+  }
+
+  const startedAt = Date.now();
+  try {
+    const result = await executeGeminiFallback({ prompt, temperature: built.temperature, responseMimeType: built.responseMimeType, images }, env);
+    await logAiUsage(admin, env, { userId: user.id, ledgerId: null, action, model: result.modelUsed, usage: result.usage, ok: true, startedAt });
+    return json({ text: result.text, modelUsed: result.modelUsed, cost: spend.cost, credits: credits(spend.balance) });
+  } catch (err) {
+    if (spend.cost > 0) await refundCoreEnergy(core, ref);
+    await logAiUsage(admin, env, { userId: user.id, ledgerId: null, action, model: null, usage: err?.usage, ok: false, startedAt });
+    throw err;
+  }
+}
+
 /** Returns a Response for /api/* paths, or null for anything else. */
 export async function handleApi(request, env) {
   const { pathname } = new URL(request.url);
@@ -200,6 +235,8 @@ export async function handleApi(request, env) {
     if (pathname === '/api/me' && request.method === 'PATCH') return json(await handleUpdateMe(request, env, await readJson(request)));
     if (pathname === '/api/me' && request.method === 'DELETE') return json(await handleDeleteMe(request, env, await readJson(request)));
     if (pathname === '/api/me/ledger' && request.method === 'GET') return json(await handleMyLedger(request, env));
+    if (pathname === '/api/me/palette' && request.method === 'PUT') return json(await handleSetPalette(request, env, await readJson(request)));
+    if (pathname === '/api/me/profile' && request.method === 'PATCH') return json(await handleUpdateProfile(request, env, await readJson(request)));
     if (pathname === '/api/admin/users' && request.method === 'GET') return json(await handleAdminUsers(request, env));
     if (pathname === '/api/admin/users' && request.method === 'POST') return json(await handleAdminAddUser(request, env, await readJson(request)));
     const adminUser = pathname.match(/^\/api\/admin\/users\/([0-9a-f-]{36})(\/ledger)?$/i);

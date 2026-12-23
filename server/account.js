@@ -2,7 +2,8 @@
 // creating the matching app_users row. Uses the secret key, so never import from src/.
 import { createRestClient } from './supabaseRest.js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { CREDITS, usageWindow } from './plans.js';
+import { CREDITS } from './plans.js';
+import { getCore, ensureCoreAccount } from './core.js';
 
 export class HttpError extends Error {
   constructor(status, message, extra = {}) {
@@ -78,7 +79,7 @@ export async function verifyUser(request, env) {
  * Returns the app_users row for this login, creating it on first login or linking
  * it to a row a Lynk.id purchase created earlier for the same email.
  */
-export async function ensureAppUser(admin, identity) {
+export async function ensureAppUser(admin, identity, env) {
   const now = new Date().toISOString();
 
   const { data: byAuth, error: e1 } = await admin.selectOne('app_users', [['auth_user_id', 'eq', identity.authUserId]]);
@@ -115,15 +116,24 @@ export async function ensureAppUser(admin, identity) {
   });
   if (error) {
     // Two first requests at once: the other one created it.
-    if (error.code === '23505') return ensureAppUser(admin, identity);
+    if (error.code === '23505') return ensureAppUser(admin, identity, env);
     throw new HttpError(500, `Gagal membuat akun: ${error.message}`);
   }
-  const balance = await grantWelcome(admin, data.id, identity.email);
+  const balance = await grantWelcome(admin, data.id, identity.email, env, identity.name);
   return { ...data, credit_balance: balance ?? data.credit_balance };
 }
 
-/** One-time welcome credits for a new account (no-op if already given). */
-export async function grantWelcome(admin, userId, email) {
+/**
+ * One-time welcome credits for a new account (no-op if already given).
+ * With WFA Core the bonus belongs to Core: it is given once per email for the whole
+ * ecosystem, so an account that started on Sekolah WFA or KANA gets nothing extra here.
+ */
+export async function grantWelcome(admin, userId, email, env, name) {
+  const core = getCore(env);
+  if (core) {
+    if (email) await ensureCoreAccount(core, email, name);
+    return null;
+  }
   if (!CREDITS.welcome) return null;
   if (email) {
     const { data: gone } = await admin.selectOne('deleted_accounts', [['email', 'eq', String(email).toLowerCase()]]);
@@ -134,18 +144,13 @@ export async function grantWelcome(admin, userId, email) {
   return error ? null : data;
 }
 
-/** Tops up the monthly free credits if due, then reports the balance for /api/me and the AI route. */
-export async function creditSummary(admin, user) {
-  const { monthStart, nextMonthStart } = usageWindow();
-  let balance = user.credit_balance ?? 0;
-  if (CREDITS.monthlyFree > 0 && balance < CREDITS.monthlyFree) {
-    const { data, error } = await admin.rpc('claim_monthly_credits', {
-      p_user: user.id,
-      p_amount: CREDITS.monthlyFree,
-      p_month_start: monthStart.toISOString()
-    });
-    if (error) throw new HttpError(500, `Gagal memperbarui Energy: ${error.message}`);
-    balance = data ?? balance;
-  }
-  return { balance, monthlyFree: CREDITS.monthlyFree, nextFreeTopUpAt: nextMonthStart.toISOString() };
+/**
+ * Reports the balance for /api/me and the AI route. There is no monthly free top-up any more.
+ * With WFA Core the balance, theme, profile and admin flag come from the shared account.
+ */
+export async function creditSummary(_admin, user, env) {
+  const core = getCore(env);
+  if (!core) return { balance: user.credit_balance ?? 0, monthlyFree: 0, nextFreeTopUpAt: null };
+  const account = await ensureCoreAccount(core, user.email, user.full_name);
+  return { balance: account?.balance ?? 0, monthlyFree: 0, nextFreeTopUpAt: null, core: account };
 }

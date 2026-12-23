@@ -3,6 +3,7 @@ import { supabase, getAccessToken } from '../services/supabase';
 import { submitStoredReferral } from '../services/accountApi';
 import { ACCOUNT_EVENT, QUOTA_EVENT } from '../services/aiClient';
 import UpgradeDialog from '../components/UpgradeDialog';
+import { applyPalette } from '../services/palette';
 
 const AuthContext = createContext(null);
 const ADMIN_REFRESH_MS = 60000;
@@ -55,6 +56,12 @@ export function AuthProvider({ children }) {
     if (userId) refreshAccount();
     else setAccount(null);
   }, [userId, refreshAccount]);
+
+  // The ecosystem theme saved on the account (WFA Core) wins over the cookie.
+  const palette = account?.ecosystem?.palette;
+  useEffect(() => {
+    if (palette) applyPalette(palette);
+  }, [palette]);
 
   const isAdmin = account?.user?.role === 'admin';
   useEffect(() => {

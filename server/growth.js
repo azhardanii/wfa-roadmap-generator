@@ -1,6 +1,7 @@
 import { HttpError } from './account.js';
 import { currentUser, requireAdmin } from './users.js';
 import { CREDITS } from './plans.js';
+import { mirrorGrantToCore } from './core.js';
 
 export async function onboardingClaimed(admin, userId) {
   const { data } = await admin.select('credit_ledger', [['user_id', 'eq', userId], ['reason', 'eq', 'onboarding']], 'id', { limit: 1 });
@@ -17,7 +18,10 @@ export async function handleClaimOnboarding(request, env) {
   const { data, error } = await admin.rpc('claim_onboarding_bonus', { p_user: user.id, p_amount: CREDITS.onboardingBonus });
   if (error) throw new HttpError(500, `Gagal memberi bonus: ${error.message}`);
   const row = data || {};
-  if (row.status === 'ok') return { status: 'ok', energy: row.energy, balance: row.balance };
+  if (row.status === 'ok') {
+    const coreBalance = await mirrorGrantToCore(env, user, Number(row.energy) || 0, 'onboarding', `onboarding:ara:${user.id}`);
+    return { status: 'ok', energy: row.energy, balance: coreBalance ?? row.balance };
+  }
   if (row.status === 'already') return { status: 'already' };
   if (row.status === 'incomplete') return { status: 'incomplete', progress: row.progress || {} };
   throw new HttpError(400, 'Bonus belum bisa diberikan.');

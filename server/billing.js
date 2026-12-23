@@ -3,6 +3,7 @@
 // and polls the order here. Credits are added once per Lynk.id order, whichever
 // arrives first: the payment.received webhook or a status check.
 import { HttpError, getAdmin, verifyUser, ensureAppUser } from './account.js';
+import { getCore, ensureCoreAccount, grantCoreEnergy } from './core.js';
 import { quoteCredits } from './plans.js';
 import { getPricing } from './ops.js';
 import { createCheckout, getCheckout, getOrder, listPaymentMethods } from './lynkApi.js';
@@ -65,22 +66,34 @@ async function patch(admin, row, changes) {
   return data || { ...row, ...changes };
 }
 
+/** Adds purchased Energy to the WFA Core wallet. Returns the Core balance, or null without Core. */
+export async function grantPurchaseInCore(admin, env, userId, credits, ref) {
+  const core = getCore(env);
+  if (!core || !(credits > 0)) return null;
+  const { data: user, error } = await admin.selectOne('app_users', [['id', 'eq', userId]]);
+  if (error || !user?.email) throw new HttpError(500, 'Akun pembeli tidak ditemukan untuk WFA Core.');
+  await ensureCoreAccount(core, user.email, user.full_name);
+  return grantCoreEnergy(core, user.email, credits, 'purchase', ref);
+}
+
 /** Adds the order's credits once (the ledger's unique purchase ref makes a repeat a no-op). */
-export async function fulfillOrder(admin, row) {
-  const { data: balance, error } = await admin.rpc('grant_credits', {
+export async function fulfillOrder(admin, row, env) {
+  const { data: araBalance, error } = await admin.rpc('grant_credits', {
     p_user: row.user_id,
     p_delta: row.credits,
     p_reason: 'purchase',
     p_ref: `lynk:${row.order_id}`
   });
   if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
+  // With WFA Core the Energy that counts is the shared wallet. Same ref, so it is added once.
+  const balance = (await grantPurchaseInCore(admin, env, row.user_id, row.credits, `lynk:${row.order_id}`)) ?? araBalance;
   await recordCommission(admin, row.user_id, `lynk:${row.order_id}`, row.price).catch((err) => console.warn('[affiliate]', err?.message || err));
   if (row.status === 'PAID') return { ...row, balance_after: row.balance_after ?? balance };
   return patch(admin, row, { status: 'PAID', paid_at: nowIso(), balance_after: balance, error_code: null, error_message: null });
 }
 
 /** Stores what POST /v1/checkouts or GET /v1/checkouts/{id} answered. */
-async function applyCheckoutAnswer(admin, row, res) {
+async function applyCheckoutAnswer(admin, row, res, env) {
   const d = res.data || {};
   if ((res.status === 200 || res.status === 201) && d.order_id) {
     const next = await patch(admin, row, {
@@ -96,7 +109,7 @@ async function applyCheckoutAnswer(admin, row, res) {
       error_message: null,
       last_checked_at: nowIso()
     });
-    return d.status === 'PAID' ? fulfillOrder(admin, next) : next;
+    return d.status === 'PAID' ? fulfillOrder(admin, next, env) : next;
   }
   if (res.status === 202) {
     return patch(admin, row, { status: 'PROCESSING', checkout_id: d.checkout_id || row.checkout_id, last_checked_at: nowIso() });
@@ -120,17 +133,17 @@ export async function refreshOrder(admin, env, row, { force = false } = {}) {
     if (Date.now() - Date.parse(row.created_at) > 60 * 60 * 1000) {
       return patch(admin, row, { status: 'FAILED', error_message: 'Pembayaran tidak sempat dibuat. Silakan ulangi.' });
     }
-    return applyCheckoutAnswer(admin, row, await createCheckout(env, row.request, row.idempotency_key));
+    return applyCheckoutAnswer(admin, row, await createCheckout(env, row.request, row.idempotency_key), env);
   }
   if (row.status === 'PROCESSING') {
     if (!row.checkout_id) return row;
-    return applyCheckoutAnswer(admin, row, await getCheckout(env, row.checkout_id));
+    return applyCheckoutAnswer(admin, row, await getCheckout(env, row.checkout_id), env);
   }
 
   const res = await getOrder(env, row.order_id);
   if (res.status !== 200) return patch(admin, row, { last_checked_at: nowIso() });
   const status = res.data?.status;
-  if (status === 'PAID') return fulfillOrder(admin, row);
+  if (status === 'PAID') return fulfillOrder(admin, row, env);
   if (status === 'EXPIRED' || status === 'FAILED') {
     return patch(admin, row, { status, last_checked_at: nowIso(), error_message: status === 'EXPIRED' ? 'Batas waktu pembayaran habis.' : 'Pembayaran gagal.' });
   }
@@ -160,7 +173,7 @@ export async function reconcileUser(admin, env, userId) {
 async function currentUser(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
-  const user = await ensureAppUser(admin, identity);
+  const user = await ensureAppUser(admin, identity, env);
   return { identity, admin, user };
 }
 

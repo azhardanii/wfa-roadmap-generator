@@ -20,13 +20,19 @@ const ACTION_LABELS = {
   global_insight: 'Insight keseluruhan',
   vision_insight: 'Cek realistis vision',
   phase_insight: 'Insight fase',
-  refine_step: 'Bantu AI per langkah'
+  refine_step: 'Bantu AI per langkah',
+  // Energy is shared with the other apps of the ecosystem (WFA Core).
+  idea: 'Ide konten (KANA)',
+  script: 'Naskah konten (KANA)',
+  evaluate: 'Evaluasi konten (KANA)'
 };
 
 export function describeLedger(entry) {
   switch (entry.reason) {
     case 'welcome':
       return 'Bonus akun baru';
+    case 'bonus':
+      return entry.appName ? `Bonus dari ${entry.appName}` : 'Bonus Energy';
     case 'monthly_free':
       return 'Isi ulang gratis bulanan';
     case 'purchase':

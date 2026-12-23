@@ -7,7 +7,7 @@ import { getAdmin, HttpError, grantWelcome } from './account.js';
 import { creditsForOrder, creditItemsAmount } from './plans.js';
 import { getPricing } from './ops.js';
 import { recordCommission } from './affiliates.js';
-import { fulfillOrder } from './billing.js';
+import { fulfillOrder, grantPurchaseInCore } from './billing.js';
 import { getOrder } from './lynkApi.js';
 
 const MAX_CLOCK_SKEW_S = 300;
@@ -126,7 +126,7 @@ export async function handleLynkWebhook(request, env) {
     const { data: created, error } = await admin.insert('app_users', { email, full_name: order.customer?.name || null });
     if (error) throw new HttpError(500, `Gagal membuat akun pembeli: ${error.message}`);
     userId = created.id;
-    await grantWelcome(admin, userId, email);
+    await grantWelcome(admin, userId, email, env, order.customer?.name || null);
   }
 
   // 3) Add the credits. The ledger's unique purchase ref makes this happen once per order.
@@ -134,7 +134,7 @@ export async function handleLynkWebhook(request, env) {
   if (credits > 0) {
     const { data: newBalance, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: credits, p_reason: 'purchase', p_ref: `lynk:${refId}` });
     if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
-    balance = newBalance;
+    balance = (await grantPurchaseInCore(admin, env, userId, credits, `lynk:${refId}`)) ?? newBalance;
     await recordCommission(admin, userId, `lynk:${refId}`, creditItemsAmount(items, env, pricing));
   } else {
     console.warn('[lynk] Produk tidak dikenali, kredit 0. Atur LYNK_CREDIT_PACKS. Judul:', titles.join(' | '));
@@ -160,7 +160,7 @@ async function fulfillAppOrder(env, admin, appOrder, order) {
     console.warn('[lynk] Webhook payment.received tapi status order di Lynk.id:', res.data?.status, appOrder.order_id);
     return { ok: true, ignored: `status ${res.data?.status || '?'}` };
   }
-  const done = await fulfillOrder(admin, appOrder);
+  const done = await fulfillOrder(admin, appOrder, env);
   await admin.insert('purchases', {
     provider: 'lynk',
     ref_id: appOrder.order_id,

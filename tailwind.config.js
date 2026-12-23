@@ -39,13 +39,14 @@ export default {
           200: '#EAF0EC',
           300: '#DEE6E1',
         },
-        // Papercraft stop-motion system
+        // Papercraft stop-motion system. paper and leaf follow the ecosystem color theme
+        // (data-palette on <html>, see src/index.css); the defaults there are ARA's own colors.
         paper: {
-          50: '#FFFDF7',
-          100: '#FAF5EA',
-          200: '#F2EADA',
-          300: '#E6DBC5',
-          400: '#D3C4A6',
+          50: 'rgb(var(--ara-paper-50) / <alpha-value>)',
+          100: 'rgb(var(--ara-paper-100) / <alpha-value>)',
+          200: 'rgb(var(--ara-paper-200) / <alpha-value>)',
+          300: 'rgb(var(--ara-paper-300) / <alpha-value>)',
+          400: 'rgb(var(--ara-paper-400) / <alpha-value>)',
         },
         ink: {
           DEFAULT: '#10241D',
@@ -68,13 +69,13 @@ export default {
           700: '#9A620A',
         },
         leaf: {
-          100: '#DDF5E8',
-          200: '#B5EAD0',
-          300: '#7FD8AE',
-          400: '#45BF86',
-          500: '#22A06B',
-          600: '#178257',
-          700: '#126646',
+          100: 'rgb(var(--ara-leaf-100) / <alpha-value>)',
+          200: 'rgb(var(--ara-leaf-200) / <alpha-value>)',
+          300: 'rgb(var(--ara-leaf-300) / <alpha-value>)',
+          400: 'rgb(var(--ara-leaf-400) / <alpha-value>)',
+          500: 'rgb(var(--ara-leaf-500) / <alpha-value>)',
+          600: 'rgb(var(--ara-leaf-600) / <alpha-value>)',
+          700: 'rgb(var(--ara-leaf-700) / <alpha-value>)',
         },
         coral: {
           100: '#FFE3DA',

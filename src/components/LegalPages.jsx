@@ -70,7 +70,7 @@ function Terms() {
         <List
           items={[
             'Fitur di Ara gratis. Bantuan AI (membuat roadmap, insight, jadwal ulang, dan sejenisnya) memakai Energy. Biaya tiap aksi tertulis di tombolnya sebelum kamu menekannya.',
-            'Akun baru mendapat 15 Energy. Setiap awal bulan (WIB), saldo di bawah 5 diisi sampai 5. Bonus lain, seperti bonus langkah awal atau voucher, mengikuti syarat yang tertulis saat bonus itu ditawarkan.',
+            'Akun baru di ekosistem Sekolah WFA (Sekolah WFA, Ara, KANA) mendapat 15 Energy, sekali per email. Kalau kamu sudah pernah mendaftar di salah satunya, bonus ini tidak diberikan lagi. Tidak ada isi ulang Energy gratis bulanan. Bonus lain, seperti bonus langkah awal atau voucher, mengikuti syarat yang tertulis saat bonus itu ditawarkan.',
             'Energy bisa dibeli satuan atau lewat paket yang lebih hemat. Harga yang berlaku selalu tampil di dialog isi ulang sebelum kamu membayar, dan bisa berubah sewaktu-waktu tanpa memengaruhi Energy yang sudah dibeli. Pembayaran diproses oleh Lynk.id.',
             'Energy dipotong sebelum AI bekerja dan dikembalikan otomatis kalau AI gagal memberi jawaban.',
             'Untuk mencegah penyalahgunaan, satu akun dibatasi 60 aksi AI per hari.',

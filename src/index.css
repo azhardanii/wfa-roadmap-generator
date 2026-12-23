@@ -2,6 +2,165 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------------------------------------------------------------------------
+   Color themes shared by the WFA ecosystem (Sekolah WFA, ARA, KANA).
+   The theme id comes from the account (WFA Core) or the wfa_palette cookie and
+   is set as data-palette on <html>. Only the accent family (leaf) and the
+   surfaces (paper) follow the theme; ink and the other colors stay ARA's own.
+   Values are RGB channels so Tailwind opacity modifiers (bg-paper-100/80) work.
+   Shades are derived from the same palette colors as KANA and Sekolah WFA.
+   --------------------------------------------------------------------------- */
+:root {
+  /* ARA's original colors, used before a theme is known (signed out). */
+  --ara-leaf-100: 221 245 232;
+  --ara-leaf-200: 181 234 208;
+  --ara-leaf-300: 127 216 174;
+  --ara-leaf-400: 69 191 134;
+  --ara-leaf-500: 34 160 107;
+  --ara-leaf-600: 23 130 87;
+  --ara-leaf-700: 18 102 70;
+  --ara-paper-50: 255 253 247;
+  --ara-paper-100: 250 245 234;
+  --ara-paper-200: 242 234 218;
+  --ara-paper-300: 230 219 197;
+  --ara-paper-400: 211 196 166;
+}
+
+[data-palette='wfa'] {
+  --ara-leaf-100: 210 240 235;
+  --ara-leaf-200: 189 215 212;
+  --ara-leaf-300: 138 184 179;
+  --ara-leaf-400: 79 148 141;
+  --ara-leaf-500: 20 113 103;
+  --ara-leaf-600: 17 96 88;
+  --ara-leaf-700: 14 78 72;
+  --ara-paper-50: 247 253 252;
+  --ara-paper-100: 238 250 248;
+  --ara-paper-200: 225 239 236;
+  --ara-paper-300: 211 227 225;
+  --ara-paper-400: 189 208 206;
+}
+
+[data-palette='sorbet'] {
+  --ara-leaf-100: 249 221 233;
+  --ara-leaf-200: 234 194 214;
+  --ara-leaf-300: 218 146 182;
+  --ara-leaf-400: 200 91 145;
+  --ara-leaf-500: 181 36 108;
+  --ara-leaf-600: 162 30 95;
+  --ara-leaf-700: 142 23 82;
+  --ara-paper-50: 255 252 248;
+  --ara-paper-100: 255 248 241;
+  --ara-paper-200: 241 234 228;
+  --ara-paper-300: 227 220 215;
+  --ara-paper-400: 204 197 194;
+}
+
+[data-palette='citrus'] {
+  --ara-leaf-100: 247 217 227;
+  --ara-leaf-200: 227 189 204;
+  --ara-leaf-300: 205 137 164;
+  --ara-leaf-400: 180 78 118;
+  --ara-leaf-500: 155 19 73;
+  --ara-leaf-600: 136 14 60;
+  --ara-leaf-700: 116 8 47;
+  --ara-paper-50: 255 253 244;
+  --ara-paper-100: 255 251 234;
+  --ara-paper-200: 241 237 222;
+  --ara-paper-300: 227 223 209;
+  --ara-paper-400: 204 200 188;
+}
+
+[data-palette='bubblegum'] {
+  --ara-leaf-100: 255 225 234;
+  --ara-leaf-200: 238 194 209;
+  --ara-leaf-300: 226 146 172;
+  --ara-leaf-400: 211 91 131;
+  --ara-leaf-500: 196 36 90;
+  --ara-leaf-600: 175 29 80;
+  --ara-leaf-700: 154 22 69;
+  --ara-paper-50: 255 251 252;
+  --ara-paper-100: 255 247 248;
+  --ara-paper-200: 241 233 235;
+  --ara-paper-300: 227 220 221;
+  --ara-paper-400: 204 197 199;
+}
+
+[data-palette='berry'] {
+  --ara-leaf-100: 246 217 228;
+  --ara-leaf-200: 223 191 206;
+  --ara-leaf-300: 198 141 167;
+  --ara-leaf-400: 170 84 123;
+  --ara-leaf-500: 142 27 79;
+  --ara-leaf-600: 124 22 68;
+  --ara-leaf-700: 107 18 57;
+  --ara-paper-50: 255 252 248;
+  --ara-paper-100: 254 249 243;
+  --ara-paper-200: 240 235 230;
+  --ara-paper-300: 226 221 217;
+  --ara-paper-400: 203 198 195;
+}
+
+[data-palette='pastel'] {
+  --ara-leaf-100: 236 235 232;
+  --ara-leaf-200: 199 198 197;
+  --ara-leaf-300: 155 154 151;
+  --ara-leaf-400: 105 104 99;
+  --ara-leaf-500: 55 53 47;
+  --ara-leaf-600: 43 42 36;
+  --ara-leaf-700: 31 30 26;
+  --ara-paper-50: 250 249 247;
+  --ara-paper-100: 255 255 255;
+  --ara-paper-200: 241 241 241;
+  --ara-paper-300: 227 227 228;
+  --ara-paper-400: 204 203 205;
+}
+
+[data-palette='lime'] {
+  --ara-leaf-100: 228 235 197;
+  --ara-leaf-200: 208 213 191;
+  --ara-leaf-300: 170 180 140;
+  --ara-leaf-400: 128 142 83;
+  --ara-leaf-500: 86 105 26;
+  --ara-leaf-600: 74 92 21;
+  --ara-leaf-700: 63 78 16;
+  --ara-paper-50: 250 250 246;
+  --ara-paper-100: 243 242 236;
+  --ara-paper-200: 230 229 223;
+  --ara-paper-300: 217 215 211;
+  --ara-paper-400: 195 193 190;
+}
+
+[data-palette='pink'] {
+  --ara-leaf-100: 246 213 223;
+  --ara-leaf-200: 233 197 210;
+  --ara-leaf-300: 216 152 176;
+  --ara-leaf-400: 196 100 136;
+  --ara-leaf-500: 176 48 96;
+  --ara-leaf-600: 157 40 84;
+  --ara-leaf-700: 138 33 73;
+  --ara-paper-50: 251 248 247;
+  --ara-paper-100: 246 240 238;
+  --ara-paper-200: 233 227 225;
+  --ara-paper-300: 219 213 213;
+  --ara-paper-400: 197 191 191;
+}
+
+[data-palette='yellow'] {
+  --ara-leaf-100: 246 227 180;
+  --ara-leaf-200: 222 209 184;
+  --ara-leaf-300: 196 172 128;
+  --ara-leaf-400: 167 131 64;
+  --ara-leaf-500: 138 90 0;
+  --ara-leaf-600: 122 79 0;
+  --ara-leaf-700: 105 68 0;
+  --ara-paper-50: 251 250 246;
+  --ara-paper-100: 247 245 239;
+  --ara-paper-200: 234 231 226;
+  --ara-paper-300: 220 218 213;
+  --ara-paper-400: 198 195 192;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -10,7 +169,7 @@
 
   body {
     font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, sans-serif;
-    background-color: #FAF5EA;
+    background-color: rgb(var(--ara-paper-100));
     color: #10241D;
   }
 }

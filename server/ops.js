@@ -181,7 +181,7 @@ export async function handleConsent(request, env, body) {
   if (body?.accepted !== true) throw new HttpError(400, 'Persetujuan tidak valid.');
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
-  const user = await ensureAppUser(admin, identity);
+  const user = await ensureAppUser(admin, identity, env);
   const { error } = await admin.update('app_users', [['id', 'eq', user.id]], { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION });
   if (error) throw new HttpError(500, `Gagal menyimpan persetujuan: ${error.message}`);
   return { accepted: true, version: TERMS_VERSION };

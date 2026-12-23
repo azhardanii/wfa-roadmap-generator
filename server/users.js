@@ -1,5 +1,6 @@
 import { HttpError, getAdmin, verifyUser, ensureAppUser, grantWelcome } from './account.js';
 import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX, ROLES } from './accountRules.js';
+import { getCore, ensureCoreAccount, adjustCoreEnergy, readCoreLedger, setCorePalette, updateCoreProfile } from './core.js';
 
 const IMAGE_BUCKET = 'user-images';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -37,7 +38,7 @@ function publicUser(row) {
 export async function currentUser(request, env) {
   const identity = await verifyUser(request, env);
   const admin = getAdmin(env);
-  const user = await ensureAppUser(admin, identity);
+  const user = await ensureAppUser(admin, identity, env);
   return { identity, admin, user };
 }
 
@@ -77,6 +78,8 @@ export async function handleUpdateMe(request, env, body) {
 
 export async function handleMyLedger(request, env) {
   const { admin, user } = await currentUser(request, env);
+  const core = getCore(env);
+  if (core) return { entries: await readCoreLedger(core, user.email) };
   return { entries: (await readLedger(admin, user.id)).map((r) => ledgerEntry(r)) };
 }
 
@@ -89,10 +92,49 @@ export async function handleDeleteMe(request, env, body) {
   return { deleted: true };
 }
 
+/** True for ARA's own admins and for the ecosystem admins kept in WFA Core. */
+export async function isAdminUser(env, user) {
+  if (user.role === 'admin') return true;
+  const core = getCore(env);
+  if (!core) return false;
+  const account = await ensureCoreAccount(core, user.email, user.full_name);
+  return Boolean(account?.is_admin);
+}
+
 export async function requireAdmin(request, env) {
   const ctx = await currentUser(request, env);
-  if (ctx.user.role !== 'admin') throw new HttpError(403, 'Halaman ini khusus admin.');
+  if (!(await isAdminUser(env, ctx.user))) throw new HttpError(403, 'Halaman ini khusus admin.');
   return ctx;
+}
+
+const PROFILE_LIMITS = { displayName: 60, niche: 80, bio: 500 };
+
+/** Color theme, shared with Sekolah WFA and KANA. */
+export async function handleSetPalette(request, env, body) {
+  const { user } = await currentUser(request, env);
+  const core = getCore(env);
+  if (!core) throw new HttpError(503, 'Tema bersama belum aktif di server ini.');
+  const palette = String(body?.palette || '');
+  await setCorePalette(core, user.email, palette);
+  return { palette };
+}
+
+/** Profile (name shown, niche, short bio), shared with Sekolah WFA and KANA. */
+export async function handleUpdateProfile(request, env, body) {
+  const { user } = await currentUser(request, env);
+  const core = getCore(env);
+  if (!core) throw new HttpError(503, 'Profil bersama belum aktif di server ini.');
+  const patch = {};
+  for (const [key, max] of Object.entries(PROFILE_LIMITS)) {
+    if (body?.[key] === undefined) continue;
+    const value = String(body[key] ?? '').trim();
+    if (value.length > max) throw new HttpError(400, `Maksimal ${max} karakter.`);
+    if (key === 'displayName' && !value) throw new HttpError(400, 'Nama tampilan wajib diisi.');
+    patch[key] = value;
+  }
+  await updateCoreProfile(core, user.email, patch);
+  const account = await ensureCoreAccount(core, user.email, user.full_name);
+  return { profile: { displayName: account?.name || '', niche: account?.niche || '', bio: account?.bio || '' } };
 }
 
 async function findUser(admin, id) {
@@ -131,7 +173,7 @@ export async function handleAdminAddUser(request, env, body) {
     if (error.code === '23505') throw new HttpError(409, 'Email ini sudah terdaftar.');
     throw new HttpError(500, `Gagal menambah pengguna: ${error.message}`);
   }
-  const balance = await grantWelcome(admin, data.id, email);
+  const balance = await grantWelcome(admin, data.id, email, env);
   return { user: publicUser({ ...data, credit_balance: balance ?? data.credit_balance }) };
 }
 
@@ -152,6 +194,11 @@ export async function handleAdminUpdateUser(request, env, id, body) {
     const delta = Math.trunc(Number(body.energyDelta));
     if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 1000000) throw new HttpError(400, 'Jumlah Energy tidak valid.');
     const note = String(body.note || '').trim().slice(0, 200);
+    const core = getCore(env);
+    if (core) {
+      const balance = await adjustCoreEnergy(core, target.email, delta, me.email, note);
+      return { user: publicUser({ ...next, credit_balance: balance }) };
+    }
     const { data, error } = await admin.rpc('admin_adjust_credits', { p_user: id, p_delta: delta, p_admin_email: me.email, p_note: note || null });
     if (error) throw new HttpError(500, `Gagal mengubah Energy: ${error.message}`);
     next = { ...next, credit_balance: data };
@@ -162,7 +209,9 @@ export async function handleAdminUpdateUser(request, env, id, body) {
 
 export async function handleAdminUserLedger(request, env, id) {
   const { admin } = await requireAdmin(request, env);
-  await findUser(admin, id);
+  const target = await findUser(admin, id);
+  const core = getCore(env);
+  if (core) return { entries: await readCoreLedger(core, target.email) };
   return { entries: (await readLedger(admin, id)).map((r) => ledgerEntry(r, { withActor: true })) };
 }
 

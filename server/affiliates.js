@@ -1,5 +1,6 @@
 import { HttpError } from './account.js';
 import { currentUser, requireAdmin } from './users.js';
+import { mirrorGrantToCore } from './core.js';
 import { notifyAdmins } from './notify.js';
 import { getPricing } from './ops.js';
 
@@ -251,8 +252,10 @@ export async function handleAffiliateWithdraw(request, env, body) {
   if (kind === 'cash') {
     await notifyAdmins(env, `Permintaan penarikan komisi Rp${amount.toLocaleString('id-ID')} dari ${user.email}. Transfer lalu tandai selesai di halaman admin, tab Afiliasi.`);
   }
+  const energy = Number(data.energy) || 0;
+  const coreBalance = kind === 'energy' ? await mirrorGrantToCore(env, user, energy, 'commission', `commission:ara:${data.id || crypto.randomUUID()}`) : null;
   const result = await handleMyAffiliate(request, env);
-  return { ...result, payout: { kind, amount: Number(data.amount) || amount, energy: Number(data.energy) || 0, balance: data.balance ?? null } };
+  return { ...result, payout: { kind, amount: Number(data.amount) || amount, energy, balance: coreBalance ?? data.balance ?? null } };
 }
 
 export async function handleAttachReferral(request, env, body) {

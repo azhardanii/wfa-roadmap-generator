@@ -2,10 +2,11 @@
 // The server is the only place these are enforced. Change the numbers here.
 
 export const CREDITS = {
-  // Given once when an account is created.
+  // Given once per email for the whole WFA ecosystem (Sekolah WFA, ARA, KANA):
+  // someone who already joined from another app does not get it again.
   welcome: 15,
-  // Each calendar month (WIB) the balance is topped up to this number if it is lower.
-  monthlyFree: 5,
+  // The monthly free top-up was removed (Dec 2026). Kept at 0 so clients reading it show none.
+  monthlyFree: 0,
   // Fair-use cap on AI actions per day, so a leaked account cannot drain the AI budget.
   dailyActions: 60,
   onboardingBonus: 25,
