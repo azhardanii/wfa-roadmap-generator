@@ -37,6 +37,9 @@ function fakeCore() {
       this.calls.push([name, args]);
       if (name === 'core_spend_energy') return { data: state.spend, error: null };
       if (name === 'core_ensure_user') return { data: { email: args.p_email, name: 'Ana', balance: 33, palette: 'berry', is_admin: state.coreAdmin, niche: 'Kuliner', bio: '' }, error: null };
+      if (name === 'core_admin_users') {
+        return { data: [{ id: 'cm_ana', email: 'a@b.c', name: 'Ana', image: null, registered_via: 'sekolah', balance: 1014, is_admin: true, created_at: '2026-12-01T00:00:00Z', last_active: null, apps: ['sekolah', 'ara'], referrer_code: null, affiliate_status: null }], error: null };
+      }
       if (name === 'core_ledger') return { data: [{ id: 9, app: 'kana', delta: -2, reason: 'spend:idea', balance_after: 31, created_at: '2026-12-20T03:00:00Z' }], error: null };
       return { data: { ok: true, balance: 40 }, error: null };
     }
@@ -123,7 +126,10 @@ describe('ARA with WFA Core', () => {
   it('lets a Core admin into admin routes and refuses everyone else', async () => {
     expect((await call('/api/admin/users', { method: 'GET' })).status).toBe(403);
     state.coreAdmin = true;
-    expect((await call('/api/admin/users', { method: 'GET' })).status).toBe(200);
+    const { status, data } = await call('/api/admin/users', { method: 'GET' });
+    expect(status).toBe(200);
+    // The admin list shows the Core wallet, the same number as the navbar.
+    expect(data.users[0]).toMatchObject({ id: 'cm_ana', balance: 1014, role: 'admin', apps: ['sekolah', 'ara'] });
   });
 
   it('reads history from Core, with the app it came from', async () => {

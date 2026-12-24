@@ -91,6 +91,11 @@ function PayView({ order, method, onBack, onCheck, checking }) {
           {order.credits.toLocaleString('id-ID')} Energy · {method?.name || order.method}
         </p>
         <p className="font-display text-3xl font-extrabold text-ink-900 mt-0.5">{formatRupiah(total)}</p>
+        {order.bonus > 0 && (
+          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-leaf-100 px-2.5 py-0.5 text-xs font-extrabold text-leaf-700">
+            <TicketPercent className="w-3.5 h-3.5" aria-hidden="true" /> +{order.bonus.toLocaleString('id-ID')} Energy bonus voucher {order.voucherCode} setelah bayar
+          </p>
+        )}
         {countdown && (
           <p className={`mt-1 inline-flex items-center gap-1 text-xs font-bold ${countdown.left < 5 * 60000 ? 'text-coral-600' : 'text-ink-500'}`}>
             <Clock className="w-3.5 h-3.5" /> Bayar dalam {countdown.label}
@@ -158,7 +163,7 @@ function PayView({ order, method, onBack, onCheck, checking }) {
   );
 }
 
-function VoucherView({ onBack, onClaimed, onClose }) {
+function VoucherView({ onBack, onClaimed, onClose, onPurchase }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -176,6 +181,11 @@ function VoucherView({ onBack, onClaimed, onClose }) {
     setError('');
     try {
       const r = await claimVoucher(code.trim());
+      // A purchase voucher is attached to the next top-up; its bonus arrives after payment.
+      if (r.kind === 'purchase') {
+        onPurchase?.(r);
+        return;
+      }
       setClaimed(r);
       confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, zIndex: 90, disableForReducedMotion: true });
       await onClaimed?.();
@@ -218,7 +228,7 @@ function VoucherView({ onBack, onClaimed, onClose }) {
           <h2 id="topup-title" className="font-display text-xl font-extrabold text-ink-900 leading-tight">
             Pakai kode voucher
           </h2>
-          <p className="text-xs font-semibold text-ink-500 mt-0.5">Satu voucher hanya bisa dipakai sekali per akun.</p>
+          <p className="text-xs font-semibold text-ink-500 mt-0.5">Satu voucher sekali per akun. Voucher bonus pembelian dipasang ke isi ulang berikutnya.</p>
         </div>
       </div>
       <label htmlFor="topup-voucher" className="block mt-4 text-xs font-extrabold text-ink-700">
@@ -229,7 +239,7 @@ function VoucherView({ onBack, onClaimed, onClose }) {
         id="topup-voucher"
         value={code}
         onChange={(e) => {
-          setCode(e.target.value.toUpperCase().replace(/s/g, ''));
+          setCode(e.target.value.toUpperCase().replace(/\s/g, ''));
           setError('');
         }}
         maxLength={32}
@@ -269,6 +279,7 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [voucherOpen, setVoucherOpen] = useState(false);
+  const [voucher, setVoucher] = useState(null);
   const intentRef = useRef(null);
   const balance = account?.credits?.balance ?? detail.credits?.balance ?? 0;
   const dailyHit = detail.code === 'daily_limit';
@@ -323,11 +334,12 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
   // A new choice is a new buyer intent; a retry of the same choice reuses it.
   useEffect(() => {
     intentRef.current = null;
-  }, [selected, custom, methodCode]);
+  }, [selected, custom, methodCode, voucher]);
 
   const method = methods?.items?.find((m) => m.code === methodCode) || null;
   const orderMethod = order ? methods?.items?.find((m) => m.code === order.method) || null : null;
   const fee = method && !methods?.feePaidBySeller ? method.fee : 0;
+  const belowVoucherMin = Boolean(voucher && quote?.valid && quote.price < (voucher.minSpend || 0));
 
   const finishPaid = useCallback(
     async (o) => {
@@ -362,12 +374,17 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
   }, [order, check]);
 
   const pay = async () => {
-    if (!quote?.valid || !method || busy) return;
+    if (!quote?.valid || !method || busy || belowVoucherMin) return;
     setBusy(true);
     setError('');
     intentRef.current = intentRef.current || newIntentId();
     try {
-      const body = { method: method.code, intentId: intentRef.current, ...(selected === 'custom' ? { credits: quote.credits } : { packId: selected }) };
+      const body = {
+        method: method.code,
+        intentId: intentRef.current,
+        ...(selected === 'custom' ? { credits: quote.credits } : { packId: selected }),
+        ...(voucher ? { voucherCode: voucher.code } : {})
+      };
       const { order: created } = await createCreditCheckout(body);
       intentRef.current = null;
       if (created.status === 'PAID') await finishPaid(created);
@@ -394,13 +411,26 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
         <div className="scroll-inset min-h-0 overflow-y-auto overscroll-contain my-2 mr-1.5 py-3 pl-5 pr-3.5 sm:py-4 sm:pl-6 sm:pr-[18px]">
 
         {voucherOpen ? (
-          <VoucherView onBack={() => setVoucherOpen(false)} onClaimed={onRefresh} onClose={onClose} />
+          <VoucherView
+            onBack={() => setVoucherOpen(false)}
+            onClaimed={onRefresh}
+            onClose={onClose}
+            onPurchase={(v) => {
+              setVoucher(v);
+              setVoucherOpen(false);
+            }}
+          />
         ) : paid ? (
           <div className="text-center py-4">
             <span className="w-14 h-14 mx-auto rounded-full bg-leaf-100 flex items-center justify-center text-3xl">🎉</span>
             <h2 id="topup-title" className="font-display text-2xl font-extrabold text-ink-900 mt-3">
-              +{order.credits.toLocaleString('id-ID')} Energy masuk
+              +{(order.credits + (order.bonus || 0)).toLocaleString('id-ID')} Energy masuk
             </h2>
+            {order.bonus > 0 && (
+              <p className="text-xs font-extrabold text-leaf-700 mt-1">
+                {order.credits.toLocaleString('id-ID')} isi ulang + {order.bonus.toLocaleString('id-ID')} bonus voucher {order.voucherCode}
+              </p>
+            )}
             <p className="text-sm font-semibold text-ink-600 mt-1">
               Energy Kamu sekarang <span className="font-extrabold text-ink-900">{(order.balance ?? balance).toLocaleString('id-ID')}</span>. Terima kasih!
             </p>
@@ -423,7 +453,19 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                 </p>
               </div>
             </div>
-            {!dailyHit && !(order && !closedOrder) && (
+            {!dailyHit && !(order && !closedOrder) && voucher && (
+              <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-leaf-100 px-3 py-2.5 ring-1 ring-leaf-600/30">
+                <TicketPercent className="w-5 h-5 shrink-0 text-leaf-700" aria-hidden="true" />
+                <span className="min-w-0 flex-1 text-sm font-extrabold text-ink-900">
+                  {voucher.code}: +{Number(voucher.energy).toLocaleString('id-ID')} Energy setelah bayar
+                  {voucher.minSpend > 0 && <span className="block text-[11px] font-semibold text-ink-600">Isi ulang minimal {formatRupiah(voucher.minSpend)}</span>}
+                </span>
+                <button type="button" onClick={() => setVoucher(null)} className="shrink-0 rounded-full px-3 py-1 text-xs font-extrabold text-ink-700 ring-1 ring-ink-900/20 hover:bg-white">
+                  Lepas
+                </button>
+              </div>
+            )}
+            {!dailyHit && !(order && !closedOrder) && !voucher && (
               <button
                 type="button"
                 onClick={() => setVoucherOpen(true)}
@@ -555,11 +597,16 @@ export default function UpgradeDialog({ detail = {}, account, onClose, onRefresh
                   </div>
                 )}
 
+                {belowVoucherMin && (
+                  <p className="mt-3 text-xs font-bold text-coral-600">
+                    Voucher {voucher.code} berlaku untuk isi ulang minimal {formatRupiah(voucher.minSpend)}. Pilih paket yang lebih besar atau lepas vouchernya.
+                  </p>
+                )}
                 {error && <p className="mt-3 text-xs font-bold text-coral-600">{error}</p>}
 
                 <button
                   type="button"
-                  disabled={!quote?.valid || !method || busy}
+                  disabled={!quote?.valid || !method || busy || belowVoucherMin}
                   onClick={pay}
                   className="sm-press mt-4 w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-full bg-ink-900 text-white text-sm font-extrabold disabled:opacity-50"
                 >

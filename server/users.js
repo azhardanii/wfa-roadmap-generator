@@ -1,6 +1,6 @@
 import { HttpError, getAdmin, verifyUser, ensureAppUser, grantWelcome } from './account.js';
 import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX, ROLES } from './accountRules.js';
-import { getCore, ensureCoreAccount, adjustCoreEnergy, readCoreLedger, setCorePalette, updateCoreProfile } from './core.js';
+import { getCore, ensureCoreAccount, adjustCoreEnergy, readCoreLedger, setCorePalette, updateCoreProfile, callCore, listCoreUsers, findCoreUser } from './core.js';
 
 const IMAGE_BUCKET = 'user-images';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -33,6 +33,36 @@ function publicUser(row) {
     linked: Boolean(row.auth_user_id),
     referredBy: row.referred_by || null
   };
+}
+
+/** A Core account shaped like ARA's own user rows, so the admin screens stay the same. */
+function publicCoreUser(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name || null,
+    avatar: row.image || null,
+    role: row.is_admin ? 'admin' : 'member',
+    balance: Number(row.balance) || 0,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_active || null,
+    linked: true,
+    referredBy: null,
+    referrerCode: row.referrer_code || null,
+    affiliateStatus: row.affiliate_status || null,
+    registeredVia: row.registered_via || 'sekolah',
+    apps: Array.isArray(row.apps) ? row.apps : []
+  };
+}
+
+async function refreshCoreUser(core, id) {
+  return publicCoreUser(await findCoreUser(core, id));
+}
+
+/** Keeps ARA's own role column in step with Core, so both admin checks agree. */
+async function syncAraRole(admin, email, role) {
+  const { error } = await admin.update('app_users', [['email', 'eq', email]], { role, updated_at: new Date().toISOString() });
+  if (error) console.warn('[users] role ARA tidak ikut berubah:', error.message);
 }
 
 export async function currentUser(request, env) {
@@ -146,6 +176,8 @@ async function findUser(admin, id) {
 
 export async function handleAdminUsers(request, env) {
   const { admin } = await requireAdmin(request, env);
+  const core = getCore(env);
+  if (core) return { users: (await listCoreUsers(core)).map(publicCoreUser), source: 'core' };
   const [{ data, error }, { data: affs }] = await Promise.all([
     admin.select('app_users', [], USER_COLUMNS, { order: 'created_at.desc', limit: 2000 }),
     admin.select('affiliates', [], 'user_id,code,status')
@@ -166,6 +198,14 @@ export async function handleAdminAddUser(request, env, body) {
   const email = String(body.email || '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Alamat email tidak valid.');
   const role = ROLES.includes(body.role) ? body.role : 'member';
+  const core = getCore(env);
+  if (core) {
+    const { user: me } = await currentUser(request, env);
+    const account = await ensureCoreAccount(core, email, null);
+    if (!account?.is_new) throw new HttpError(409, 'Email ini sudah terdaftar di WFA Core.');
+    if (role === 'admin') await callCore(core, 'core_set_admin', { p_email: email, p_on: true, p_admin_email: me.email });
+    return { user: await refreshCoreUser(core, account.user_id) };
+  }
   const { data: existing } = await admin.selectOne('app_users', [['email', 'eq', email]]);
   if (existing) throw new HttpError(409, 'Email ini sudah terdaftar.');
   const { data, error } = await admin.insert('app_users', { email, role });
@@ -179,6 +219,21 @@ export async function handleAdminAddUser(request, env, body) {
 
 export async function handleAdminUpdateUser(request, env, id, body) {
   const { admin, user: me } = await requireAdmin(request, env);
+  const core = getCore(env);
+  if (core) {
+    const target = await findCoreUser(core, id);
+    if (body.role !== undefined) {
+      if (!ROLES.includes(body.role)) throw new HttpError(400, 'Role tidak dikenal.');
+      await callCore(core, 'core_set_admin', { p_email: target.email, p_on: body.role === 'admin', p_admin_email: me.email });
+      await syncAraRole(admin, target.email, body.role);
+    }
+    if (body.energyDelta !== undefined) {
+      const delta = Math.trunc(Number(body.energyDelta));
+      if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 1000000) throw new HttpError(400, 'Jumlah Energy tidak valid.');
+      await adjustCoreEnergy(core, target.email, delta, me.email, String(body.note || '').trim().slice(0, 200));
+    }
+    return { user: await refreshCoreUser(core, id) };
+  }
   const target = await findUser(admin, id);
   let next = target;
 
@@ -209,6 +264,8 @@ export async function handleAdminUpdateUser(request, env, id, body) {
 
 export async function handleAdminUserLedger(request, env, id) {
   const { admin } = await requireAdmin(request, env);
+  const core0 = getCore(env);
+  if (core0) return { entries: await readCoreLedger(core0, (await findCoreUser(core0, id)).email) };
   const target = await findUser(admin, id);
   const core = getCore(env);
   if (core) return { entries: await readCoreLedger(core, target.email) };
@@ -217,6 +274,15 @@ export async function handleAdminUserLedger(request, env, id) {
 
 export async function handleAdminDeleteUser(request, env, id) {
   const { admin, user: me } = await requireAdmin(request, env);
+  const core = getCore(env);
+  if (core) {
+    const target = await findCoreUser(core, id);
+    if (target.email.toLowerCase() === me.email.toLowerCase()) throw new HttpError(400, 'Hapus akunmu sendiri lewat halaman Pengaturan.');
+    await callCore(core, 'core_delete_user', { p_email: target.email, p_admin_email: me.email });
+    const { data: araRow } = await admin.selectOne('app_users', [['email', 'eq', target.email.toLowerCase()]]);
+    if (araRow) await deleteAccount(admin, araRow);
+    return { deleted: true };
+  }
   if (id === me.id) throw new HttpError(400, 'Hapus akunmu sendiri lewat halaman Pengaturan.');
   const target = await findUser(admin, id);
   await deleteAccount(admin, target);

@@ -28,7 +28,8 @@ function todayWib() {
 }
 
 function CreateForm({ onCreated }) {
-  const [form, setForm] = useState({ code: '', energy: '', maxClaims: '', expiresOn: '' });
+  const blank = { kind: 'instant', code: '', energy: '', minSpend: '25000', maxClaims: '', expiresOn: '' };
+  const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: k === 'code' ? e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') : e.target.value }));
@@ -42,12 +43,14 @@ function CreateForm({ onCreated }) {
     try {
       const { voucher } = await adminCreateVoucher({
         code: form.code,
+        kind: form.kind,
         energy: Number(form.energy),
+        ...(form.kind === 'purchase' ? { minSpend: Number(form.minSpend) || 0 } : {}),
         maxClaims: form.maxClaims ? Number(form.maxClaims) : null,
         expiresOn: form.expiresOn || null
       });
       onCreated(voucher);
-      setForm({ code: '', energy: '', maxClaims: '', expiresOn: '' });
+      setForm(blank);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -60,7 +63,24 @@ function CreateForm({ onCreated }) {
       <h3 id="voucher-new-title" className="font-display text-base font-extrabold text-ink-900">
         Buat voucher
       </h3>
-      <p className="text-xs font-semibold text-ink-600 mt-1">Setiap akun hanya bisa memakai voucher yang sama satu kali. Batas pemakaian dan tanggal berakhir boleh dikosongkan.</p>
+      <p className="text-xs font-semibold text-ink-600 mt-1">
+        Satu daftar voucher untuk ARA dan Sekolah WFA. Setiap akun hanya bisa memakai voucher yang sama satu kali. Batas pemakaian dan tanggal berakhir boleh dikosongkan.
+      </p>
+      <fieldset className="mt-3 grid gap-2 sm:grid-cols-2">
+        <legend className="sr-only">Mode voucher</legend>
+        {[
+          ['instant', 'Langsung dapat Energy', 'Energy masuk begitu kode dipakai.'],
+          ['purchase', 'Bonus setelah beli', 'Bonus masuk setelah isi ulang lunas dan mencapai minimal belanja.']
+        ].map(([id, title, desc]) => (
+          <label key={id} className={`flex cursor-pointer gap-2.5 rounded-2xl p-3 ${form.kind === id ? 'bg-marigold-100 ring-2 ring-ink-900' : 'bg-white ring-1 ring-ink-900/15 hover:ring-ink-900/35'}`}>
+            <input type="radio" name="v-kind" value={id} checked={form.kind === id} onChange={() => setForm((f) => ({ ...f, kind: id }))} className="mt-0.5 accent-ink-900" />
+            <span>
+              <span className="block text-sm font-extrabold text-ink-900">{title}</span>
+              <span className="block text-xs font-semibold text-ink-600">{desc}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label htmlFor="v-code" className="block text-xs font-extrabold text-ink-800">
@@ -70,10 +90,18 @@ function CreateForm({ onCreated }) {
         </div>
         <div>
           <label htmlFor="v-energy" className="block text-xs font-extrabold text-ink-800">
-            Energy per klaim
+            {form.kind === 'purchase' ? 'Bonus Energy' : 'Energy per klaim'}
           </label>
           <NumberInput id="v-energy" value={form.energy} onChange={(v) => setForm((f) => ({ ...f, energy: v }))} maxDigits={7} placeholder="contoh 50" className={`${field} mt-1`} />
         </div>
+        {form.kind === 'purchase' && (
+          <div>
+            <label htmlFor="v-min" className="block text-xs font-extrabold text-ink-800">
+              Minimal belanja <span className="font-semibold text-ink-500">(Rp)</span>
+            </label>
+            <NumberInput id="v-min" value={form.minSpend} onChange={(v) => setForm((f) => ({ ...f, minSpend: v }))} maxDigits={9} placeholder="0 = tanpa minimal" className={`${field} mt-1`} />
+          </div>
+        )}
         <div>
           <label htmlFor="v-max" className="block text-xs font-extrabold text-ink-800">
             Batas pemakaian <span className="font-semibold text-ink-500">(orang)</span>
@@ -125,9 +153,14 @@ function ClaimsDialog({ voucher, onClose }) {
             <li key={c.id} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
                 <p className="text-[13px] font-extrabold text-ink-900 break-all">{c.email}</p>
-                <p className="text-[11px] font-semibold text-ink-500">{formatDateTime(c.claimedAt)}</p>
+                <p className="text-[11px] font-semibold text-ink-500">
+                  {formatDateTime(c.claimedAt)}
+                  {c.app && ` · ${{ sekolah: 'Sekolah WFA', ara: 'ARA', kana: 'KANA' }[c.app] || c.app}`}
+                </p>
               </div>
-              <p className="text-sm font-extrabold text-leaf-700 shrink-0">+{c.energy.toLocaleString('id-ID')}</p>
+              <p className={`text-sm font-extrabold shrink-0 ${c.status === 'pending' ? 'text-ink-500' : 'text-leaf-700'}`}>
+                {c.status === 'pending' ? 'menunggu bayar' : `+${c.energy.toLocaleString('id-ID')}`}
+              </p>
             </li>
           ))}
         </ul>
@@ -215,10 +248,12 @@ export default function AdminVouchers() {
                   <p className="text-sm font-extrabold text-ink-900 flex flex-wrap items-center gap-2">
                     <span className="font-mono tracking-wide">{v.code}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${STATE[v.state].tone}`}>{STATE[v.state].label}</span>
+                    <span className="rounded-full bg-paper-200 px-2 py-0.5 text-[11px] font-extrabold text-ink-700">{v.kind === 'purchase' ? 'Bonus setelah beli' : 'Langsung dapat Energy'}</span>
                   </p>
                   <p className="text-xs font-semibold text-ink-600 mt-0.5 flex flex-wrap items-center gap-x-2">
                     <span className="inline-flex items-center gap-1">
                       <BatteryCharging className="w-3.5 h-3.5 text-marigold-700" aria-hidden="true" /> {v.energy.toLocaleString('id-ID')} Energy
+                      {v.kind === 'purchase' && ` setelah bayar${v.minSpend > 0 ? ` min. Rp${v.minSpend.toLocaleString('id-ID')}` : ''}`}
                     </span>
                     <span>· dipakai {v.claims.toLocaleString('id-ID')}{v.maxClaims ? `/${v.maxClaims.toLocaleString('id-ID')}` : ''} orang</span>
                     <span>· {v.expiresAt ? `sampai ${formatDate(v.expiresAt)}` : 'tanpa batas waktu'}</span>

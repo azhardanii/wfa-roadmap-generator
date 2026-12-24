@@ -71,7 +71,8 @@ async function handleMe(request, env) {
   const role = user.role === 'admin' || coreAccount?.is_admin ? 'admin' : user.role || 'member';
   const [claimed, affiliate, ops] = await Promise.all([
     onboardingClaimed(admin, user.id).catch(() => false),
-    affiliateBrief(admin, user.id).catch(() => null),
+    // With WFA Core the affiliate program is the shared one, keyed by the Core user id.
+    affiliateBrief(coreAccount?.user_id && getCore(env) ? getCore(env) : admin, coreAccount?.user_id || user.id).catch(() => null),
     readOps(env)
   ]);
   return json({
@@ -83,9 +84,9 @@ async function handleMe(request, env) {
       aiContext: user.ai_context || ''
     },
     ...(coreAccount ? { ecosystem: { palette: coreAccount.palette || 'wfa', profile: { displayName: coreAccount.name || '', niche: coreAccount.niche || '', bio: coreAccount.bio || '' } } } : {}),
-    ...(role === 'admin' ? { adminAlerts: await adminAlerts(admin) } : {}),
+    ...(role === 'admin' ? { adminAlerts: await adminAlerts(admin, env) } : {}),
     credits: { ...credits, lowBalance: CREDITS.lowBalance },
-    costs: ACTION_COSTS,
+    costs: ops.costs || ACTION_COSTS,
     onboarding: { bonus: CREDITS.onboardingBonus, claimed },
     affiliate,
     consent: { accepted: Boolean(user.terms_accepted_at), version: TERMS_VERSION },
@@ -239,7 +240,7 @@ export async function handleApi(request, env) {
     if (pathname === '/api/me/profile' && request.method === 'PATCH') return json(await handleUpdateProfile(request, env, await readJson(request)));
     if (pathname === '/api/admin/users' && request.method === 'GET') return json(await handleAdminUsers(request, env));
     if (pathname === '/api/admin/users' && request.method === 'POST') return json(await handleAdminAddUser(request, env, await readJson(request)));
-    const adminUser = pathname.match(/^\/api\/admin\/users\/([0-9a-f-]{36})(\/ledger)?$/i);
+    const adminUser = pathname.match(/^\/api\/admin\/users\/([A-Za-z0-9_-]{8,64})(\/ledger)?$/);
     if (adminUser && adminUser[2] && request.method === 'GET') return json(await handleAdminUserLedger(request, env, adminUser[1]));
     if (adminUser && !adminUser[2] && request.method === 'PATCH') return json(await handleAdminUpdateUser(request, env, adminUser[1], await readJson(request)));
     if (adminUser && !adminUser[2] && request.method === 'DELETE') return json(await handleAdminDeleteUser(request, env, adminUser[1]));
@@ -253,7 +254,7 @@ export async function handleApi(request, env) {
     if (pathname === '/api/affiliate/withdrawals' && request.method === 'POST') return json(await handleAffiliateWithdraw(request, env, await readJson(request)));
     if (pathname === '/api/admin/affiliates' && request.method === 'GET') return json(await handleAdminAffiliates(request, env));
     if (pathname === '/api/admin/affiliates/settings' && request.method === 'PUT') return json(await handleAdminAffiliateSettings(request, env, await readJson(request)));
-    const adminAff = pathname.match(/^\/api\/admin\/affiliates\/([0-9a-f-]{36})(\/referrals)?$/i);
+    const adminAff = pathname.match(/^\/api\/admin\/affiliates\/([A-Za-z0-9_-]{8,64})(\/referrals)?$/);
     if (adminAff && adminAff[2] && request.method === 'GET') return json(await handleAdminAffiliateReferrals(request, env, adminAff[1]));
     if (adminAff && !adminAff[2] && request.method === 'PATCH') return json(await handleAdminUpdateAffiliate(request, env, adminAff[1], await readJson(request)));
     const adminWd = pathname.match(/^\/api\/admin\/withdrawals\/([0-9a-f-]{36})$/i);

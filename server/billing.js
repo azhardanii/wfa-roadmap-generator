@@ -3,11 +3,12 @@
 // and polls the order here. Credits are added once per Lynk.id order, whichever
 // arrives first: the payment.received webhook or a status check.
 import { HttpError, getAdmin, verifyUser, ensureAppUser } from './account.js';
-import { getCore, ensureCoreAccount, grantCoreEnergy } from './core.js';
+import { getCore, ensureCoreAccount, grantCoreEnergy, callCore, CORE_APP } from './core.js';
 import { quoteCredits } from './plans.js';
 import { getPricing } from './ops.js';
 import { createCheckout, getCheckout, getOrder, listPaymentMethods } from './lynkApi.js';
 import { recordCommission } from './affiliates.js';
+import { voucherMessage } from './vouchers.js';
 
 const OPEN = new Set(['CREATING', 'PROCESSING', 'PENDING']);
 // Lynk.id allows 60 reads a minute per key, shared by every buyer: check each order at most this often.
@@ -60,6 +61,26 @@ export function publicOrder(row) {
   };
 }
 
+const voucherRef = (row) => `order:ara:${row.id}`;
+const VOUCHER_CODE = /^[A-Z0-9_-]{3,32}$/;
+
+/** The purchase voucher attached to an order in WFA Core, or null. */
+async function orderVoucher(env, row) {
+  const core = getCore(env);
+  if (!core || !row) return null;
+  const { data } = await core.select('voucher_claims', [['order_ref', 'eq', voucherRef(row)]], 'energy,status,vouchers(code)', { limit: 1 });
+  const c = data?.[0];
+  return c ? { code: c.vouchers?.code || '', bonus: c.energy, status: c.status } : null;
+}
+
+/** publicOrder plus the attached voucher bonus, for the app. */
+export async function orderWithVoucher(env, row) {
+  const order = publicOrder(row);
+  if (!order) return order;
+  const v = await orderVoucher(env, row).catch(() => null);
+  return v ? { ...order, voucherCode: v.code, bonus: v.bonus } : order;
+}
+
 async function patch(admin, row, changes) {
   const { data, error } = await admin.update('credit_orders', [['id', 'eq', row.id]], { ...changes, updated_at: nowIso() });
   if (error) throw new HttpError(500, `Gagal menyimpan order: ${error.message}`);
@@ -86,8 +107,19 @@ export async function fulfillOrder(admin, row, env) {
   });
   if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
   // With WFA Core the Energy that counts is the shared wallet. Same ref, so it is added once.
-  const balance = (await grantPurchaseInCore(admin, env, row.user_id, row.credits, `lynk:${row.order_id}`)) ?? araBalance;
-  await recordCommission(admin, row.user_id, `lynk:${row.order_id}`, row.price).catch((err) => console.warn('[affiliate]', err?.message || err));
+  let balance = (await grantPurchaseInCore(admin, env, row.user_id, row.credits, `lynk:${row.order_id}`)) ?? araBalance;
+  const core = getCore(env);
+  let buyerEmail = null;
+  if (core) {
+    buyerEmail = (await admin.selectOne('app_users', [['id', 'eq', row.user_id]])).data?.email || null;
+    // A purchase voucher attached at checkout adds its bonus now, once.
+    const bonus = await callCore(core, 'core_voucher_fulfill', { p_order_ref: voucherRef(row) }).catch((err) => {
+      console.error('[voucher] bonus gagal untuk', voucherRef(row), err?.message);
+      return null;
+    });
+    if (bonus && typeof bonus.balance === 'number') balance = bonus.balance;
+  }
+  await recordCommission(admin, row.user_id, `lynk:${row.order_id}`, row.price, env, buyerEmail).catch((err) => console.warn('[affiliate]', err?.message || err));
   if (row.status === 'PAID') return { ...row, balance_after: row.balance_after ?? balance };
   return patch(admin, row, { status: 'PAID', paid_at: nowIso(), balance_after: balance, error_code: null, error_message: null });
 }
@@ -191,7 +223,7 @@ export async function handleBillingOptions(request, env) {
     configured: !!((env.LYNK_API_KEY || '').trim() && (env.LYNK_CREDIT_BLOCK_ID || '').trim()),
     pricing: await getPricing(env),
     email: user.email,
-    pending: stillOpen ? publicOrder(pending) : null
+    pending: stillOpen ? await orderWithVoucher(env, pending) : null
   };
 }
 
@@ -222,6 +254,20 @@ export async function handleCreateCheckout(request, env, body) {
   const { identity, admin, user } = await currentUser(request, env);
   const key = `ara-${intentId}`;
 
+  // A purchase voucher is checked before anything is created, then attached to the order.
+  const voucherCode = body.voucherCode ? String(body.voucherCode).trim().toUpperCase() : '';
+  const core = getCore(env);
+  if (voucherCode) {
+    if (!core || !VOUCHER_CODE.test(voucherCode)) throw new HttpError(404, voucherMessage('not_found'));
+    await ensureCoreAccount(core, user.email, user.full_name);
+    const check = await callCore(core, 'core_voucher_check', { p_email: user.email, p_code: voucherCode });
+    if (check?.status !== 'ok') throw new HttpError(400, voucherMessage(check?.status));
+    if (check.kind !== 'purchase') throw new HttpError(400, voucherMessage('not_purchase'));
+    if (quote.price < (check.min_spend || 0)) {
+      throw new HttpError(400, `Voucher ${voucherCode} berlaku untuk isi ulang minimal Rp${Number(check.min_spend).toLocaleString('id-ID')}.`);
+    }
+  }
+
   let { data: row } = await admin.selectOne('credit_orders', [['idempotency_key', 'eq', key]]);
   if (row && row.user_id !== user.id) throw new HttpError(409, 'Order ini milik akun lain.');
 
@@ -248,6 +294,11 @@ export async function handleCreateCheckout(request, env, body) {
     else row = inserted.data;
   }
 
+  if (voucherCode && row.status !== 'PAID') {
+    const reserved = await callCore(core, 'core_voucher_reserve', { p_email: user.email, p_code: voucherCode, p_app: CORE_APP, p_order_ref: voucherRef(row), p_amount: row.price });
+    if (reserved?.status !== 'reserved') throw new HttpError(400, voucherMessage(reserved?.status));
+  }
+
   // A repeat of the same intent continues where the first one stopped.
   row = await refreshOrder(admin, env, row, { force: true });
   // Lynk.id answered 202: give it a few seconds before handing the wait to the app.
@@ -258,7 +309,7 @@ export async function handleCreateCheckout(request, env, body) {
 
   if (row.status === 'FAILED') throw new HttpError(422, row.error_message || 'Pembayaran tidak bisa dibuat.', { order: publicOrder(row) });
   if (row.status === 'CREATING') throw new HttpError(503, row.error_message || 'Lynk.id sedang sibuk. Coba lagi.', { retryable: true });
-  return { order: publicOrder(row) };
+  return { order: await orderWithVoucher(env, row) };
 }
 
 /** GET /api/billing/orders/:id */
@@ -267,5 +318,5 @@ export async function handleOrderStatus(request, env, id) {
   const { admin, user } = await currentUser(request, env);
   const { data: row } = await admin.selectOne('credit_orders', [['id', 'eq', id], ['user_id', 'eq', user.id]]);
   if (!row) throw new HttpError(404, 'Order tidak ditemukan.');
-  return { order: publicOrder(await refreshOrder(admin, env, row)) };
+  return { order: await orderWithVoucher(env, await refreshOrder(admin, env, row)) };
 }

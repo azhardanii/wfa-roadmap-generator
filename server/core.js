@@ -142,3 +142,34 @@ export async function mirrorGrantToCore(env, user, amount, reason, ref) {
   await ensureCoreAccount(core, user.email, user.full_name);
   return grantCoreEnergy(core, user.email, amount, reason, ref);
 }
+
+/**
+ * Calls a Core function for admin work. A refusal written in the SQL
+ * (raise exception, code P0001) reaches the admin as a plain 400 message;
+ * anything else means Core could not be reached.
+ */
+export async function callCore(core, fn, args) {
+  const { data, error } = await core.rpc(fn, args);
+  if (error) {
+    if (error.code === 'P0001') throw new HttpError(400, error.message);
+    throw new HttpError(502, `WFA Core tidak bisa dihubungi (${fn}): ${error.message}`);
+  }
+  return data;
+}
+
+/** Every account in the ecosystem with its Core balance (the same number the navbar shows). */
+export async function listCoreUsers(core) {
+  return (await callCore(core, 'core_admin_users', { p_limit: 5000 })) || [];
+}
+
+/** One Core account by its Core id, or a 404. */
+export async function findCoreUser(core, id) {
+  const row = (await listCoreUsers(core)).find((u) => u.id === id);
+  if (!row) throw new HttpError(404, 'Pengguna tidak ditemukan.');
+  return row;
+}
+
+/** Saves a shared setting (energy_rules, energy_pricing or ops). Only Core admins may. */
+export function saveCoreSetting(core, key, value, adminEmail) {
+  return callCore(core, 'core_set_setting', { p_key: key, p_value: value, p_admin_email: adminEmail });
+}

@@ -1,7 +1,8 @@
 import { HttpError, getAdmin, verifyUser, ensureAppUser } from './account.js';
 import { requireAdmin } from './users.js';
 import { TERMS_VERSION } from './accountRules.js';
-import { CREDIT_PRICING, normalizePricing } from './plans.js';
+import { CREDIT_PRICING, ACTION_COSTS, normalizePricing } from './plans.js';
+import { getCore, readCoreConfig, saveCoreSetting } from './core.js';
 
 export const FLAG_DEFAULTS = {
   reminders: { label: 'Pengingat tugas harian (notifikasi)', value: 'all' },
@@ -12,12 +13,51 @@ const CACHE_MS = 30000;
 let cache = { at: 0, value: null };
 
 function emptySettings() {
-  return { aiPause: { paused: false, message: '' }, announcement: { text: '', tone: 'info' }, flags: {}, pricing: CREDIT_PRICING };
+  return { aiPause: { paused: false, message: '' }, announcement: { text: '', tone: 'info' }, flags: {}, pricing: CREDIT_PRICING, costs: ACTION_COSTS, source: 'ara' };
+}
+
+function applyAppOps(value, ara) {
+  if (!ara || typeof ara !== 'object') return;
+  if (ara.aiPause) value.aiPause = { paused: Boolean(ara.aiPause.paused), message: String(ara.aiPause.message || '') };
+  if (ara.announcement) value.announcement = { text: String(ara.announcement.text || ''), tone: ara.announcement.tone === 'warning' ? 'warning' : 'info' };
+  if (ara.flags && typeof ara.flags === 'object') value.flags = ara.flags;
+}
+
+/**
+ * With WFA Core the switches live in core_settings "ops" (key ara), the Energy
+ * packs in "energy_pricing" and the action costs in energy_prices: the same values
+ * Ruang Arsip (sekolahwfa.com) edits. Without Core, ARA's own app_settings.
+ */
+async function readCoreOps(core, value) {
+  const config = await readCoreConfig(core);
+  applyAppOps(value, config?.settings?.ops?.ara);
+  if (config?.settings?.energy_pricing) {
+    try {
+      value.pricing = normalizePricing(config.settings.energy_pricing);
+    } catch (err) {
+      console.warn('[ops] harga Energy di WFA Core tidak valid, pakai bawaan:', err.message);
+    }
+  }
+  const costs = {};
+  for (const p of config?.prices || []) if (p.app === 'ara') costs[p.action] = Number(p.cost);
+  if (Object.keys(costs).length) value.costs = costs;
+  value.source = 'core';
+  value.ops = config?.settings?.ops || {};
 }
 
 export async function readOps(env, { fresh = false } = {}) {
   if (!fresh && cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
   const value = emptySettings();
+  const core = getCore(env);
+  if (core) {
+    try {
+      await readCoreOps(core, value);
+      cache = { at: Date.now(), value };
+      return value;
+    } catch (err) {
+      console.warn('[ops] WFA Core tidak terbaca, pakai pengaturan ARA:', err?.message || err);
+    }
+  }
   try {
     const admin = getAdmin(env);
     const { data } = await admin.select('app_settings', [['key', 'in', '(ai_pause,announcement,flags,pricing)']]);
@@ -70,7 +110,7 @@ async function writeSetting(admin, key, value, email) {
 
 export async function handleAdminOps(request, env) {
   await requireAdmin(request, env);
-  const ops = await readOps(env, { fresh: true });
+  const { ops: _all, ...ops } = await readOps(env, { fresh: true });
   return {
     ...ops,
     defaultPricing: CREDIT_PRICING,
@@ -78,8 +118,35 @@ export async function handleAdminOps(request, env) {
   };
 }
 
+async function updateCoreOps(core, env, body, email) {
+  const current = await readOps(env, { fresh: true });
+  const ara = { aiPause: current.aiPause, announcement: current.announcement, flags: { ...(current.flags || {}) } };
+  if (body.aiPause) ara.aiPause = { paused: Boolean(body.aiPause.paused), message: String(body.aiPause.message || '').trim().slice(0, 240) };
+  if (body.announcement) ara.announcement = { text: String(body.announcement.text || '').trim().slice(0, 280), tone: body.announcement.tone === 'warning' ? 'warning' : 'info' };
+  if (body.flags && typeof body.flags === 'object') {
+    for (const [name, value] of Object.entries(body.flags)) if (FLAG_DEFAULTS[name] && FLAG_VALUES.includes(value)) ara.flags[name] = value;
+  }
+  if (body.aiPause || body.announcement || body.flags) await saveCoreSetting(core, 'ops', { ...(current.ops || {}), ara }, email);
+  if (body.pricing) {
+    let pricing;
+    try {
+      pricing = normalizePricing(body.pricing);
+    } catch (err) {
+      throw new HttpError(400, err.message);
+    }
+    // Core keeps packs without ids (Sekolah WFA reads the same list).
+    await saveCoreSetting(core, 'energy_pricing', { pricePerCredit: pricing.pricePerCredit, packs: pricing.packs.map(({ credits, price }) => ({ credits, price })), custom: { min: pricing.custom.min, max: pricing.custom.max } }, email);
+  }
+}
+
 export async function handleAdminUpdateOps(request, env, body) {
   const { admin, user } = await requireAdmin(request, env);
+  const core = getCore(env);
+  if (core) {
+    await updateCoreOps(core, env, body, user.email);
+    cache = { at: 0, value: null };
+    return handleAdminOps(request, env);
+  }
   if (body.aiPause) {
     const message = String(body.aiPause.message || '').trim().slice(0, 240);
     await writeSetting(admin, 'ai_pause', { paused: Boolean(body.aiPause.paused), message }, user.email);

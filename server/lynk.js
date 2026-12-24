@@ -135,7 +135,7 @@ export async function handleLynkWebhook(request, env) {
     const { data: newBalance, error } = await admin.rpc('grant_credits', { p_user: userId, p_delta: credits, p_reason: 'purchase', p_ref: `lynk:${refId}` });
     if (error) throw new HttpError(500, `Gagal menambah Energy: ${error.message}`);
     balance = (await grantPurchaseInCore(admin, env, userId, credits, `lynk:${refId}`)) ?? newBalance;
-    await recordCommission(admin, userId, `lynk:${refId}`, creditItemsAmount(items, env, pricing));
+    await recordCommission(admin, userId, `lynk:${refId}`, creditItemsAmount(items, env, pricing), env, email);
   } else {
     console.warn('[lynk] Produk tidak dikenali, kredit 0. Atur LYNK_CREDIT_PACKS. Judul:', titles.join(' | '));
   }

@@ -198,6 +198,8 @@ function AddUserForm({ onAdded }) {
   );
 }
 
+const APP_NAMES = { sekolah: 'Sekolah WFA', ara: 'ARA', kana: 'KANA', fina: 'FINA' };
+
 function UserRow({ u, isMe, onEnergy, onRole, onDelete, busy }) {
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper-50 border-2 border-ink-900/10 px-3.5 py-3">
@@ -209,7 +211,14 @@ function UserRow({ u, isMe, onEnergy, onRole, onDelete, busy }) {
         </p>
         <p className="text-xs font-semibold text-ink-600 truncate">{u.email}</p>
         <p className="text-[11px] font-semibold text-ink-500 mt-0.5">
-          {u.linked ? `Terakhir masuk ${formatDateTime(u.lastLoginAt) || '-'}` : 'Belum pernah masuk'}
+          {u.apps
+            ? u.lastLoginAt
+              ? `Aktif terakhir ${formatDateTime(u.lastLoginAt)}`
+              : 'Belum ada aktivitas Energy'
+            : u.linked
+              ? `Terakhir masuk ${formatDateTime(u.lastLoginAt) || '-'}`
+              : 'Belum pernah masuk'}
+          {u.apps?.length > 0 && <span className="ml-1.5">· pakai {u.apps.map((a) => APP_NAMES[a] || a).join(', ')}</span>}
           {u.referrerCode && <span className="ml-1.5 rounded bg-leaf-100 px-1.5 py-0.5 font-bold text-leaf-700">via {u.referrerCode}</span>}
           {u.affiliateStatus === 'approved' && <span className="ml-1.5 rounded bg-marigold-100 px-1.5 py-0.5 font-bold text-ink-900">Afiliator</span>}
         </p>
@@ -351,6 +360,13 @@ export default function AdminView({ onBack }) {
               {users ? `${users.length.toLocaleString('id-ID')} pengguna · ${adminCount} admin` : 'Memuat daftar pengguna...'}
               {alertCount > 0 && ` · ${[alerts.withdrawals && `${alerts.withdrawals} penarikan menunggu`, alerts.affiliates && `${alerts.affiliates} pendaftar afiliasi`].filter(Boolean).join(', ')}`}
             </p>
+            <p className="text-xs font-semibold text-paper-100/70 mt-2 max-w-xl">
+              Pengguna, Energy, voucher, afiliasi, dan operasional di sini memakai data WFA Core yang sama dengan{' '}
+              <a href="https://sekolahwfa.com/ruang-arsip" target="_blank" rel="noreferrer" className="font-extrabold text-leaf-200 underline underline-offset-2 hover:text-white">
+                Ruang Arsip Sekolah WFA
+              </a>
+              . Ubah di salah satu, keduanya ikut berubah.
+            </p>
           </div>
         </div>
       </section>
@@ -360,7 +376,7 @@ export default function AdminView({ onBack }) {
           { id: 'users', label: 'Pengguna', icon: Users },
           { id: 'affiliates', label: 'Afiliasi', icon: Handshake, count: alertCount },
           { id: 'vouchers', label: 'Voucher', icon: TicketPercent },
-          { id: 'stats', label: 'Statistik', icon: LineChart },
+          { id: 'stats', label: 'Statistik ARA', icon: LineChart },
           { id: 'ops', label: 'Operasional', icon: Gauge }
         ].map((t) => (
           <button

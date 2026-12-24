@@ -1,6 +1,6 @@
 import { HttpError } from './account.js';
 import { currentUser, requireAdmin } from './users.js';
-import { mirrorGrantToCore } from './core.js';
+import { mirrorGrantToCore, getCore, ensureCoreAccount, CORE_APP } from './core.js';
 import { notifyAdmins } from './notify.js';
 import { getPricing } from './ops.js';
 
@@ -64,6 +64,23 @@ function maskEmail(email) {
   return `${keep}${'*'.repeat(Math.max(2, Math.min(6, name.length - keep.length)))}@${domain}`;
 }
 
+/**
+ * Where the affiliate program lives. In Core mode it is the one program shared with
+ * Sekolah WFA (tables in WFA Core, keyed by the Core user id); otherwise ARA's own tables.
+ */
+async function programFor(env, admin, user) {
+  const core = getCore(env);
+  if (!core) return { db: admin, core: null, uid: user?.id ?? null };
+  const uid = user ? (await ensureCoreAccount(core, user.email, user.full_name))?.user_id : null;
+  return { db: core, core, uid };
+}
+
+const USER_JOIN = (core) => (core ? 'User!affiliates_user_id_fkey(email,name,image)' : 'app_users!affiliates_user_id_fkey(email,full_name,avatar_url)');
+const joinedUser = (row) => {
+  const u = row.User || row.app_users || {};
+  return { email: u.email || '', name: u.name || u.full_name || null, avatar: u.image || u.avatar_url || null };
+};
+
 async function readSettings(admin) {
   const { data, error } = await admin.selectOne('affiliate_settings', [['id', 'eq', 'true']]);
   if (error) throw new HttpError(500, `Gagal membaca pengaturan afiliasi: ${error.message}`);
@@ -75,8 +92,8 @@ async function readSettings(admin) {
   };
 }
 
-async function readOverview(admin, userId = null) {
-  const { data, error } = await admin.rpc('affiliate_overview', { p_user: userId });
+async function readOverview(admin, userId = null, core = null) {
+  const { data, error } = core ? await core.rpc('core_affiliate_overview', { p_user: userId }) : await admin.rpc('affiliate_overview', { p_user: userId });
   if (error) throw new HttpError(500, `Gagal menghitung afiliasi: ${error.message}`);
   const map = new Map();
   for (const r of data || []) {
@@ -142,7 +159,15 @@ async function findAffiliate(admin, userId) {
   return data;
 }
 
-export async function recordCommission(admin, buyerId, orderRef, amount) {
+/** Commission for one paid order. In Core mode pass env and the buyer's email. */
+export async function recordCommission(admin, buyerId, orderRef, amount, env = null, buyerEmail = null) {
+  const core = env ? getCore(env) : null;
+  if (core) {
+    if (!buyerEmail || !orderRef || !(amount > 0)) return null;
+    const { data, error } = await core.rpc('core_record_commission', { p_email: buyerEmail, p_app: CORE_APP, p_order_ref: orderRef, p_amount: Math.floor(amount) });
+    if (error) throw new HttpError(500, `Gagal mencatat komisi afiliasi: ${error.message}`);
+    return data;
+  }
   if (!buyerId || !orderRef || !(amount > 0)) return null;
   const { data, error } = await admin.rpc('record_affiliate_commission', { p_buyer: buyerId, p_order_ref: orderRef, p_amount: Math.floor(amount) });
   if (error) throw new HttpError(500, `Gagal mencatat komisi afiliasi: ${error.message}`);
@@ -150,16 +175,17 @@ export async function recordCommission(admin, buyerId, orderRef, amount) {
 }
 
 export async function handleMyAffiliate(request, env) {
-  const { admin, user } = await currentUser(request, env);
+  const { admin: araAdmin, user } = await currentUser(request, env);
+  const { db: admin, core, uid } = await programFor(env, araAdmin, user);
   const settings = await readSettings(admin);
-  const row = await findAffiliate(admin, user.id);
+  const row = await findAffiliate(admin, uid);
   const limits = { minWithdrawal: settings.minWithdrawal, minWithdrawalEnergy: settings.minWithdrawalEnergy, energyPrice: (await getPricing(env)).pricePerCredit };
   if (!row) return { ...limits, defaults: { baseRate: settings.baseRate, tiers: settings.tiers }, affiliate: null, commissions: [], withdrawals: [] };
 
-  const stats = (await readOverview(admin, user.id)).get(user.id);
+  const stats = (await readOverview(admin, uid, core)).get(uid);
   const [{ data: commissions, error: cErr }, { data: withdrawals, error: wErr }] = await Promise.all([
-    admin.select('affiliate_commissions', [['affiliate_id', 'eq', user.id]], 'id,buyer_email,amount,rate,commission,first_purchase,created_at', { order: 'created_at.desc,id.desc', limit: 100 }),
-    admin.select('affiliate_withdrawals', [['affiliate_id', 'eq', user.id]], '*', { order: 'requested_at.desc', limit: 50 })
+    admin.select('affiliate_commissions', [['affiliate_id', 'eq', uid]], 'id,buyer_email,amount,rate,commission,first_purchase,created_at', { order: 'created_at.desc,id.desc', limit: 100 }),
+    admin.select('affiliate_withdrawals', [['affiliate_id', 'eq', uid]], '*', { order: 'requested_at.desc', limit: 50 })
   ]);
   if (cErr || wErr) throw new HttpError(500, `Gagal membaca riwayat afiliasi: ${(cErr || wErr).message}`);
   return {
@@ -180,15 +206,16 @@ export async function handleMyAffiliate(request, env) {
 }
 
 export async function handleAffiliateApply(request, env, body) {
-  const { admin, user } = await currentUser(request, env);
+  const { admin: araAdmin, user } = await currentUser(request, env);
+  const { db: admin, uid } = await programFor(env, araAdmin, user);
   const code = String(body?.code || '').trim().toUpperCase();
   if (!CODE_RE.test(code)) throw new HttpError(400, 'Kode afiliasi 4 sampai 20 huruf atau angka, tanpa spasi.');
   const payout = parsePayout({ method: body?.bank, accountName: body?.fullName, accountNumber: body?.accountNumber });
-  const existing = await findAffiliate(admin, user.id);
+  const existing = await findAffiliate(admin, uid);
   if (existing && existing.status !== 'rejected') throw new HttpError(409, 'Kamu sudah terdaftar sebagai afiliator.');
 
   const { data: taken } = await admin.selectOne('affiliates', [['code', 'eq', code]]);
-  if (taken && taken.user_id !== user.id) throw new HttpError(409, 'Kode itu sudah dipakai. Coba kode lain.');
+  if (taken && taken.user_id !== uid) throw new HttpError(409, 'Kode itu sudah dipakai. Coba kode lain.');
 
   const settings = await readSettings(admin);
   const now = new Date().toISOString();
@@ -205,8 +232,8 @@ export async function handleAffiliateApply(request, env, body) {
     updated_at: now
   };
   const { error } = existing
-    ? await admin.update('affiliates', [['user_id', 'eq', user.id]], fields)
-    : await admin.insert('affiliates', { user_id: user.id, ...fields, created_at: now });
+    ? await admin.update('affiliates', [['user_id', 'eq', uid]], fields)
+    : await admin.insert('affiliates', { user_id: uid, ...fields, created_at: now });
   if (error) {
     if (error.code === '23505') throw new HttpError(409, 'Kode itu sudah dipakai. Coba kode lain.');
     throw new HttpError(500, `Gagal mendaftar afiliasi: ${error.message}`);
@@ -216,11 +243,12 @@ export async function handleAffiliateApply(request, env, body) {
 }
 
 export async function handleAffiliatePayout(request, env, body) {
-  const { admin, user } = await currentUser(request, env);
-  const row = await findAffiliate(admin, user.id);
+  const { admin: araAdmin, user } = await currentUser(request, env);
+  const { db: admin, uid } = await programFor(env, araAdmin, user);
+  const row = await findAffiliate(admin, uid);
   if (!row) throw new HttpError(404, 'Kamu belum terdaftar sebagai afiliator.');
   const p = parsePayout(body);
-  const { error } = await admin.update('affiliates', [['user_id', 'eq', user.id]], {
+  const { error } = await admin.update('affiliates', [['user_id', 'eq', uid]], {
     payout_method: p.method,
     payout_account_name: p.accountName,
     payout_account_number: p.accountNumber,
@@ -237,11 +265,15 @@ const WITHDRAW_ERRORS = {
 };
 
 export async function handleAffiliateWithdraw(request, env, body) {
-  const { admin, user } = await currentUser(request, env);
+  const { admin: araAdmin, user } = await currentUser(request, env);
+  const { db: admin, core, uid } = await programFor(env, araAdmin, user);
   const amount = Math.floor(Number(body?.amount));
   const kind = body?.kind === 'energy' ? 'energy' : 'cash';
   if (!Number.isFinite(amount) || amount <= 0) throw new HttpError(400, 'Isi jumlah penarikan.');
-  const { data, error } = await admin.rpc('request_affiliate_payout', { p_user: user.id, p_amount: amount, p_kind: kind, p_price_per_energy: (await getPricing(env)).pricePerCredit });
+  const price = (await getPricing(env)).pricePerCredit;
+  const { data, error } = core
+    ? await core.rpc('core_request_payout', { p_user: uid, p_amount: amount, p_kind: kind, p_price_per_energy: price, p_app: CORE_APP })
+    : await admin.rpc('request_affiliate_payout', { p_user: uid, p_amount: amount, p_kind: kind, p_price_per_energy: price });
   if (error) throw new HttpError(500, `Gagal mengajukan penarikan: ${error.message}`);
   if (data?.error) {
     if (data.error === 'below_min') throw new HttpError(400, `Minimal ${kind === 'energy' ? 'tukar ke Energy' : 'penarikan'} Rp${Number(data.min).toLocaleString('id-ID')}.`);
@@ -253,7 +285,8 @@ export async function handleAffiliateWithdraw(request, env, body) {
     await notifyAdmins(env, `Permintaan penarikan komisi Rp${amount.toLocaleString('id-ID')} dari ${user.email}. Transfer lalu tandai selesai di halaman admin, tab Afiliasi.`);
   }
   const energy = Number(data.energy) || 0;
-  const coreBalance = kind === 'energy' ? await mirrorGrantToCore(env, user, energy, 'commission', `commission:ara:${data.id || crypto.randomUUID()}`) : null;
+  // Core already added the Energy inside core_request_payout.
+  const coreBalance = kind === 'energy' && !core ? await mirrorGrantToCore(env, user, energy, 'commission', `commission:ara:${data.id || crypto.randomUUID()}`) : null;
   const result = await handleMyAffiliate(request, env);
   return { ...result, payout: { kind, amount: Number(data.amount) || amount, energy, balance: coreBalance ?? data.balance ?? null } };
 }
@@ -262,31 +295,33 @@ export async function handleAttachReferral(request, env, body) {
   const { admin, user } = await currentUser(request, env);
   const code = String(body?.code || '').trim().toUpperCase();
   if (!CODE_RE.test(code)) return { status: 'invalid' };
-  const { data, error } = await admin.rpc('attach_referral', { p_user: user.id, p_code: code });
+  const core = getCore(env);
+  if (core) await ensureCoreAccount(core, user.email, user.full_name);
+  const { data, error } = core ? await core.rpc('core_attach_referral', { p_email: user.email, p_code: code }) : await admin.rpc('attach_referral', { p_user: user.id, p_code: code });
   if (error) throw new HttpError(500, `Gagal mencatat link afiliasi: ${error.message}`);
   return { status: data };
 }
 
-export async function adminAlerts(admin) {
-  const { data, error } = await admin.rpc('admin_alerts', {});
+export async function adminAlerts(admin, env = null) {
+  const core = env ? getCore(env) : null;
+  const { data, error } = core ? await core.rpc('core_admin_alerts', {}) : await admin.rpc('admin_alerts', {});
   if (error) return { affiliates: 0, withdrawals: 0 };
   return { affiliates: Number(data?.affiliates) || 0, withdrawals: Number(data?.withdrawals) || 0 };
 }
 
 export async function handleAdminAffiliates(request, env) {
-  const { admin } = await requireAdmin(request, env);
-  const [settings, stats] = await Promise.all([readSettings(admin), readOverview(admin)]);
+  const { admin: araAdmin } = await requireAdmin(request, env);
+  const { db: admin, core } = await programFor(env, araAdmin, null);
+  const [settings, stats] = await Promise.all([readSettings(admin), readOverview(admin, null, core)]);
   const [{ data: rows, error: aErr }, { data: pending, error: pErr }, { data: done, error: dErr }] = await Promise.all([
-    admin.select('affiliates', [], '*,app_users!affiliates_user_id_fkey(email,full_name,avatar_url)', { order: 'created_at.desc', limit: 2000 }),
+    admin.select('affiliates', [], `*,${USER_JOIN(core)}`, { order: 'created_at.desc', limit: 2000 }),
     admin.select('affiliate_withdrawals', [['status', 'eq', 'pending']], '*', { order: 'requested_at.asc', limit: 500 }),
     admin.select('affiliate_withdrawals', [['status', 'neq', 'pending']], '*', { order: 'processed_at.desc', limit: 50 })
   ]);
   if (aErr || pErr || dErr) throw new HttpError(500, `Gagal membaca afiliasi: ${(aErr || pErr || dErr).message}`);
   const affiliates = (rows || []).map((r) => ({
     ...affiliateView(r, stats.get(r.user_id)),
-    email: r.app_users?.email || '',
-    name: r.app_users?.full_name || null,
-    avatar: r.app_users?.avatar_url || null
+    ...joinedUser(r)
   }));
   const byId = new Map(affiliates.map((a) => [a.userId, a]));
   const decorate = (w) => {
@@ -297,7 +332,8 @@ export async function handleAdminAffiliates(request, env) {
 }
 
 export async function handleAdminAffiliateSettings(request, env, body) {
-  const { admin } = await requireAdmin(request, env);
+  const { admin: araAdmin, user } = await requireAdmin(request, env);
+  const { db: admin, core } = await programFor(env, araAdmin, null);
   const baseRate = parseRate(body?.baseRate, 'Komisi awal');
   const tiers = parseTiers(body?.tiers);
   const minWithdrawal = Math.floor(Number(body?.minWithdrawal));
@@ -312,14 +348,16 @@ export async function handleAdminAffiliateSettings(request, env, body) {
     tiers,
     min_withdrawal: minWithdrawal,
     min_withdrawal_energy: minWithdrawalEnergy,
-    updated_at: new Date().toISOString()
+    updated_at: new Date().toISOString(),
+    ...(core ? { updated_by: user.email } : {})
   });
   if (error) throw new HttpError(500, `Gagal menyimpan pengaturan afiliasi: ${error.message}`);
   return { settings: { baseRate, tiers, minWithdrawal, minWithdrawalEnergy } };
 }
 
 export async function handleAdminUpdateAffiliate(request, env, userId, body) {
-  const { admin } = await requireAdmin(request, env);
+  const { admin: araAdmin } = await requireAdmin(request, env);
+  const { db: admin, core } = await programFor(env, araAdmin, null);
   const row = await findAffiliate(admin, userId);
   if (!row) throw new HttpError(404, 'Afiliator tidak ditemukan.');
   const patch = { updated_at: new Date().toISOString() };
@@ -341,12 +379,13 @@ export async function handleAdminUpdateAffiliate(request, env, userId, body) {
     if (error.code === '23505') throw new HttpError(409, 'Kode itu sudah dipakai afiliator lain.');
     throw new HttpError(500, `Gagal menyimpan afiliator: ${error.message}`);
   }
-  const stats = (await readOverview(admin, userId)).get(userId);
+  const stats = (await readOverview(admin, userId, core)).get(userId);
   return { affiliate: affiliateView(data, stats) };
 }
 
 export async function handleAdminUpdateWithdrawal(request, env, id, body) {
-  const { admin, user } = await requireAdmin(request, env);
+  const { admin: araAdmin, user } = await requireAdmin(request, env);
+  const { db: admin } = await programFor(env, araAdmin, null);
   const status = body?.status;
   if (!['paid', 'rejected'].includes(status)) throw new HttpError(400, 'Pilih selesai ditransfer atau ditolak.');
   const adminNote = cleanText(body?.adminNote, 300);
@@ -367,12 +406,16 @@ export async function handleAdminUpdateWithdrawal(request, env, id, body) {
 }
 
 export async function handleAdminAffiliateReferrals(request, env, userId) {
-  const { admin } = await requireAdmin(request, env);
-  const [{ data: users, error: uErr }, { data: rows, error: cErr }] = await Promise.all([
-    admin.select('app_users', [['referred_by', 'eq', userId]], 'id,email,full_name,referred_at', { order: 'referred_at.desc', limit: 2000 }),
+  const { admin: araAdmin } = await requireAdmin(request, env);
+  const { db: admin, core } = await programFor(env, araAdmin, null);
+  const [{ data: rawUsers, error: uErr }, { data: rows, error: cErr }] = await Promise.all([
+    core
+      ? admin.select('User', [['referredBy', 'eq', userId]], 'id,email,name,referredAt', { order: 'referredAt.desc', limit: 2000 })
+      : admin.select('app_users', [['referred_by', 'eq', userId]], 'id,email,full_name,referred_at', { order: 'referred_at.desc', limit: 2000 }),
     admin.select('affiliate_commissions', [['affiliate_id', 'eq', userId]], 'buyer_id,buyer_email,amount,commission,created_at', { order: 'created_at.asc', limit: 10000 })
   ]);
   if (uErr || cErr) throw new HttpError(500, `Gagal membaca referral: ${(uErr || cErr).message}`);
+  const users = (rawUsers || []).map((u) => ({ id: u.id, email: u.email, full_name: u.full_name ?? u.name, referred_at: u.referred_at ?? u.referredAt }));
   const totals = new Map();
   for (const c of rows || []) {
     const key = c.buyer_id || `deleted:${c.buyer_email}`;
@@ -383,7 +426,7 @@ export async function handleAdminAffiliateReferrals(request, env, userId) {
     t.lastAt = c.created_at;
     totals.set(key, t);
   }
-  const list = (users || []).map((u) => {
+  const list = users.map((u) => {
     const t = totals.get(u.id) || { topups: 0, spent: 0, commission: 0, lastAt: null };
     totals.delete(u.id);
     return { id: u.id, email: u.email, name: u.full_name || null, joinedAt: u.referred_at, topups: t.topups, spent: t.spent, commission: t.commission, lastTopupAt: t.lastAt };
