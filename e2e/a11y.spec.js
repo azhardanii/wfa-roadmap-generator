@@ -2,6 +2,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, openApp, createRoadmap, ACCOUNT } from './fixtures';
 
 async function scan(page, label) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page
+    .waitForFunction(() => document.getAnimations().every((anim) => anim.playState !== 'running' || anim.effect?.getTiming().iterations === Infinity), null, { timeout: 8000 })
+    .catch(() => {});
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const summary = result.violations.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 6).map((n) => `${n.target.join(' ')} [${(n.any[0]?.message || '').slice(0, 140)}] <${n.html.slice(0, 90)}>`).join(' | ')}`);
   expect(summary, `${label}\n${summary.join('\n')}`).toEqual([]);

@@ -877,7 +877,6 @@ export default function App() {
           <VisionBoardView
             board={activeItem}
             onUpdate={handleUpdateVision}
-            onEdit={() => setViewMode('vision-wizard')}
             onRequestInsight={handleVisionInsight}
             librarySummaries={librarySummaries}
             queueJobs={queue.jobs}

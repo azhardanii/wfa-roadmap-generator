@@ -36,6 +36,19 @@ export function addCustomArea(board, label, emoji = '⭐') {
   return { board: touch({ ...board, areas: [...board.areas, { key, label: clean, emoji, goals: [] }] }), key };
 }
 
+export function removeArea(board, key) {
+  const layout = { ...(board.areaLayout || {}) };
+  delete layout[key];
+  return touch({ ...board, areas: board.areas.filter((a) => a.key !== key), areaLayout: layout });
+}
+
+export function renameCustomArea(board, key, patch) {
+  return touch({
+    ...board,
+    areas: board.areas.map((a) => (a.key === key ? { ...a, ...(patch.label != null ? { label: String(patch.label).slice(0, CUSTOM_AREA_MAX_LABEL) } : {}), ...(patch.emoji ? { emoji: patch.emoji } : {}) } : a))
+  });
+}
+
 export function ensureArea(board, key) {
   if (board.areas.some((a) => a.key === key)) return board;
   return { ...board, areas: [...board.areas, { key, goals: [] }] };

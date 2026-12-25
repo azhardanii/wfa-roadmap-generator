@@ -141,7 +141,7 @@ export default function LibraryListView({ type, items = [], folders = [], onOpen
                   className={`w-full text-left rounded-3xl border-2 border-ink-900 shadow-edge-sm p-4 hover:-translate-y-1 hover:shadow-pop transition-all ${i % 2 ? 'rotate-[0.5deg]' : '-rotate-[0.5deg]'} hover:rotate-0`}
                   style={{ background: r.palette?.colors?.[3] || '#FFF1CC' }}
                 >
-                  <div className="flex items-center gap-1 mb-3" aria-hidden="true">
+                  <div className="flex items-center gap-1 mb-3 pr-20" aria-hidden="true">
                     {(r.palette?.colors || ['#FFD166', '#F08060', '#E05E3B']).slice(0, 3).map((c, k) => (
                       <span key={k} className="w-5 h-5 rounded-full border-2 border-ink-900/40" style={{ background: c }} />
                     ))}
@@ -173,7 +173,7 @@ export default function LibraryListView({ type, items = [], folders = [], onOpen
                 >
                   <ProgressRing pct={r.pct} color={r.pct === 100 ? '#1E7A52' : '#22A06B'} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-base font-extrabold text-ink-900 leading-snug pr-14">{r.title}</p>
+                    <p className="font-display text-base font-extrabold text-ink-900 leading-snug pr-20">{r.title}</p>
                     {(r.goal || r.summary) && <p className="text-[11px] font-semibold text-ink-500 mt-0.5 line-clamp-2">{r.goal || r.summary}</p>}
                     <div className="flex flex-wrap items-center gap-1.5 mt-2">
                       {r.pct === 100 && r.total > 0 ? (
@@ -205,12 +205,12 @@ export default function LibraryListView({ type, items = [], folders = [], onOpen
                   </div>
                 </button>
               )}
-              <div className="absolute top-3 right-3 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                <button type="button" onClick={() => onDuplicate(r.id)} className="w-7 h-7 rounded-full bg-white border-2 border-ink-900/20 hover:border-ink-900 flex items-center justify-center" title="Duplikat" aria-label={`Duplikat ${r.title}`}>
-                  <Copy className="w-3.5 h-3.5 text-ink-700" />
+              <div className="absolute top-3 right-3 z-10 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 group-hover:-translate-y-1 transition-all">
+                <button type="button" onClick={() => onDuplicate(r.id)} className="w-9 h-9 rounded-full bg-white border-2 border-ink-900/20 hover:border-ink-900 flex items-center justify-center" title="Duplikat" aria-label={`Duplikat ${r.title}`}>
+                  <Copy className="w-3.5 h-3.5 text-ink-700" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => onDelete(r.id, r.title)} className="w-7 h-7 rounded-full bg-white border-2 border-ink-900/20 hover:border-coral-500 flex items-center justify-center" title="Hapus" aria-label={`Hapus ${r.title}`}>
-                  <Trash2 className="w-3.5 h-3.5 text-coral-600" />
+                <button type="button" onClick={() => onDelete(r.id, r.title)} className="w-9 h-9 rounded-full bg-white border-2 border-ink-900/20 hover:border-coral-500 hover:bg-coral-100 flex items-center justify-center" title="Hapus" aria-label={`Hapus ${r.title}`}>
+                  <Trash2 className="w-3.5 h-3.5 text-coral-600" aria-hidden="true" />
                 </button>
               </div>
             </li>

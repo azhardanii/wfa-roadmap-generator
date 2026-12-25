@@ -106,7 +106,7 @@ function WeekRow({ days, events, cursorMonth, today, selectedDay, selectedEventI
             >
               <span
                 className={`absolute top-1.5 left-1.5 min-w-[22px] h-[22px] px-1 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
-                  isToday ? 'bg-coral-500 text-white sm-today-pulse' : outside ? 'text-ink-300' : 'text-ink-800'
+                  isToday ? 'bg-coral-600 text-white sm-today-pulse' : outside ? 'text-ink-500 font-semibold' : 'text-ink-800'
                 }`}
               >
                 {parseYMD(d).getDate()}
@@ -499,7 +499,7 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
                         <span className={`block text-[10px] font-extrabold uppercase ${day === today ? 'text-coral-600' : 'text-ink-500'}`}>{DOW[(parseYMD(day).getDay() + 6) % 7]}</span>
                         <span
                           className={`mx-auto mt-0.5 w-10 h-10 rounded-full flex items-center justify-center font-display text-lg font-extrabold ${
-                            day === today ? 'bg-coral-500 text-white sm-today-pulse' : 'text-ink-900'
+                            day === today ? 'bg-coral-600 text-white sm-today-pulse' : 'text-ink-900'
                           }`}
                         >
                           {parseYMD(day).getDate()}

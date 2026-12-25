@@ -7,6 +7,7 @@ export const CHANGELOG = [
       'Pilih lebih dari satu area hidup, atau tambah area milikmu sendiri. Area buatanmu hanya tersimpan di papanmu.',
       'Foto yang tidak persegi bisa digeser dan diperbesar untuk memilih bagian yang tampil. Ketuk ikon potong di foto untuk mengubahnya lagi.',
       'Papan tampil 3 kolom di layar lebar dan tiap kolom terisi rata.',
+      'Tombol Edit sekarang mengubah papan langsung di tempat, tanpa langkah demi langkah. Kartu area bisa diseret ke posisi yang kamu mau.',
       'Menu seperti Gambar & ekspor tidak lagi tertutup bagian halaman lain.'
     ]
   },

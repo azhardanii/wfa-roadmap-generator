@@ -52,7 +52,7 @@ const STEPS = [
   { id: 'review', title: 'Papanmu siap!', hint: 'Cek sekali lagi, lalu buka papan kolasenya.' }
 ];
 
-const PERIOD_STATUS = [
+export const PERIOD_STATUS = [
   { id: 'tercapai', label: '✓ Tercapai', cls: 'bg-leaf-100 border-leaf-500 text-leaf-700' },
   { id: 'setengah', label: '½ Setengah', cls: 'bg-marigold-100 border-marigold-400 text-marigold-700' },
   { id: 'belum', label: '✗ Belum', cls: 'bg-coral-100 border-coral-300 text-coral-600' }
@@ -225,7 +225,99 @@ function MiniPreview({ board }) {
   );
 }
 
-function GoalInput({ onAdd, placeholder }) {
+export function FeelPicker({ board, onChange }) {
+  return (
+    <div className="space-y-4">
+      <div className="grid sm:grid-cols-3 gap-2">
+        {[0, 1, 2].map((i) => (
+          <input
+            key={i}
+            value={board.words?.[i] || ''}
+            onChange={(e) => {
+              const words = [...(board.words || ['', '', ''])];
+              words[i] = e.target.value.slice(0, 20);
+              onChange({ ...board, words });
+            }}
+            placeholder={['Tenang', 'Berani', 'Bertumbuh'][i]}
+            className="px-4 py-4 rounded-2xl border-2 border-ink-900/20 focus:border-ink-900 outline-none font-display text-xl font-extrabold text-center bg-white"
+          />
+        ))}
+      </div>
+      <div>
+        <p className="text-xs font-extrabold text-ink-700 mb-2">Emoji tahun ini</p>
+        <div className="flex flex-wrap gap-2">
+          {VISION_MOODS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => onChange({ ...board, moodEmoji: m })}
+              className={`w-12 h-12 rounded-2xl text-2xl border-2 ${board.moodEmoji === m ? 'bg-marigold-200 border-ink-900 shadow-edge-sm -translate-y-0.5' : 'bg-white border-ink-900/15'}`}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function StylePicker({ board, onChange }) {
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-xs font-extrabold text-ink-700 mb-2 flex items-center gap-1.5"><Wand2 className="w-4 h-4" /> Style</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {Object.values(STYLE_PRESETS).map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onChange({ ...board, styleId: s.id })}
+              className={`text-left rounded-2xl border-2 p-2 ${board.styleId === s.id ? 'border-ink-900 shadow-edge-sm bg-marigold-100' : 'border-ink-900/15 bg-white'}`}
+            >
+              <div className={`h-10 rounded-xl bg-gradient-to-br ${s.swatch} mb-1.5`} />
+              <div className="text-xs font-extrabold text-ink-900">{s.name}</div>
+              <div className="text-[10px] text-ink-500 leading-tight line-clamp-2">{s.description}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="text-xs font-extrabold text-ink-700 mb-2 flex items-center gap-1.5"><Palette className="w-4 h-4" /> Palet warna</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {PALETTES.map((p) => (
+            <button
+              key={p.name}
+              type="button"
+              onClick={() => onChange({ ...board, palette: p })}
+              className={`rounded-2xl border-2 p-2 ${board.palette?.name === p.name ? 'border-ink-900 shadow-edge-sm bg-marigold-100' : 'border-ink-900/15 bg-white'}`}
+            >
+              <div className="flex h-7 rounded-lg overflow-hidden border border-ink-900/10">
+                {p.colors.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}
+              </div>
+              <div className="text-[11px] font-extrabold text-ink-900 mt-1">{p.name}</div>
+            </button>
+          ))}
+        </div>
+        <label className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-ink-700">
+          Warna utama custom:
+          <input
+            type="color"
+            value={board.palette?.colors?.[0] || '#FFD166'}
+            onChange={(e) => {
+              const colors = [...(board.palette?.colors || PALETTES[0].colors)];
+              colors[0] = e.target.value;
+              onChange({ ...board, palette: { name: 'Custom', colors } });
+            }}
+            className="w-9 h-9 rounded-lg border-2 border-ink-900 cursor-pointer"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function GoalInput({ onAdd, placeholder }) {
   const [text, setText] = useState('');
   return (
     <form
@@ -664,94 +756,10 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
         );
 
       case 'feel':
-        return (
-          <div className="space-y-4">
-            <div className="grid sm:grid-cols-3 gap-2">
-              {[0, 1, 2].map((i) => (
-                <input
-                  key={i}
-                  value={board.words?.[i] || ''}
-                  onChange={(e) => {
-                    const words = [...(board.words || ['', '', ''])];
-                    words[i] = e.target.value.slice(0, 20);
-                    onChange({ ...board, words });
-                  }}
-                  placeholder={['Tenang', 'Berani', 'Bertumbuh'][i]}
-                  className="px-4 py-4 rounded-2xl border-2 border-ink-900/20 focus:border-ink-900 outline-none font-display text-xl font-extrabold text-center bg-white"
-                />
-              ))}
-            </div>
-            <div>
-              <p className="text-xs font-extrabold text-ink-700 mb-2">Emoji tahun ini</p>
-              <div className="flex flex-wrap gap-2">
-                {VISION_MOODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => onChange({ ...board, moodEmoji: m })}
-                    className={`w-12 h-12 rounded-2xl text-2xl border-2 ${board.moodEmoji === m ? 'bg-marigold-200 border-ink-900 shadow-edge-sm -translate-y-0.5' : 'bg-white border-ink-900/15'}`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
+        return <FeelPicker board={board} onChange={onChange} />;
 
       case 'style':
-        return (
-          <div className="space-y-4">
-            <div>
-              <p className="text-xs font-extrabold text-ink-700 mb-2 flex items-center gap-1.5"><Wand2 className="w-4 h-4" /> Style</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {Object.values(STYLE_PRESETS).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => onChange({ ...board, styleId: s.id })}
-                    className={`text-left rounded-2xl border-2 p-2 ${board.styleId === s.id ? 'border-ink-900 shadow-edge-sm bg-marigold-100' : 'border-ink-900/15 bg-white'}`}
-                  >
-                    <div className={`h-10 rounded-xl bg-gradient-to-br ${s.swatch} mb-1.5`} />
-                    <div className="text-xs font-extrabold text-ink-900">{s.name}</div>
-                    <div className="text-[10px] text-ink-500 leading-tight line-clamp-2">{s.description}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-extrabold text-ink-700 mb-2 flex items-center gap-1.5"><Palette className="w-4 h-4" /> Palet warna</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {PALETTES.map((p) => (
-                  <button
-                    key={p.name}
-                    type="button"
-                    onClick={() => onChange({ ...board, palette: p })}
-                    className={`rounded-2xl border-2 p-2 ${board.palette?.name === p.name ? 'border-ink-900 shadow-edge-sm bg-marigold-100' : 'border-ink-900/15 bg-white'}`}
-                  >
-                    <div className="flex h-7 rounded-lg overflow-hidden border border-ink-900/10">
-                      {p.colors.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}
-                    </div>
-                    <div className="text-[11px] font-extrabold text-ink-900 mt-1">{p.name}</div>
-                  </button>
-                ))}
-              </div>
-              <label className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-ink-700">
-                Warna utama custom:
-                <input
-                  type="color"
-                  value={board.palette?.colors?.[0] || '#FFD166'}
-                  onChange={(e) => {
-                    const colors = [...(board.palette?.colors || PALETTES[0].colors)];
-                    colors[0] = e.target.value;
-                    onChange({ ...board, palette: { name: 'Custom', colors } });
-                  }}
-                  className="w-9 h-9 rounded-lg border-2 border-ink-900 cursor-pointer"
-                />
-              </label>
-            </div>
-          </div>
-        );
+        return <StylePicker board={board} onChange={onChange} />;
 
       case 'review':
       default:
@@ -898,7 +906,7 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
   );
 }
 
-function PastGoalAdder({ areas, onAdd }) {
+export function PastGoalAdder({ areas, onAdd }) {
   const [areaKey, setAreaKey] = useState(areas[0]?.key || LIFE_AREAS[0].key);
   const options = useMemo(() => {
     const keys = new Set(areas.map((a) => a.key));

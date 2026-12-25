@@ -26,6 +26,9 @@ import { downloadCanvasAsPng } from '../services/exportImage';
 import VisionPhoto from './VisionPhoto';
 import FloatingPanel from './FloatingPanel';
 import PhotoCropDialog from './PhotoCropDialog';
+import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { EditHeader, AreaEditCard, ColumnDropEnd, AddAreaCard, PastCard, PhotosCard, StyleCard } from './VisionBoardEdit';
+import { arrangeAreas, moveArea, neighborMove } from '../services/visionLayout';
 import VisionInsightPanel from './VisionInsightPanel';
 import { PhotoUploader } from './VisionWizard';
 import VisionRoadmapsInsightPanel, { PaceBadge } from './VisionRoadmapsInsightPanel';
@@ -57,16 +60,6 @@ function useColumnCount() {
     return () => lists.forEach((m) => m.removeEventListener?.('change', onChange));
   }, []);
   return count;
-}
-
-function splitIntoColumns(items, count, weightOf) {
-  const cols = Array.from({ length: Math.max(1, Math.min(count, items.length || 1)) }, () => ({ weight: 0, items: [] }));
-  for (const item of items) {
-    const target = cols.reduce((min, c) => (c.weight < min.weight ? c : min), cols[0]);
-    target.items.push(item);
-    target.weight += weightOf(item);
-  }
-  return cols.map((c) => c.items);
 }
 
 function RoadmapButton({ summary, job, jobPos, onMake, onOpen }) {
@@ -189,7 +182,6 @@ function InlineAdd({ onAdd }) {
 export default function VisionBoardView({
   board,
   onUpdate,
-  onEdit,
   onRequestInsight,
   librarySummaries = [],
   queueJobs = [],
@@ -238,7 +230,29 @@ export default function VisionBoardView({
     .map((a) => ({ ...a, future: (a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu') }))
     .filter((a) => a.future.length > 0 || (a.goals || []).length === 0);
   const columnCount = useColumnCount();
-  const areaColumns = splitIntoColumns(futureAreas, columnCount, (a) => 3 + a.future.length * 2);
+  const [editing, setEditing] = useState(false);
+  const [dragKey, setDragKey] = useState(null);
+  useEffect(() => {
+    setEditing(false);
+  }, [board.id]);
+  const shownAreas = editing ? (board.areas || []).map((a) => ({ ...a, future: (a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu') })) : futureAreas;
+  const areaColumns = arrangeAreas(shownAreas, columnCount, board.areaLayout, (a) => 3 + a.future.length * 2);
+  const columnKeys = areaColumns.map((c) => c.map((a) => a.key));
+  const viewColumns = areaColumns.filter((c) => c.length);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }));
+  const applyMove = (key, toCol, beforeKey) => {
+    if (beforeKey === key) return;
+    onUpdate(moveArea(board, columnKeys, key, toCol, beforeKey));
+  };
+  const onDragEnd = ({ active, over }) => {
+    setDragKey(null);
+    if (!over) return;
+    const id = String(over.id);
+    if (id.startsWith('end:')) return applyMove(active.id, Number(id.slice(4)), null);
+    const target = id.slice('before:'.length);
+    const col = columnKeys.findIndex((c) => c.includes(target));
+    if (col >= 0) applyMove(active.id, col, target);
+  };
   const pastGoals = (board.areas || []).flatMap((a) => (a.goals || []).filter((g) => g.period === 'lalu').map((g) => ({ ...g, areaKey: a.key })));
   const total = countGoals(board, 'mendatang');
   const achieved = (board.areas || []).flatMap((a) => a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu' && g.status === 'tercapai').length;
@@ -362,9 +376,15 @@ export default function VisionBoardView({
         </div>
 
         <div className="flex items-center gap-1.5 ml-auto">
-          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-extrabold text-ink-700 hover:bg-paper-200 transition-colors">
-            <Pencil className="w-3.5 h-3.5" /> Edit
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            aria-pressed={editing}
+            className={`sm-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold transition-colors ${editing ? 'bg-leaf-700 text-white hover:bg-leaf-600' : 'text-ink-700 hover:bg-paper-200'}`}
+          >
+            {editing ? <Check className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />} {editing ? 'Selesai edit' : 'Edit'}
           </button>
+          {!editing && (
           <div ref={shareRef} className="relative">
             <button
               type="button"
@@ -401,8 +421,14 @@ export default function VisionBoardView({
                 ))}
             </FloatingPanel>
           </div>
+          )}
         </div>
       </div>
+      {editing && (
+        <p className="rounded-2xl bg-marigold-100 border-2 border-ink-900/15 px-4 py-2.5 text-xs font-bold text-ink-800" role="status">
+          Mode edit: ubah langsung di papan, semua tersimpan otomatis. Seret ikon titik-titik di kartu area untuk memindah posisinya, atau pakai tombol panah.
+        </p>
+      )}
       {error && <p className="text-xs font-bold text-coral-600">{error}</p>}
       {loading && (
         <AiWorking
@@ -421,6 +447,9 @@ export default function VisionBoardView({
       <div ref={boardRef} className="relative rounded-[28px] border-2 border-ink-900 shadow-pop p-4 sm:p-7 overflow-hidden" style={{ background: palette[3] || '#FFFDF7' }}>
         <div className="absolute inset-0 roadmap-grid-bg opacity-40 pointer-events-none" aria-hidden="true" style={{ backgroundColor: 'transparent' }} />
         <header className="relative mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          {editing ? (
+            <EditHeader board={board} onUpdate={onUpdate} titleColor={titleColor} kickerColor={kickerColor} palette={palette} />
+          ) : (
           <div className="min-w-0">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.2em]" style={{ color: kickerColor }}>
               Vision Board {board.year}
@@ -438,13 +467,19 @@ export default function VisionBoardView({
               </div>
             )}
           </div>
+          )}
           <div className="shrink-0 rounded-2xl bg-white/90 border-2 border-ink-900 px-4 py-2 shadow-edge-sm text-center">
             <div className="font-display text-2xl font-extrabold text-ink-900 leading-none">{achieved}/{total}</div>
             <div className="text-[10px] font-extrabold text-ink-500 uppercase tracking-wider mt-0.5">tercapai · {pct}%</div>
           </div>
         </header>
 
-        {nonPastPhotos.length > 0 && (
+        {editing && (
+          <div className="relative mb-5">
+            <PhotosCard board={board} onUpdate={onUpdate} />
+          </div>
+        )}
+        {!editing && nonPastPhotos.length > 0 && (
           <div className="relative flex flex-wrap gap-3 mb-5">
             {nonPastPhotos.map((p, i) => (
               <figure key={p.id} className={`group bg-white p-2 pb-6 border border-ink-900/20 shadow-sheet w-28 sm:w-36 relative ${i % 2 ? 'rotate-3' : '-rotate-2'}`}>
@@ -466,9 +501,39 @@ export default function VisionBoardView({
           </div>
         )}
 
-        <div className="relative grid gap-4 items-start" style={{ gridTemplateColumns: `repeat(${areaColumns.length || 1}, minmax(0, 1fr))` }}>
-          {areaColumns.map((column, ci) => (
-          <div key={ci} className="grid gap-4 content-start min-w-0">
+        {editing ? (
+          <DndContext sensors={sensors} onDragStart={({ active }) => setDragKey(active.id)} onDragCancel={() => setDragKey(null)} onDragEnd={onDragEnd}>
+            <div className="relative grid gap-4 items-start" style={{ gridTemplateColumns: `repeat(${areaColumns.length || 1}, minmax(0, 1fr))` }}>
+              {areaColumns.map((column, ci) => (
+                <div key={ci} className="grid grid-cols-1 gap-4 content-start min-w-0">
+                  {column.map((a) => {
+                    const at = (dir) => Boolean(neighborMove(columnKeys, a.key, dir));
+                    return (
+                      <AreaEditCard
+                        key={a.key}
+                        board={board}
+                        area={a}
+                        palette={palette}
+                        tints={NOTE_TINTS}
+                        onUpdate={onUpdate}
+                        onConfirm={onConfirm}
+                        moves={{ left: at('left'), right: at('right'), up: at('up'), down: at('down') }}
+                        onMove={(dir) => {
+                          const m = neighborMove(columnKeys, a.key, dir);
+                          if (m) applyMove(a.key, m.toCol, m.beforeKey);
+                        }}
+                      />
+                    );
+                  })}
+                  <ColumnDropEnd col={ci} active={Boolean(dragKey)} />
+                </div>
+              ))}
+            </div>
+          </DndContext>
+        ) : (
+        <div className="relative grid gap-4 items-start" style={{ gridTemplateColumns: `repeat(${viewColumns.length || 1}, minmax(0, 1fr))` }}>
+          {viewColumns.map((column, ci) => (
+          <div key={ci} className="grid grid-cols-1 gap-4 content-start min-w-0">
           {column.map((a) => {
             const meta = areaInfo(a);
             return (
@@ -507,14 +572,25 @@ export default function VisionBoardView({
           </div>
           ))}
         </div>
+        )}
+        {editing && (
+          <div className="relative mt-4">
+            <AddAreaCard board={board} onUpdate={onUpdate} />
+          </div>
+        )}
 
-        {futureAreas.length === 0 && (
-          <p className="relative text-center text-sm font-semibold text-ink-600 py-10">Belum ada impian. Klik "Edit lewat wizard" untuk mulai mengisi.</p>
+        {!editing && futureAreas.length === 0 && (
+          <p className="relative text-center text-sm font-semibold text-ink-600 py-10">Belum ada impian. Klik "Edit" untuk mulai mengisi langsung di papan.</p>
         )}
       </div>
 
-      {/* Reflection */}
-      {(pastGoals.length > 0 || (board.photos || []).some((p) => p.role === 'lalu')) && (
+      {editing && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <PastCard board={board} onUpdate={onUpdate} />
+          <StyleCard board={board} onUpdate={onUpdate} />
+        </div>
+      )}
+      {!editing && (pastGoals.length > 0 || (board.photos || []).some((p) => p.role === 'lalu')) && (
         <div className="rounded-3xl bg-paper-50 border-2 border-ink-900/20 p-4 space-y-3">
           <h3 className="font-display text-base font-extrabold text-ink-900 flex items-center gap-2">
             <History className="w-4 h-4" /> Refleksi tahun lalu
