@@ -41,7 +41,7 @@ import { generateRoadmapAI, refineStepWithAI } from './services/gemini';
 import { getPhaseInsight, getVisionInsight, getVisionRoadmapsInsight, getRescheduleAI, summarizeRoadmapForAI } from './services/insights';
 import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals, syncBoardGoals, isRoadmapComplete } from './services/visionRoadmap';
 import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe, applyReschedule } from './services/timeframe';
-import { createEmptyVision, AREA_LABELS } from './services/visionImageGen';
+import { createEmptyVision, boardAreaLabels } from './services/visionImageGen';
 import { blobToBase64 } from './services/imageCompress';
 import { REMOTE_CHANGE_EVENT } from './services/cloudSync';
 import { makeId } from './services/db';
@@ -498,7 +498,7 @@ export default function App() {
       }
     }
 
-    const { result, modelUsed } = await getVisionInsight({ board, areaLabels: AREA_LABELS, images, focusAreaKey });
+    const { result, modelUsed } = await getVisionInsight({ board, areaLabels: boardAreaLabels(board), images, focusAreaKey });
     const record = { id: makeId('vins'), createdAt: new Date().toISOString(), result, modelUsed };
 
     const latest = activeRef.current?.id === board.id ? activeRef.current : board;

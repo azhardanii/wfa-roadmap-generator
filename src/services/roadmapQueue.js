@@ -44,6 +44,7 @@ export function createJob(input) {
     boardId: input.boardId || null,
     goalId: input.goalId || null,
     areaKey: input.areaKey || null,
+    areaEmoji: input.areaEmoji || '',
     goalText: String(input.goalText || '').trim(),
     note: String(input.note || '').trim(),
     detailLevel: input.detailLevel || 'standar',

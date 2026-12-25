@@ -34,6 +34,7 @@ import {
 } from '../services/exportImage';
 import { STYLE_PRESETS, buildExternalPrompt } from '../services/imageGen';
 import { saveSyncedSetting } from '../services/cloudSync';
+import FloatingPanel from './FloatingPanel';
 
 const POSTER_THEMES = {
   emerald: {
@@ -787,6 +788,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
   const [exportMode, setExportMode] = useState('template');
 
   const [optionsPanelOpen, setOptionsPanelOpen] = useState(false);
+  const optionsBtnRef = useRef(null);
   const [showChecklist, setShowChecklist] = useState(true);
   const [contentDensity, setContentDensity] = useState('detail'); // 'detail' | 'simple'
   const [customBgUrl, setCustomBgUrl] = useState(null);
@@ -1564,7 +1566,9 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
             </div>
 
             <button
+              ref={optionsBtnRef}
               type="button"
+              aria-expanded={optionsPanelOpen}
               onClick={() => setOptionsPanelOpen((v) => !v)}
               className={`whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all ${
                 optionsPanelOpen ? 'bg-leaf-100 text-ink-900 border-ink-900' : 'bg-white text-ink-700 border-ink-900/20 hover:border-ink-900/40'
@@ -1574,8 +1578,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
               <span>Opsi Tampilan</span>
             </button>
 
-            {optionsPanelOpen && (
-              <div className="sm-live-rise absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-1.5 z-30 w-auto sm:w-[420px] max-w-[calc(100vw-2rem)] p-3.5 rounded-2xl border-2 border-ink-900/15 bg-white shadow-float grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <FloatingPanel anchorRef={optionsBtnRef} open={optionsPanelOpen} onClose={() => setOptionsPanelOpen(false)} label="Opsi tampilan" className="w-[420px] p-3.5 rounded-2xl border-2 border-ink-900/15 bg-white shadow-float grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowProgress(!showProgress)}
@@ -1707,8 +1710,7 @@ export default function ExportPreviewModal({ isOpen, onClose, roadmap, onExportS
                     </div>
                   )}
                 </div>
-              </div>
-            )}
+            </FloatingPanel>
           </div>
 
           {/* Compact Theme Swatch Grid (18 Curated Themes) */}

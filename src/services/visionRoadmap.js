@@ -1,6 +1,6 @@
 // Bridge between vision boards and roadmaps: goal context for the AI, candidate goals,
 // the auto "🎯 <board>" folder, and two-way links (goal.roadmapId <-> roadmap.sourceGoalId).
-import { AREA_LABELS, areaByKey } from './visionImageGen';
+import { areaInfo, boardAreaInfo } from './visionImageGen';
 import { createFolder, getItem, listFolders, saveItem } from './library';
 
 const norm = (s) => String(s || '').trim().toLowerCase();
@@ -10,7 +10,7 @@ export function listFutureGoals(board) {
   return (board?.areas || []).flatMap((a) =>
     (a.goals || [])
       .filter((g) => (g.period || 'mendatang') !== 'lalu')
-      .map((g) => ({ ...g, areaKey: a.key, areaLabel: AREA_LABELS[a.key] || a.key, areaEmoji: areaByKey(a.key)?.emoji || '' }))
+      .map((g) => ({ ...g, areaKey: a.key, areaLabel: areaInfo(a).label, areaEmoji: areaInfo(a).emoji }))
   );
 }
 
@@ -35,7 +35,7 @@ export function findSmarterVersion(board, goalText) {
 /** Context sent along with the goal so the AI knows more than the goal title. */
 export function buildGoalContext(board, goal) {
   const area = (board.areas || []).find((a) => a.key === goal.areaKey) || { goals: [] };
-  const label = AREA_LABELS[goal.areaKey] || goal.areaKey || '-';
+  const label = goal.areaKey ? boardAreaInfo(board, goal.areaKey).label : '-';
   const words = (board.words || []).filter(Boolean);
   const smarter = findSmarterVersion(board, goal.text);
   const past = (area.goals || []).filter((g) => g.period === 'lalu');

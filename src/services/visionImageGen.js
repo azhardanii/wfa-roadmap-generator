@@ -16,6 +16,26 @@ export const LIFE_AREAS = [
 export const AREA_LABELS = Object.fromEntries(LIFE_AREAS.map((a) => [a.key, a.label]));
 export const areaByKey = (key) => LIFE_AREAS.find((a) => a.key === key);
 
+export const CUSTOM_AREA_EMOJIS = ['⭐', '🎯', '🌻', '🐾', '🎮', '🍳', '🛠️', '🎵', '👶', '🌍', '⚽', '🧩'];
+export const CUSTOM_AREA_MAX_LABEL = 24;
+export const isCustomAreaKey = (key) => String(key || '').startsWith('custom-');
+
+export function areaInfo(area) {
+  const key = typeof area === 'string' ? area : area?.key;
+  const base = areaByKey(key);
+  if (base) return base;
+  const label = String((typeof area === 'object' && area?.label) || '').trim();
+  return { key, label: label || 'Area lain', emoji: (typeof area === 'object' && area?.emoji) || '⭐', suggestions: [], custom: true };
+}
+
+export const boardAreaInfo = (board, key) => areaInfo((board?.areas || []).find((a) => a.key === key) || key);
+
+export function boardAreaLabels(board) {
+  const out = { ...AREA_LABELS };
+  for (const a of board?.areas || []) if (!areaByKey(a.key)) out[a.key] = areaInfo(a).label;
+  return out;
+}
+
 export const PALETTES = [
   { name: 'Sunrise', colors: ['#FFD166', '#F08060', '#E05E3B', '#FFF1CC'] },
   { name: 'Forest', colors: ['#126646', '#45BF86', '#B5EAD0', '#FFFDF7'] },
@@ -71,7 +91,7 @@ export function buildVisionPrompt(board, { full = false } = {}) {
     .map((a) => {
       const goals = (a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu');
       if (!goals.length) return '';
-      const label = AREA_LABELS[a.key] || a.key;
+      const label = areaInfo(a).label;
       return `- ${label}: ${goals.map((g) => g.text).join('; ')}`;
     })
     .filter(Boolean);

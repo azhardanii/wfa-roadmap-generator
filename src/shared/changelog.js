@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    id: '2026-12-25',
+    date: '25 Desember 2026',
+    title: 'Vision board lebih bebas',
+    items: [
+      'Pilih lebih dari satu area hidup, atau tambah area milikmu sendiri. Area buatanmu hanya tersimpan di papanmu.',
+      'Foto yang tidak persegi bisa digeser dan diperbesar untuk memilih bagian yang tampil. Ketuk ikon potong di foto untuk mengubahnya lagi.',
+      'Papan tampil 3 kolom di layar lebar dan tiap kolom terisi rata.',
+      'Menu seperti Gambar & ekspor tidak lagi tertutup bagian halaman lain.'
+    ]
+  },
+  {
     id: '2026-12-23',
     date: '23 Desember 2026',
     title: 'Data lebih aman dan pengingat harian',

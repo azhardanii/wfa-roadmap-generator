@@ -17,12 +17,15 @@ import {
   Loader2 as Spinner,
   ExternalLink,
   Share2,
-  ChevronDown
+  ChevronDown,
+  Crop
 } from 'lucide-react';
-import { AREA_LABELS, PALETTES, areaByKey, buildVisionPrompt, readableAccent, textOn } from '../services/visionImageGen';
-import { addGoal, removeGoal, replaceGoalText, countGoals } from '../services/visionOps';
+import { PALETTES, areaInfo, boardAreaInfo, buildVisionPrompt, readableAccent, textOn } from '../services/visionImageGen';
+import { addGoal, removeGoal, replaceGoalText, countGoals, updatePhoto } from '../services/visionOps';
 import { downloadCanvasAsPng } from '../services/exportImage';
 import VisionPhoto from './VisionPhoto';
+import FloatingPanel from './FloatingPanel';
+import PhotoCropDialog from './PhotoCropDialog';
 import VisionInsightPanel from './VisionInsightPanel';
 import { PhotoUploader } from './VisionWizard';
 import VisionRoadmapsInsightPanel, { PaceBadge } from './VisionRoadmapsInsightPanel';
@@ -32,6 +35,39 @@ import EnergyCost from './EnergyCost';
 import AiWorking from './AiWorking';
 
 const NOTE_TINTS = ['#FFF1CC', '#E1F4F8', '#FFE3DA', '#DDF5E8', '#F5F3FF'];
+
+const COLUMN_QUERIES = [
+  ['(min-width: 1024px)', 3],
+  ['(min-width: 640px)', 2]
+];
+
+function readColumns() {
+  if (typeof window === 'undefined' || !window.matchMedia) return 1;
+  const hit = COLUMN_QUERIES.find(([q]) => window.matchMedia(q).matches);
+  return hit ? hit[1] : 1;
+}
+
+function useColumnCount() {
+  const [count, setCount] = useState(readColumns);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const lists = COLUMN_QUERIES.map(([q]) => window.matchMedia(q));
+    const onChange = () => setCount(readColumns());
+    lists.forEach((m) => m.addEventListener?.('change', onChange));
+    return () => lists.forEach((m) => m.removeEventListener?.('change', onChange));
+  }, []);
+  return count;
+}
+
+function splitIntoColumns(items, count, weightOf) {
+  const cols = Array.from({ length: Math.max(1, Math.min(count, items.length || 1)) }, () => ({ weight: 0, items: [] }));
+  for (const item of items) {
+    const target = cols.reduce((min, c) => (c.weight < min.weight ? c : min), cols[0]);
+    target.items.push(item);
+    target.weight += weightOf(item);
+  }
+  return cols.map((c) => c.items);
+}
 
 function RoadmapButton({ summary, job, jobPos, onMake, onOpen }) {
   const base = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-extrabold';
@@ -201,6 +237,8 @@ export default function VisionBoardView({
   const futureAreas = (board.areas || [])
     .map((a) => ({ ...a, future: (a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu') }))
     .filter((a) => a.future.length > 0 || (a.goals || []).length === 0);
+  const columnCount = useColumnCount();
+  const areaColumns = splitIntoColumns(futureAreas, columnCount, (a) => 3 + a.future.length * 2);
   const pastGoals = (board.areas || []).flatMap((a) => (a.goals || []).filter((g) => g.period === 'lalu').map((g) => ({ ...g, areaKey: a.key })));
   const total = countGoals(board, 'mendatang');
   const achieved = (board.areas || []).flatMap((a) => a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu' && g.status === 'tercapai').length;
@@ -217,13 +255,9 @@ export default function VisionBoardView({
   }, [achieved, board.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [shareOpen, setShareOpen] = useState(false);
+  const [cropId, setCropId] = useState(null);
+  const cropPhoto = (board.photos || []).find((p) => p.id === cropId) || null;
   const shareRef = useRef(null);
-  useEffect(() => {
-    if (!shareOpen) return;
-    const close = (e) => shareRef.current && !shareRef.current.contains(e.target) && setShareOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [shareOpen]);
 
   const requestRemoveGoal = (g) => {
     const run = () => onUpdate(removeGoal(board, g.id));
@@ -341,8 +375,7 @@ export default function VisionBoardView({
               <Share2 className="w-3.5 h-3.5" /> Gambar & ekspor
               <ChevronDown className={`w-3 h-3 transition-transform ${shareOpen ? 'rotate-180' : ''}`} />
             </button>
-            {shareOpen && (
-              <div className="absolute right-0 top-full mt-2 z-30 w-64 rounded-2xl bg-white border-2 border-ink-900 shadow-pop p-1.5 sm-live-pop">
+            <FloatingPanel anchorRef={shareRef} open={shareOpen} onClose={() => setShareOpen(false)} label="Gambar & ekspor" className="w-64 rounded-2xl bg-white border-2 border-ink-900 shadow-pop p-1.5">
                 {[
                   { icon: ImageIcon, tone: 'bg-marigold-200', label: 'Buat gambar di ChatGPT', sub: 'Buka ChatGPT dengan prompt siap pakai', onClick: openChatGPT },
                   { icon: copied ? Check : Copy, tone: 'bg-lake-100', label: copied ? 'Prompt tersalin' : 'Salin prompt gambar', sub: 'Untuk Midjourney, Gemini, dll.', onClick: copyPrompt },
@@ -366,8 +399,7 @@ export default function VisionBoardView({
                     </span>
                   </button>
                 ))}
-              </div>
-            )}
+            </FloatingPanel>
           </div>
         </div>
       </div>
@@ -415,25 +447,37 @@ export default function VisionBoardView({
         {nonPastPhotos.length > 0 && (
           <div className="relative flex flex-wrap gap-3 mb-5">
             {nonPastPhotos.map((p, i) => (
-              <figure key={p.id} className={`bg-white p-2 pb-6 border border-ink-900/20 shadow-sheet w-28 sm:w-36 relative ${i % 2 ? 'rotate-3' : '-rotate-2'}`}>
+              <figure key={p.id} className={`group bg-white p-2 pb-6 border border-ink-900/20 shadow-sheet w-28 sm:w-36 relative ${i % 2 ? 'rotate-3' : '-rotate-2'}`}>
                 <span className="absolute -top-2 left-1/2 -translate-x-1/2 w-12 h-3.5 rounded-sm opacity-80" style={{ background: palette[i % 3] }} aria-hidden="true" />
-                <VisionPhoto imageId={p.imageId} className="w-full aspect-square" alt={p.caption || 'foto vision'} />
+                <VisionPhoto imageId={p.imageId} crop={p.crop} className="w-full aspect-square" alt={p.caption || 'foto vision'} />
+                <button
+                  type="button"
+                  data-export-hide="true"
+                  onClick={() => setCropId(p.id)}
+                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 text-ink-900 border-2 border-ink-900 flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-marigold-200"
+                  aria-label={`Atur posisi foto${p.caption ? ` ${p.caption}` : ''}`}
+                  title="Atur posisi foto"
+                >
+                  <Crop className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
                 {p.caption && <figcaption className="absolute bottom-1 left-2 right-2 text-[10px] font-bold text-ink-700 text-center truncate">{p.caption}</figcaption>}
               </figure>
             ))}
           </div>
         )}
 
-        <div className="relative columns-1 sm:columns-2 lg:columns-3 gap-4 [&>*]:mb-4">
-          {futureAreas.map((a) => {
-            const meta = areaByKey(a.key);
+        <div className="relative grid gap-4 items-start" style={{ gridTemplateColumns: `repeat(${areaColumns.length || 1}, minmax(0, 1fr))` }}>
+          {areaColumns.map((column, ci) => (
+          <div key={ci} className="grid gap-4 content-start min-w-0">
+          {column.map((a) => {
+            const meta = areaInfo(a);
             return (
-              <section key={a.key} className="break-inside-avoid rounded-3xl bg-white/85 border-2 border-ink-900/70 p-3.5 space-y-3">
+              <section key={a.key} className="rounded-3xl bg-white/85 border-2 border-ink-900/70 p-3.5 space-y-3">
                 <h2 className="font-display text-lg font-extrabold text-ink-900 flex items-center gap-2">
                   <span className="w-9 h-9 rounded-xl border-2 border-ink-900 flex items-center justify-center text-lg" style={{ background: palette[2] }}>
                     {meta?.emoji}
                   </span>
-                  {AREA_LABELS[a.key] || a.key}
+                  {meta.label}
                   {a.future.length > 0 && (
                     <span data-export-hide="true" className="ml-auto text-[10px] font-extrabold text-ink-500 whitespace-nowrap">
                       {a.future.filter((g) => hasLiveRoadmap(g, existingIds)).length}/{a.future.length} roadmap
@@ -460,6 +504,8 @@ export default function VisionBoardView({
               </section>
             );
           })}
+          </div>
+          ))}
         </div>
 
         {futureAreas.length === 0 && (
@@ -482,7 +528,7 @@ export default function VisionBoardView({
                     g.status === 'tercapai' ? 'bg-leaf-100 border-leaf-500 text-leaf-700' : g.status === 'setengah' ? 'bg-marigold-100 border-marigold-400 text-marigold-700' : 'bg-coral-100 border-coral-300 text-coral-600'
                   }`}
                 >
-                  {areaByKey(g.areaKey)?.emoji} {g.text}
+                  {boardAreaInfo(board, g.areaKey).emoji} {g.text}
                 </span>
               ))}
             </div>
@@ -517,6 +563,17 @@ export default function VisionBoardView({
             onApplySmarter={(oldText, newText) => onUpdate(replaceGoalText(board, oldText, newText))}
           />
         </div>
+      )}
+      {cropPhoto && (
+        <PhotoCropDialog
+          imageId={cropPhoto.imageId}
+          initialCrop={cropPhoto.crop}
+          onClose={() => setCropId(null)}
+          onSave={(crop) => {
+            onUpdate(updatePhoto(board, cropPhoto.id, { crop }));
+            setCropId(null);
+          }}
+        />
       )}
     </div>
   );

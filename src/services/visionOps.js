@@ -2,6 +2,7 @@
 import { makeId } from './db';
 import { saveImage, deleteImage } from './library';
 import { compressImageFile } from './imageCompress';
+import { LIFE_AREAS, CUSTOM_AREA_MAX_LABEL, isCustomAreaKey } from './visionImageGen';
 
 export const MAX_PHOTOS = 8;
 
@@ -16,6 +17,23 @@ export function toggleArea(board, key) {
     return touch({ ...board, areas: board.areas.filter((a) => a.key !== key) });
   }
   return touch({ ...board, areas: [...board.areas, { key, goals: [] }] });
+}
+
+export const MAX_CUSTOM_AREAS = 6;
+
+export function addCustomArea(board, label, emoji = '⭐') {
+  const clean = String(label || '').replace(/\s+/g, ' ').trim().slice(0, CUSTOM_AREA_MAX_LABEL);
+  if (!clean) return { board, error: 'Tulis nama areanya dulu.' };
+  const lower = clean.toLowerCase();
+  const builtin = LIFE_AREAS.find((a) => a.label.toLowerCase() === lower);
+  if (builtin) return { board: touch(ensureArea(board, builtin.key)), key: builtin.key };
+  const existing = board.areas.find((a) => isCustomAreaKey(a.key) && String(a.label || '').toLowerCase() === lower);
+  if (existing) return { board, key: existing.key };
+  if (board.areas.filter((a) => isCustomAreaKey(a.key)).length >= MAX_CUSTOM_AREAS) {
+    return { board, error: `Maksimal ${MAX_CUSTOM_AREAS} area buatan sendiri per papan.` };
+  }
+  const key = makeId('custom');
+  return { board: touch({ ...board, areas: [...board.areas, { key, label: clean, emoji, goals: [] }] }), key };
 }
 
 export function ensureArea(board, key) {
@@ -85,7 +103,7 @@ export async function addPhotoFromFile(board, file, role) {
   await saveImage({ id: imageId, blob, mimeType, width, height });
   return touch({
     ...board,
-    photos: [...(board.photos || []), { id: makeId('photo'), imageId, role, caption: '' }]
+    photos: [...(board.photos || []), { id: makeId('photo'), imageId, role, caption: '', w: width, h: height }]
   });
 }
 

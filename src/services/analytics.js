@@ -1,6 +1,6 @@
 // Local aggregation for the Global AI Insight (computed client-side, sent to AI as compact JSON).
 import { moodById } from './insights';
-import { AREA_LABELS } from './visionImageGen';
+import { areaInfo } from './visionImageGen';
 import { computePace, formatTimeframe, toYMD } from './timeframe';
 
 export const RANGE_PRESETS = [
@@ -154,7 +154,7 @@ export function buildAggregate({ items, activity, range }) {
   const visionSummary = visions
     .filter((v) => inRange(v.createdAt, range) || inRange(v.updatedAt, range))
     .map((v) => {
-      const goals = (v.areas || []).flatMap((a) => (a.goals || []).map((g) => ({ ...g, area: AREA_LABELS[a.key] || a.key })));
+      const goals = (v.areas || []).flatMap((a) => (a.goals || []).map((g) => ({ ...g, area: areaInfo(a).label })));
       const future = goals.filter((g) => (g.period || 'mendatang') !== 'lalu');
       return {
         title: v.title,

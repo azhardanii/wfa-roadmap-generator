@@ -16,9 +16,10 @@ import {
   Palette,
   Wand2,
   Eye,
+  Crop,
   Map as MapIcon
 } from 'lucide-react';
-import { LIFE_AREAS, AREA_LABELS, PALETTES, PROMPT_QUESTIONS, VISION_MOODS, areaByKey, readableAccent, textOn } from '../services/visionImageGen';
+import { LIFE_AREAS, PALETTES, PROMPT_QUESTIONS, VISION_MOODS, CUSTOM_AREA_EMOJIS, CUSTOM_AREA_MAX_LABEL, areaByKey, areaInfo, boardAreaInfo, isCustomAreaKey, readableAccent, textOn } from '../services/visionImageGen';
 import { STYLE_PRESETS } from '../services/imageGen';
 import {
   toggleArea,
@@ -30,15 +31,19 @@ import {
   updatePhoto,
   countGoals,
   replaceGoalText,
+  addCustomArea,
+  MAX_CUSTOM_AREAS,
   MAX_PHOTOS
 } from '../services/visionOps';
 import VisionPhoto from './VisionPhoto';
+import PhotoCropDialog from './PhotoCropDialog';
+import { isSquareish } from '../services/photoCrop';
 import { VisionInsightResult } from './VisionInsightPanel';
 import EnergyCost from './EnergyCost';
 import AiWorking from './AiWorking';
 
 const STEPS = [
-  { id: 'areas', title: 'Mulai dari area hidupmu', hint: 'Pilih bagian hidup yang ingin kamu tumbuhkan tahun ini.' },
+  { id: 'areas', title: 'Mulai dari area hidupmu', hint: 'Pilih bagian hidup yang ingin kamu tumbuhkan tahun ini. Boleh lebih dari satu.' },
   { id: 'goals', title: 'Tulis impian per area', hint: 'Satu kartu satu area. Ketik lalu Enter, atau tap saran.' },
   { id: 'past', title: 'Tengok ke belakang sebentar', hint: 'Resolusi tahun lalu: mana yang tercapai? (boleh dilewati)' },
   { id: 'photos', title: 'Tempel foto & tulisan tanganmu', hint: 'Foto kertas resolusi baru atau gambar yang menginspirasi.' },
@@ -58,13 +63,17 @@ export function PhotoUploader({ board, role, onChange, label, compact = false })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
+  const [cropQueue, setCropQueue] = useState([]);
   const photos = (board.photos || []).filter((p) => p.role === role);
+  const cropPhoto = (board.photos || []).find((p) => p.id === cropQueue[0]) || null;
+  const nextCrop = () => setCropQueue((q) => q.slice(1));
   const full = (board.photos || []).length >= MAX_PHOTOS;
 
   const handleFiles = async (files) => {
     setError('');
     setBusy(true);
     let next = board;
+    const before = new Set((board.photos || []).map((p) => p.id));
     try {
       for (const f of Array.from(files || [])) {
         next = await addPhotoFromFile(next, f, role);
@@ -74,6 +83,8 @@ export function PhotoUploader({ board, role, onChange, label, compact = false })
     } finally {
       onChange(next);
       setBusy(false);
+      const toCrop = (next.photos || []).filter((p) => !before.has(p.id) && !isSquareish(p.w, p.h)).map((p) => p.id);
+      if (toCrop.length) setCropQueue((q) => [...q, ...toCrop]);
     }
   };
 
@@ -82,7 +93,16 @@ export function PhotoUploader({ board, role, onChange, label, compact = false })
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
         {photos.map((p, i) => (
           <div key={p.id} className={`relative bg-white p-1.5 pb-5 border-2 border-ink-900/20 shadow-edge-soft ${i % 2 ? 'rotate-2' : '-rotate-2'}`}>
-            <VisionPhoto imageId={p.imageId} className="w-full aspect-square" alt={p.caption || 'foto'} />
+            <VisionPhoto imageId={p.imageId} crop={p.crop} className="w-full aspect-square" alt={p.caption || 'foto'} />
+            <button
+              type="button"
+              onClick={() => setCropQueue([p.id])}
+              className="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-white text-ink-900 border-2 border-ink-900 flex items-center justify-center hover:bg-marigold-200"
+              aria-label="Atur posisi foto"
+              title="Atur posisi foto"
+            >
+              <Crop className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
             <input
               value={p.caption || ''}
               onChange={(e) => onChange(updatePhoto(board, p.id, { caption: e.target.value.slice(0, 60) }))}
@@ -134,6 +154,19 @@ export function PhotoUploader({ board, role, onChange, label, compact = false })
         }}
       />
       {error && <p className="text-[11px] font-bold text-coral-600">{error}</p>}
+      {cropPhoto && (
+        <PhotoCropDialog
+          key={cropPhoto.id}
+          imageId={cropPhoto.imageId}
+          initialCrop={cropPhoto.crop}
+          title={cropQueue.length > 1 ? `Atur posisi foto (${cropQueue.length} lagi)` : 'Atur posisi foto'}
+          onClose={nextCrop}
+          onSave={(crop) => {
+            onChange(updatePhoto(board, cropPhoto.id, { crop }));
+            nextCrop();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -169,7 +202,7 @@ function MiniPreview({ board }) {
               className={`rounded-xl bg-white/90 border border-ink-900/15 p-1.5 sm-live-pop ${i % 2 ? 'rotate-1' : '-rotate-1'}`}
             >
               <div className="text-[10px] font-extrabold text-ink-900 truncate">
-                {areaByKey(a.key)?.emoji} {AREA_LABELS[a.key]}
+                {areaInfo(a).emoji} {areaInfo(a).label}
               </div>
               {goals.slice(0, 3).map((g) => (
                 <div key={g.id} className="text-[9px] text-ink-700 truncate leading-tight">• {g.text}</div>
@@ -183,7 +216,7 @@ function MiniPreview({ board }) {
         <div className="flex gap-1 mt-2">
           {board.photos.slice(0, 5).map((p, i) => (
             <div key={p.id} className={`bg-white p-0.5 pb-1.5 shadow-edge-soft ${i % 2 ? 'rotate-3' : '-rotate-3'}`}>
-              <VisionPhoto imageId={p.imageId} className="w-9 h-9" />
+              <VisionPhoto imageId={p.imageId} crop={p.crop} className="w-9 h-9" />
             </div>
           ))}
         </div>
@@ -227,6 +260,10 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
   const [insightLoading, setInsightLoading] = useState('');
   const [insightError, setInsightError] = useState('');
   const [showPreviewMobile, setShowPreviewMobile] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customLabel, setCustomLabel] = useState('');
+  const [customEmoji, setCustomEmoji] = useState(CUSTOM_AREA_EMOJIS[0]);
+  const [customError, setCustomError] = useState('');
   const lastMilestone = useRef(countGoals(board));
 
   const step = STEPS[stepIdx];
@@ -291,6 +328,18 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
     return (areaByKey(key)?.suggestions || []).filter((s) => !existing.has(s.toLowerCase()));
   };
 
+  const submitCustomArea = () => {
+    const res = addCustomArea(board, customLabel, customEmoji);
+    if (res.error) {
+      setCustomError(res.error);
+      return;
+    }
+    onChange(res.board);
+    setCustomLabel('');
+    setCustomError('');
+    setCustomOpen(false);
+  };
+
   const renderStep = () => {
     switch (step.id) {
       case 'areas':
@@ -311,22 +360,33 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                 aria-label="Tahun"
               />
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-lake-100 border-2 border-ink-900/15 px-3.5 py-2.5">
+              <p className="text-xs font-bold text-ink-800">
+                Boleh pilih <span className="font-extrabold">lebih dari satu</span> area. Ketuk lagi untuk membatalkan. Tidak ada yang cocok? Tambah area milikmu sendiri.
+              </p>
+              <span className="shrink-0 rounded-full bg-white border-2 border-ink-900/15 px-2.5 py-0.5 text-[11px] font-extrabold text-ink-800" aria-live="polite">
+                {selectedAreas.length} dipilih
+              </span>
+            </div>
             <div className="grid grid-cols-3 gap-2">
-              {LIFE_AREAS.map((a) => {
+              {[...LIFE_AREAS, ...selectedAreas.filter((a) => isCustomAreaKey(a.key)).map(areaInfo)].map((a) => {
+                const custom = isCustomAreaKey(a.key);
                 const active = selectedAreas.some((s) => s.key === a.key);
                 const locked = active && (selectedAreas.find((s) => s.key === a.key)?.goals || []).length > 0;
                 return (
                   <button
                     key={a.key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => onChange(toggleArea(board, a.key))}
-                    title={locked ? 'Area ini sudah berisi goal' : ''}
-                    className={`relative flex flex-col items-center gap-1 py-4 rounded-2xl border-2 transition-all ${
+                    title={locked ? 'Area ini sudah berisi goal' : custom ? 'Ketuk untuk menghapus area buatanmu' : ''}
+                    className={`relative flex flex-col items-center gap-1 py-4 px-1 rounded-2xl border-2 transition-all ${
                       active ? 'bg-marigold-200 border-ink-900 shadow-edge -translate-y-0.5' : 'bg-white border-ink-900/15 hover:border-ink-900/50'
                     }`}
                   >
                     <span className={`text-3xl leading-none ${active ? 'sm-live-pop' : ''}`}>{a.emoji}</span>
-                    <span className="text-xs font-extrabold text-ink-900">{a.label}</span>
+                    <span className="text-xs font-extrabold text-ink-900 text-center break-words max-w-full">{a.label}</span>
+                    {custom && <span className="text-[9px] font-bold text-ink-600">buatanmu</span>}
                     {active && (
                       <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-leaf-700 text-white flex items-center justify-center border-2 border-ink-900">
                         <Check className="w-3 h-3 stroke-[3]" />
@@ -335,13 +395,88 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                   </button>
                 );
               })}
+              {!customOpen && selectedAreas.filter((a) => isCustomAreaKey(a.key)).length < MAX_CUSTOM_AREAS && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomOpen(true);
+                    setCustomError('');
+                  }}
+                  className="flex flex-col items-center justify-center gap-1 py-4 px-1 rounded-2xl border-2 border-dashed border-ink-900/30 bg-paper-50 text-ink-700 hover:border-ink-900 hover:text-ink-900"
+                >
+                  <Plus className="w-6 h-6" aria-hidden="true" />
+                  <span className="text-xs font-extrabold text-center">Tambah area sendiri</span>
+                </button>
+              )}
             </div>
+            {customOpen && (
+              <form
+                className="rounded-2xl bg-white border-2 border-ink-900 p-3.5 space-y-3 sm-enter"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitCustomArea();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setCustomOpen(false);
+                  }
+                }}
+              >
+                <label htmlFor="custom-area-name" className="block text-xs font-extrabold text-ink-800">
+                  Nama area hidupmu
+                </label>
+                <input
+                  id="custom-area-name"
+                  autoFocus
+                  value={customLabel}
+                  maxLength={CUSTOM_AREA_MAX_LABEL}
+                  onChange={(e) => {
+                    setCustomLabel(e.target.value);
+                    setCustomError('');
+                  }}
+                  placeholder="Contoh: Parenting, Bisnis, Komunitas"
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-ink-900/20 focus:border-ink-900 outline-none text-sm font-bold bg-white"
+                />
+                <fieldset>
+                  <legend className="text-[11px] font-extrabold text-ink-700 mb-1.5">Ikon</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CUSTOM_AREA_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => setCustomEmoji(em)}
+                        aria-pressed={customEmoji === em}
+                        aria-label={`Ikon ${em}`}
+                        className={`w-10 h-10 rounded-xl border-2 text-lg flex items-center justify-center ${customEmoji === em ? 'border-ink-900 bg-marigold-200' : 'border-ink-900/15 bg-paper-50 hover:border-ink-900/50'}`}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+                {customError && (
+                  <p className="text-[11px] font-bold text-coral-600" role="alert">
+                    {customError}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button type="button" onClick={() => setCustomOpen(false)} className="px-3.5 py-2 rounded-full text-xs font-extrabold text-ink-700 hover:bg-paper-200">
+                    Batal
+                  </button>
+                  <button type="submit" disabled={!customLabel.trim()} className="sm-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-ink-900 text-white text-xs font-extrabold disabled:opacity-40 disabled:cursor-not-allowed">
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Tambah area
+                  </button>
+                </div>
+                <p className="text-[10px] font-semibold text-ink-600">Area ini hanya tersimpan di papanmu sendiri.</p>
+              </form>
+            )}
           </div>
         );
 
       case 'goals': {
         if (!currentArea) return <p className="text-sm text-ink-600">Pilih minimal satu area dulu.</p>;
-        const meta = areaByKey(currentArea.key);
+        const meta = areaInfo(currentArea);
         const goals = (currentArea.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu');
         const rec = areaInsight[currentArea.key];
         return (
@@ -358,7 +493,7 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                       a.key === currentArea.key ? 'bg-ink-900 text-white border-ink-900' : 'bg-white border-ink-900/15 text-ink-700'
                     }`}
                   >
-                    {areaByKey(a.key)?.emoji} {AREA_LABELS[a.key]} {n > 0 && <span className="ml-0.5 opacity-70">{n}</span>}
+                    {areaInfo(a).emoji} {areaInfo(a).label} {n > 0 && <span className="ml-0.5 opacity-70">{n}</span>}
                   </button>
                 );
               })}
@@ -480,7 +615,7 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                 {pastGoals.map((g) => (
                   <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-paper-50 border border-ink-900/10 px-3 py-2">
                     <span className="text-xs font-bold text-ink-900 flex-1 min-w-[140px]">
-                      {areaByKey(g.areaKey)?.emoji} {g.text}
+                      {boardAreaInfo(board, g.areaKey).emoji} {g.text}
                     </span>
                     <div className="flex gap-1">
                       {PERIOD_STATUS.map((s) => (
@@ -767,7 +902,7 @@ function PastGoalAdder({ areas, onAdd }) {
   const [areaKey, setAreaKey] = useState(areas[0]?.key || LIFE_AREAS[0].key);
   const options = useMemo(() => {
     const keys = new Set(areas.map((a) => a.key));
-    return [...LIFE_AREAS.filter((a) => keys.has(a.key)), ...LIFE_AREAS.filter((a) => !keys.has(a.key))];
+    return [...areas.map(areaInfo), ...LIFE_AREAS.filter((a) => !keys.has(a.key))];
   }, [areas]);
   return (
     <div className="flex flex-col sm:flex-row gap-2">

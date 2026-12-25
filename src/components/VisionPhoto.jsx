@@ -1,40 +1,49 @@
 import React, { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { getImage } from '../services/library';
+import { cropImageStyle } from '../services/photoCrop';
 
-/** Loads a photo blob from IndexedDB and renders it via an object URL. */
-export function useImageUrl(imageId) {
-  const [url, setUrl] = useState(null);
+export function useImage(imageId) {
+  const [state, setState] = useState({ url: null, w: 0, h: 0 });
   useEffect(() => {
     let objectUrl = null;
     let cancelled = false;
     if (!imageId) {
-      setUrl(null);
+      setState({ url: null, w: 0, h: 0 });
       return undefined;
     }
     getImage(imageId)
       .then((rec) => {
         if (cancelled || !rec?.blob) return;
         objectUrl = URL.createObjectURL(rec.blob);
-        setUrl(objectUrl);
+        setState({ url: objectUrl, w: rec.width || 0, h: rec.height || 0 });
       })
-      .catch(() => setUrl(null));
+      .catch(() => setState({ url: null, w: 0, h: 0 }));
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [imageId]);
-  return url;
+  return state;
 }
 
-export default function VisionPhoto({ imageId, alt = '', className = '' }) {
-  const url = useImageUrl(imageId);
+export function useImageUrl(imageId) {
+  return useImage(imageId).url;
+}
+
+export default function VisionPhoto({ imageId, crop, aspect = 1, alt = '', className = '' }) {
+  const { url, w, h } = useImage(imageId);
   if (!url) {
     return (
       <div className={`flex items-center justify-center bg-paper-200 text-ink-400 ${className}`}>
-        <ImageOff className="w-5 h-5" />
+        <ImageOff className="w-5 h-5" aria-hidden="true" />
       </div>
     );
   }
-  return <img src={url} alt={alt} className={`object-cover ${className}`} />;
+  if (!w || !h) return <img src={url} alt={alt} className={`object-cover ${className}`} />;
+  return (
+    <div className={`relative overflow-hidden ${className}`}>
+      <img src={url} alt={alt} draggable={false} className="select-none" style={cropImageStyle(w, h, crop, aspect)} />
+    </div>
+  );
 }

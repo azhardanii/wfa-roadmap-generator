@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Minus, Plus, RotateCcw, X, Lock } from 'lucide-react';
 import { addDays, daysInclusive, formatDate, formatRange, manualDaysOf } from '../services/timeframe';
+import FloatingPanel from './FloatingPanel';
 
 /**
  * Small chip showing a task's planned dates. Click to change how many days the task takes.
@@ -16,20 +17,6 @@ export default function TaskDurationEditor({ task, onChange, align = 'left', com
   useEffect(() => {
     if (open) setDraft(days || 1);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    };
-    const esc = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
 
   if (!task.plannedStart || !task.plannedEnd) return null;
 
@@ -58,11 +45,7 @@ export default function TaskDurationEditor({ task, onChange, align = 'left', com
         {label} · {days} hr
       </button>
 
-      {open && (
-        <div
-          className={`absolute z-40 top-full mt-1.5 w-64 rounded-2xl bg-white border-2 border-ink-900 shadow-pop p-3 space-y-2.5 sm-live-pop ${align === 'right' ? 'right-0' : 'left-0'}`}
-          onClick={(e) => e.stopPropagation()}
-        >
+      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} align={align} className="w-64 rounded-2xl bg-white border-2 border-ink-900 shadow-pop p-3 space-y-2.5" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-extrabold text-ink-900">Durasi tugas</p>
             <button type="button" onClick={() => setOpen(false)} className="p-0.5 text-ink-400 hover:text-ink-900" aria-label="Tutup">
@@ -103,8 +86,7 @@ export default function TaskDurationEditor({ task, onChange, align = 'left', com
               </button>
             )}
           </div>
-        </div>
-      )}
+      </FloatingPanel>
     </span>
   );
 }

@@ -7,7 +7,6 @@ import { makeId } from '../services/db';
 import { buildGoalContext, listRoadmapCandidates } from '../services/visionRoadmap';
 import { cleanTimeframe, resolveTimeframe, todayYMD } from '../services/timeframe';
 import { JOB_STATUS, batchJobs, isActiveJob } from '../services/roadmapQueue';
-import { areaByKey } from '../services/visionImageGen';
 import EnergyCost from './EnergyCost';
 
 const DETAIL_OPTIONS = [
@@ -129,6 +128,7 @@ export default function VisionRoadmapFlow({
       boardId: board.id,
       goalId: currentGoal.id,
       areaKey: currentGoal.areaKey,
+      areaEmoji: currentGoal.areaEmoji || '',
       goalText: goalText.trim(),
       note,
       detailLevel,
@@ -270,7 +270,7 @@ export default function VisionRoadmapFlow({
               </div>
               <div>
                 <label className="text-[11px] font-extrabold text-ink-500 flex items-center gap-1.5 mb-1.5">
-                  <span>{areaByKey(currentGoal.areaKey)?.emoji}</span> {currentGoal.areaLabel} · Goal
+                  <span>{currentGoal.areaEmoji}</span> {currentGoal.areaLabel} · Goal
                 </label>
                 <input
                   value={goalText}

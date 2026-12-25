@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect } from 'react';
 import AccountMenu from './AccountMenu';
 import { Bookmark, Plus, Map, Sparkles, BarChart3, LayoutDashboard, CalendarDays } from 'lucide-react';
+import FloatingPanel from './FloatingPanel';
 
 export const NAV_TABS = [
   { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard, match: ['dashboard'] },
@@ -122,20 +123,6 @@ export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewV
   const newMenuRef = useRef(null);
   const active = activeTabId(viewMode);
 
-  useEffect(() => {
-    if (!newMenuOpen) return undefined;
-    const close = (e) => {
-      if (newMenuRef.current && !newMenuRef.current.contains(e.target)) setNewMenuOpen(false);
-    };
-    const onKey = (e) => e.key === 'Escape' && setNewMenuOpen(false);
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [newMenuOpen]);
-
   return (
     <>
       <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-paper-50/92 border-b-2 border-ink-900/15">
@@ -157,8 +144,7 @@ export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewV
                 <Plus className={`w-4 h-4 transition-transform duration-300 ${newMenuOpen ? 'rotate-45' : ''}`} />
                 Buat
               </button>
-              {newMenuOpen && (
-                <div role="menu" className="absolute right-0 top-full mt-2 z-40 w-60 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop p-1.5 sm-live-pop">
+              <FloatingPanel anchorRef={newMenuRef} open={newMenuOpen} onClose={() => setNewMenuOpen(false)} className="w-60 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop p-1.5" role="menu">
                   {[
                     { label: 'Roadmap baru', hint: 'Langkah demi langkah ke 1 tujuan', icon: Map, tone: 'bg-leaf-100 text-leaf-700', onClick: onNewRoadmap },
                     { label: 'Vision board baru', hint: 'Semua impian & resolusi tahunmu', icon: Sparkles, tone: 'bg-coral-100 text-coral-600', onClick: onNewVision }
@@ -182,8 +168,7 @@ export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewV
                       </span>
                     </button>
                   ))}
-                </div>
-              )}
+              </FloatingPanel>
             </div>
 
             <button

@@ -4,6 +4,7 @@ import { openPage } from '../services/accountApi';
 import { useAuth } from '../context/AuthContext';
 import { signOut } from '../services/supabase';
 import { onSyncStatus } from '../services/cloudSync';
+import FloatingPanel from './FloatingPanel';
 
 export function Avatar({ src, name, className = 'w-9 h-9' }) {
   const [broken, setBroken] = useState(false);
@@ -34,18 +35,6 @@ export default function AccountMenu() {
   const sync = useSyncStatus();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   if (!user) return null;
   const meta = user.user_metadata || {};
@@ -94,8 +83,7 @@ export default function AccountMenu() {
         {showDot &&<span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-paper-50 ${sync.state === 'error' ? 'bg-coral-500' : 'bg-marigold-400'}`} />}
       </button>
 
-      {open && (
-        <div role="menu" className="absolute right-0 top-full mt-2 z-40 w-72 rounded-2xl bg-paper-50 shadow-[0_18px_40px_-16px_rgba(8,28,21,0.45)] ring-1 ring-ink-900/10 p-3 sm-live-pop">
+      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="w-72 rounded-2xl bg-paper-50 shadow-[0_18px_40px_-16px_rgba(8,28,21,0.45)] ring-1 ring-ink-900/10 p-3" role="menu">
           <div className="flex items-center gap-2.5">
             <Avatar src={avatar} name={name} className="w-10 h-10" />
             <div className="min-w-0">
@@ -178,8 +166,7 @@ export default function AccountMenu() {
           >
             <LogOut className="w-3.5 h-3.5" /> Keluar
           </button>
-        </div>
-      )}
+      </FloatingPanel>
     </div>
   );
 }

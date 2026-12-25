@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { getFolderPath } from '../services/library';
 import MoveToFolderModal from './MoveToFolderModal';
+import FloatingPanel from './FloatingPanel';
 
 const SPRING_DELAY = 700;
 
@@ -64,14 +65,6 @@ function ProgressRing({ percentage, type }) {
 function RowMenu({ actions }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
   return (
     <div className="relative" ref={ref} onPointerDown={(e) => e.stopPropagation()}>
       <button
@@ -83,8 +76,7 @@ function RowMenu({ actions }) {
       >
         <MoreHorizontal className="w-4 h-4" />
       </button>
-      {open && (
-        <div className="absolute right-0 top-full mt-1 z-20 w-44 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop p-1 sm-enter">
+      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} role="menu" className="w-44 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop p-1">
           {actions.map((a) => (
             <button
               key={a.label}
@@ -99,8 +91,7 @@ function RowMenu({ actions }) {
               {a.label}
             </button>
           ))}
-        </div>
-      )}
+      </FloatingPanel>
     </div>
   );
 }

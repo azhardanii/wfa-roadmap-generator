@@ -29,7 +29,7 @@ export default function RoadmapJobList({ jobs, allJobs, online = true, onOpenRoa
   return (
     <ol className={dense ? 'space-y-1' : 'space-y-1.5'}>
       {jobs.map((job, i) => {
-        const area = areaByKey(job.areaKey);
+        const area = job.areaEmoji ? { emoji: job.areaEmoji } : areaByKey(job.areaKey);
         const pos = queuePosition(allJobs || jobs, job.id);
         let icon;
         let text;
