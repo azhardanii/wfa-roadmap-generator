@@ -74,10 +74,12 @@ function sanitizeRoadmapSchema(data) {
             completed: false
           };
         }
+        const habit = task.habit === true || task.habit === 'true';
         return {
           id: task.id || `task-${sIdx + 1}-${tIdx + 1}-${Math.random().toString(36).substr(2, 4)}`,
           text: (task.text || task.title || `Tugas ${tIdx + 1}`).trim(),
-          completed: Boolean(task.completed)
+          completed: Boolean(task.completed),
+          ...(habit ? { habitSuggested: true, habitOn: true } : {})
         };
       });
     }

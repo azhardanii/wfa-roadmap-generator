@@ -1,5 +1,5 @@
-import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronRight, ChevronDown } from 'lucide-react';
 
 // Shared building blocks for rendering parsed AI insight JSON in the papercraft style.
 
@@ -36,6 +36,88 @@ export function InsightList({ items, marker = '•' }) {
   );
 }
 
+const SCORE_BANDS = [
+  { min: 80, bar: 'bg-leaf-700', chip: 'bg-leaf-700 text-white' },
+  { min: 60, bar: 'bg-leaf-500', chip: 'bg-leaf-100 text-leaf-700 border border-leaf-500' },
+  { min: 40, bar: 'bg-marigold-400', chip: 'bg-marigold-100 text-marigold-700 border border-marigold-400' },
+  { min: 0, bar: 'bg-coral-500', chip: 'bg-coral-100 text-coral-600 border border-coral-300' }
+];
+
+export const SCORE_LABELS = {
+  realism: {
+    title: 'Skor realistis',
+    labels: ['Sangat realistis', 'Cukup realistis', 'Perlu penyesuaian', 'Perlu dirombak'],
+    meaning: 'Seberapa masuk akal semua impian ini dicapai dalam setahun dengan waktu dan tenaga yang wajar.'
+  },
+  roadmaps: {
+    title: 'Skor kemajuan',
+    labels: ['Sesuai jalur', 'Cukup terjaga', 'Sebagian tertinggal', 'Banyak yang tertinggal'],
+    meaning: 'Seberapa sesuai kemajuan roadmap dari vision ini dibanding jadwalnya.'
+  },
+  global: {
+    title: 'Skor periode ini',
+    labels: ['Sangat baik', 'Baik', 'Mulai jalan', 'Perlu perhatian'],
+    meaning: 'Gabungan konsistensi, tugas yang selesai, dan ketepatan jadwal di periode yang dipilih.'
+  }
+};
+
+export function scoreBand(score) {
+  const n = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+  const idx = SCORE_BANDS.findIndex((b) => n >= b.min);
+  return { n, idx, ...SCORE_BANDS[idx] };
+}
+
+export function scoreLabel(score, kind = 'realism') {
+  return (SCORE_LABELS[kind] || SCORE_LABELS.realism).labels[scoreBand(score).idx];
+}
+
+export function ScoreMeter({ score, kind = 'realism', reason }) {
+  const [open, setOpen] = useState(false);
+  const meta = SCORE_LABELS[kind] || SCORE_LABELS.realism;
+  const band = scoreBand(score);
+  const ranges = ['80-100', '60-79', '40-59', '0-39'];
+  return (
+    <div className="rounded-2xl border-2 border-ink-900/15 bg-white p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <p className="leading-none" aria-label={`${meta.title} ${band.n} dari 100, ${meta.labels[band.idx]}`}>
+          <span className="font-display text-3xl font-extrabold text-ink-900">{band.n}</span>
+          <span className="text-sm font-extrabold text-ink-600">/100</span>
+        </p>
+        <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${band.chip}`}>{meta.labels[band.idx]}</span>
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-600">{meta.title}</span>
+      </div>
+      <div className="relative mt-2.5 h-2.5 rounded-full bg-paper-200 overflow-hidden" aria-hidden="true">
+        <div className="absolute inset-y-0 left-0 flex w-full">
+          <span className="w-[40%] bg-coral-100" />
+          <span className="w-[20%] bg-marigold-100" />
+          <span className="w-[20%] bg-leaf-100" />
+          <span className="w-[20%] bg-leaf-200" />
+        </div>
+        <div className={`absolute inset-y-0 left-0 rounded-full ${band.bar}`} style={{ width: `${band.n}%` }} />
+      </div>
+      {reason && <p className="mt-2 text-xs font-semibold text-ink-800 leading-relaxed">{reason}</p>}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-ink-700 hover:text-ink-900">
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" /> Cara membaca skor
+      </button>
+      {open && (
+        <div className="mt-1.5 space-y-1.5">
+          <p className="text-[11px] font-semibold text-ink-700">{meta.meaning}</p>
+          <ul className="grid gap-1">
+            {meta.labels.map((label, i) => (
+              <li key={label} className={`flex items-center gap-2 text-[11px] font-bold ${i === band.idx ? 'text-ink-900' : 'text-ink-600'}`}>
+                <span className={`w-2.5 h-2.5 rounded-full ${SCORE_BANDS[i].bar}`} aria-hidden="true" />
+                <span className="w-14 tabular-nums">{ranges[i]}</span>
+                <span>{label}</span>
+                {i === band.idx && <span className="text-[10px] font-extrabold text-ink-900">← kamu di sini</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ScoreBadge({ score, label = 'Skor' }) {
   const color = score >= 75 ? 'bg-leaf-400' : score >= 50 ? 'bg-marigold-300' : 'bg-coral-300';
   return (
@@ -61,16 +143,17 @@ export function RealismBadge({ value }) {
 }
 
 /** Collapsible dropdown used to store insights on a card. */
-export function InsightDropdown({ title, subtitle, open, onToggle, children, accent = 'leaf' }) {
+export function InsightDropdown({ id, title, subtitle, open, onToggle, children, accent = 'leaf' }) {
   const accents = {
     leaf: 'border-leaf-500/50 bg-leaf-100/40',
     marigold: 'border-marigold-400/60 bg-marigold-100/40',
     lake: 'border-lake-300/70 bg-lake-100/40'
   };
   return (
-    <div className={`rounded-2xl border-2 ${accents[accent] || accents.leaf}`}>
+    <div id={id} className={`rounded-2xl border-2 ${accents[accent] || accents.leaf}`}>
       <button
         type="button"
+        data-reveal-focus
         onClick={onToggle}
         aria-expanded={open}
         className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left"

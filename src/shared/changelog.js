@@ -1,5 +1,18 @@
 export const CHANGELOG = [
   {
+    id: '2026-12-26',
+    date: '26 Desember 2026',
+    title: 'Habit harian dan hasil AI yang langsung terlihat',
+    items: [
+      'Tab Habit baru: lacak kebiasaan harian dengan mengetuk tanaman. Tiap ketukan menambah hitungan, dan tanamannya mekar saat target hari itu tercapai.',
+      'Jadwal habit bisa setiap hari, hari tertentu tiap minggu, tanggal tertentu tiap bulan, atau tanggal pilihan. Hari yang terlewat tercatat bolong dan jadi bahan insight.',
+      'Task roadmap yang berulang ditandai AI. Nyalakan tombol Habit di task untuk membuat habitnya, atau nyalakan "Buat habit otomatis" saat membuat roadmap.',
+      'Dari vision board kamu bisa membuat roadmap saja, roadmap plus habit, atau habit saja.',
+      'Selesai memproses AI, halaman langsung bergulir ke hasilnya dan muncul notifikasi.',
+      'Skor AI sekarang tampil sebagai angka dari 100, lengkap dengan artinya dan alasan singkatnya.'
+    ]
+  },
+  {
     id: '2026-12-25',
     date: '25 Desember 2026',
     title: 'Vision board lebih bebas',

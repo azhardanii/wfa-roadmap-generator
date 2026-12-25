@@ -40,6 +40,9 @@ import OrbVisual from './OrbVisual';
 import GettingStarted from './GettingStarted';
 import NextStepCard from './NextStepCard';
 import AffiliateInviteCard from './AffiliateInviteCard';
+import { isRoadmapItem } from '../services/itemTypes';
+import { HabitTapButton } from './HabitPlant';
+import { isHabitItem, isDueOn, habitStats } from '../services/habits';
 
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -289,15 +292,17 @@ export default function DashboardView({
   onOpenHistory,
   onOpenFolder,
   onBackupData,
-  onOpenFeedback
+  onOpenFeedback,
+  onTapHabit
 }) {
   const today = todayYMD();
+  const habitsToday = items.filter((i) => isHabitItem(i) && isDueOn(i, today));
   const [backupDone, setBackupDone] = useState(false);
 
   const data = useMemo(() => {
     const { events, roadmaps: datedRoadmaps } = buildCalendarEvents(items, today);
     const colorById = new Map(datedRoadmaps.map((r) => [r.id, r.color]));
-    const roadmaps = items.filter((i) => i.type !== 'vision');
+    const roadmaps = items.filter(isRoadmapItem);
     const visions = items.filter((i) => i.type === 'vision');
 
     const roadmapCards = roadmaps
@@ -377,7 +382,7 @@ export default function DashboardView({
   const onTrack = (data.paceCount['sesuai jadwal'] || 0) + (data.paceCount['lebih cepat'] || 0);
   const weekDelta = data.doneThisWeek - data.doneLastWeek;
   const pendingToday = data.todayEvents.filter((e) => !e.completed).length;
-  const lastRoadmap = activeItem && activeItem.type !== 'vision' ? activeItem : null;
+  const lastRoadmap = isRoadmapItem(activeItem) ? activeItem : null;
 
   const openEvent = (ev) => onOpenCalendar(ev.start);
 
@@ -477,6 +482,31 @@ export default function DashboardView({
           </div>
         </div>
       </section>
+
+      {habitsToday.length > 0 && (
+        <section aria-labelledby="dash-habit-title" className="rounded-[28px] bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="dash-habit-title" className="font-display text-lg font-extrabold text-ink-900 flex-1">
+              Habit hari ini <span className="text-sm text-ink-600 tabular-nums">{habitsToday.filter((h) => habitStats(h, today).todayDone).length}/{habitsToday.length}</span>
+            </h2>
+            <button type="button" onClick={() => onNavigate?.('habit')} className="px-3 py-2 rounded-full text-xs font-extrabold text-ink-800 hover:bg-paper-200">
+              Semua habit
+            </button>
+          </div>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {habitsToday.map((h) => (
+              <li key={h.id} className="rounded-2xl bg-white border-2 border-ink-900/15 p-2.5">
+                <button type="button" onClick={() => onOpenItem(h.id)} className="block w-full truncate text-left text-xs font-extrabold text-ink-900 hover:underline">
+                  {h.title}
+                </button>
+                <div className="mt-1.5">
+                  <HabitTapButton habit={h} today={today} onTap={(d) => onTapHabit?.(h.id, d)} size="sm" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <NextStepCard
         items={items}

@@ -32,7 +32,7 @@ export default function RescheduleOffer({ roadmap, pace, onReschedule, onUpdateR
         updatedAt: new Date().toISOString()
       });
     return (
-      <section className="sm-enter rounded-3xl bg-leaf-100 border-2 border-ink-900 shadow-edge-sm p-4 sm:p-5" aria-labelledby="resched-done-title">
+      <section id="reschedule-result" className="sm-enter rounded-3xl bg-leaf-100 border-2 border-ink-900 shadow-edge-sm p-4 sm:p-5" aria-labelledby="resched-done-title">
         <div className="flex items-start gap-3">
           <span className="shrink-0 w-11 h-11 rounded-2xl bg-white border-2 border-ink-900 flex items-center justify-center text-2xl" aria-hidden="true">
             🗓️

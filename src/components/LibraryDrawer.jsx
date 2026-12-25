@@ -32,6 +32,7 @@ import {
 import { getFolderPath } from '../services/library';
 import MoveToFolderModal from './MoveToFolderModal';
 import FloatingPanel from './FloatingPanel';
+import { notify } from '../services/notify';
 
 const SPRING_DELAY = 700;
 
@@ -220,9 +221,7 @@ export default function LibraryDrawer({
   const [renamingId, setRenamingId] = useState(null);
   const [activeDrag, setActiveDrag] = useState(null);
   const [moveTarget, setMoveTarget] = useState(null);
-  const [toast, setToast] = useState(null);
   const springTimer = useRef(null);
-  const toastTimer = useRef(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -243,10 +242,7 @@ export default function LibraryDrawer({
     if (currentFolderId && !folders.some((f) => f.id === currentFolderId)) setCurrentFolderId(null);
   }, [folders, currentFolderId]);
 
-  useEffect(() => () => {
-    clearTimeout(springTimer.current);
-    clearTimeout(toastTimer.current);
-  }, []);
+  useEffect(() => () => clearTimeout(springTimer.current), []);
 
   const path = useMemo(() => getFolderPath(folders, currentFolderId), [folders, currentFolderId]);
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
@@ -264,9 +260,7 @@ export default function LibraryDrawer({
   const folderName = (id) => (id ? folderById.get(id)?.name || 'folder' : 'Semua');
 
   const showToast = (message, undo) => {
-    clearTimeout(toastTimer.current);
-    setToast({ message, undo });
-    toastTimer.current = setTimeout(() => setToast(null), 5000);
+    notify({ title: message, tone: undo ? 'success' : 'error', duration: 6000, action: undo ? { label: 'Urungkan', run: undo } : undefined });
   };
 
   const performMove = async (kind, id, destId) => {
@@ -538,24 +532,6 @@ export default function LibraryDrawer({
             </DragOverlay>
           </DndContext>
 
-          {toast && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-ink-900 text-white px-4 py-2.5 flex items-center gap-3 shadow-pop sm-enter z-30">
-              <span className="text-xs font-semibold flex-1">{toast.message}</span>
-              {toast.undo && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const undo = toast.undo;
-                    setToast(null);
-                    await undo();
-                  }}
-                  className="text-xs font-extrabold text-marigold-300 hover:text-marigold-200"
-                >
-                  Urungkan
-                </button>
-              )}
-            </div>
-          )}
         </div>
       </div>
 

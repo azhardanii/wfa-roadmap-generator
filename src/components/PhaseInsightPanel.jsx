@@ -221,6 +221,7 @@ export default function PhaseInsightPanel({ step, isAllCompleted, onRequestInsig
 
       {latest && (
         <InsightDropdown
+          id={`insight-${latest.id}`}
           open={open}
           onToggle={toggleOpen}
           title={`${moodById(latest.mood)?.emoji || '✨'} Insight Fase Ini`}

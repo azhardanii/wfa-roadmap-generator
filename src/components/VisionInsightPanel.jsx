@@ -1,16 +1,14 @@
 import React, { useState } from 'react';
 import { Eye, GitCompare, ListChecks, Rocket, TrendingUp, AlertTriangle, Repeat, Trophy, XCircle, Wand2 } from 'lucide-react';
-import { InsightSection, InsightList, ScoreBadge, RealismBadge, InsightDropdown, formatInsightDate } from './InsightBlocks';
+import { InsightSection, InsightList, ScoreMeter, scoreLabel, RealismBadge, InsightDropdown, formatInsightDate } from './InsightBlocks';
 import { AREA_LABELS } from '../services/visionImageGen';
 
 export function VisionInsightResult({ insight, onApplySmarter }) {
   const r = insight.result || {};
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-3">
-        <ScoreBadge score={r.overallScore || 0} label="Realistis" />
-        <p className="text-xs sm:text-[13px] font-semibold text-ink-800 leading-relaxed">{r.verdict}</p>
-      </div>
+      <ScoreMeter score={r.overallScore || 0} kind="realism" reason={r.scoreReason} />
+      {r.verdict && <p className="text-xs sm:text-[13px] font-semibold text-ink-800 leading-relaxed">{r.verdict}</p>}
 
       {r.photoReadings?.some((p) => p.extractedText) && (
         <InsightSection icon={Eye} title="Yang AI baca dari fotomu" tone="lake">
@@ -92,10 +90,11 @@ export default function VisionInsightPanel({ insights = [], onApplySmarter }) {
       {[...insights].reverse().map((ins) => (
         <InsightDropdown
           key={ins.id}
+          id={`insight-${ins.id}`}
           accent="marigold"
           open={openId === ins.id}
           onToggle={() => setOpenId((cur) => (cur === ins.id ? null : ins.id))}
-          title={`✨ Cek Realistis${ins.result?.focusAreaKey ? ` · ${AREA_LABELS[ins.result.focusAreaKey] || ''}` : ''} · skor ${ins.result?.overallScore ?? '-'}`}
+          title={`✨ Cek Realistis${ins.result?.focusAreaKey ? ` · ${AREA_LABELS[ins.result.focusAreaKey] || ''}` : ''} · ${ins.result?.overallScore != null ? `${ins.result.overallScore}/100 · ${scoreLabel(ins.result.overallScore, 'realism')}` : 'skor -'}`}
           subtitle={formatInsightDate(ins.createdAt)}
         >
           <VisionInsightResult insight={ins} onApplySmarter={onApplySmarter} />

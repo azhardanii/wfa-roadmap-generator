@@ -21,7 +21,9 @@ export const ACTION_COSTS = {
   reschedule: 3,
   vision_insight: 2,
   phase_insight: 1,
-  refine_step: 1
+  refine_step: 1,
+  habit_from_task: 1,
+  habits_from_goal: 3
 };
 
 export const CREDIT_PRICING = {

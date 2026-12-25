@@ -4,6 +4,7 @@ import { normalizeItem, SCHEMA_VERSION } from './schema';
 import { reportProblem } from './monitoring';
 import { computePace } from './timeframe';
 import { downloadImage } from './cloudSync';
+import { habitStats, formatSchedule } from './habits';
 
 const MIGRATION_FLAG = 'jalur_migrated_v2';
 const ACTIVE_ID_KEY = 'jalur_active_id';
@@ -147,12 +148,18 @@ export async function duplicateItem(id) {
   const stamp = Date.now();
   const copy = {
     ...JSON.parse(JSON.stringify(src)),
-    id: `${src.type === 'vision' ? 'vision' : 'roadmap'}-${stamp}`,
+    id: `${src.type === 'vision' || src.type === 'habit' ? src.type : 'roadmap'}-${stamp}`,
     title: `${src.title} (Salinan)`,
     createdAt: now,
     updatedAt: now
   };
-  if (copy.type !== 'vision' && Array.isArray(copy.steps)) {
+  if (copy.type === 'habit') {
+    copy.log = {};
+    copy.pauses = [];
+    copy.pausedFrom = null;
+    copy.source = null;
+  }
+  if (copy.type !== 'vision' && copy.type !== 'habit' && Array.isArray(copy.steps)) {
     copy.steps = copy.steps.map((s, idx) => ({
       ...s,
       id: `step-${stamp}-${idx}`,
@@ -173,6 +180,21 @@ export function moveItem(item, folderId) {
 
 /** Summary used by the library list. */
 export function summarizeItem(item) {
+  if (item.type === 'habit') {
+    const s = habitStats(item);
+    return {
+      id: item.id,
+      type: 'habit',
+      title: item.title || 'Habit',
+      summary: formatSchedule(item),
+      completed: s.done,
+      total: s.totalDays,
+      folderId: item.folderId || null,
+      updatedAt: item.updatedAt,
+      isLegacyStub: false,
+      source: item.source || null
+    };
+  }
   if (item.type === 'vision') {
     const goals = (item.areas || []).flatMap((a) => a.goals || []).filter((g) => g.period !== 'lalu');
     const done = goals.filter((g) => g.status === 'tercapai').length;

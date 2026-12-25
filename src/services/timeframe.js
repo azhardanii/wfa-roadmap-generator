@@ -431,7 +431,7 @@ export function buildCalendarEvents(items, today = todayYMD()) {
   const roadmaps = [];
   let datedIndex = 0;
   (items || [])
-    .filter((i) => i.type !== 'vision' && !i.isLegacyStub)
+    .filter((i) => i.type !== 'vision' && i.type !== 'habit' && !i.isLegacyStub)
     // Stable color per roadmap: assigned by creation order, so new roadmaps never repaint old ones.
     .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
     .forEach((raw) => {

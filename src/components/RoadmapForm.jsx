@@ -3,6 +3,7 @@ import OrbVisual from './OrbVisual';
 import TimeframePicker from './TimeframePicker';
 import EnergyCost from './EnergyCost';
 import { presetFromLegacyLabel, resolveTimeframe } from '../services/timeframe';
+import AutoHabitToggle from './AutoHabitToggle';
 import {
   Sparkles,
   Layers,
@@ -310,6 +311,7 @@ export default function RoadmapForm({
   const [goal, setGoal] = useState(prefill?.goal || '');
   const [finishLine, setFinishLine] = useState(prefill?.finishLine || '');
   const [detailLevel, setDetailLevel] = useState('standar');
+  const [autoHabits, setAutoHabits] = useState(false);
   const [timeframe, setTimeframe] = useState(() => resolveTimeframe('3m'));
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [validationError, setValidationError] = useState('');
@@ -383,7 +385,8 @@ export default function RoadmapForm({
       goal: goal.trim(),
       finishLine: finishLine.trim(),
       detailLevel,
-      timeframe
+      timeframe,
+      autoHabits
     });
   };
 
@@ -535,6 +538,8 @@ export default function RoadmapForm({
               <p className="leading-relaxed font-medium">{validationError || error}</p>
             </div>
           )}
+
+          <AutoHabitToggle checked={autoHabits} onChange={setAutoHabits} id="form-auto-habit" />
 
           {/* Submit */}
           <button

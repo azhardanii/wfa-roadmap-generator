@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Target, Scale, ListChecks, AlertTriangle, ArrowRight, CalendarClock, ExternalLink, MapPinned } from 'lucide-react';
-import { InsightSection, InsightList, ScoreBadge, InsightDropdown, formatInsightDate } from './InsightBlocks';
+import { InsightSection, InsightList, ScoreMeter, scoreLabel, InsightDropdown, formatInsightDate } from './InsightBlocks';
 import { PACE_META } from '../services/timeframe';
 
 export function PaceBadge({ status }) {
@@ -12,10 +12,8 @@ export function VisionRoadmapsInsightResult({ insight, existingIds, onOpenRoadma
   const r = insight.result || {};
   return (
     <div className="space-y-2.5">
-      <div className="flex items-start gap-3">
-        <ScoreBadge score={r.overallScore ?? 0} />
-        <p className="text-sm font-extrabold text-ink-900 leading-snug pt-1">{r.headline}</p>
-      </div>
+      {r.headline && <p className="text-sm font-extrabold text-ink-900 leading-snug">{r.headline}</p>}
+      <ScoreMeter score={r.overallScore ?? 0} kind="roadmaps" reason={r.scoreReason} />
 
       {r.perRoadmap?.length > 0 && (
         <InsightSection icon={MapPinned} title="Evaluasi tiap roadmap">
@@ -96,10 +94,11 @@ export default function VisionRoadmapsInsightPanel({ insights = [], existingIds,
       {[...insights].reverse().map((ins) => (
         <InsightDropdown
           key={ins.id}
+          id={`insight-${ins.id}`}
           accent="lake"
           open={openId === ins.id}
           onToggle={() => setOpenId((cur) => (cur === ins.id ? null : ins.id))}
-          title={`🧭 Evaluasi Roadmap · ${ins.result?.perRoadmap?.length || 0} roadmap · skor ${ins.result?.overallScore ?? '-'}`}
+          title={`🧭 Evaluasi Roadmap · ${ins.result?.perRoadmap?.length || 0} roadmap · ${ins.result?.overallScore != null ? `${ins.result.overallScore}/100 · ${scoreLabel(ins.result.overallScore, 'roadmaps')}` : 'skor -'}`}
           subtitle={formatInsightDate(ins.createdAt)}
         >
           <VisionRoadmapsInsightResult insight={ins} existingIds={existingIds} onOpenRoadmap={onOpenRoadmap} />

@@ -9,6 +9,8 @@ import { addDays, todayYMD } from '../services/timeframe';
 const ACTION_LABELS = {
   roadmap: 'Buat roadmap',
   refine_step: 'Perbaiki langkah',
+  habit_from_task: 'Habit dari task',
+  habits_from_goal: 'Habit dari vision',
   phase_insight: 'Insight fase',
   vision_insight: 'Insight vision',
   global_insight: 'Insight global',

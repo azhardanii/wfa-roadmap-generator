@@ -680,7 +680,7 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
               )}
               {insightError && <p className="text-[11px] font-bold text-coral-600">{insightError}</p>}
               {rec && (
-                <div className="rounded-2xl bg-paper-50 border-2 border-marigold-400/60 p-3 sm-enter">
+                <div id={`insight-${rec.id}`} className="rounded-2xl bg-paper-50 border-2 border-marigold-400/60 p-3 sm-enter">
                   <VisionInsightResult
                     insight={rec}
                     onApplySmarter={(oldText, newText) => onChange(replaceGoalText(board, oldText, newText))}

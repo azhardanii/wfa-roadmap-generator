@@ -18,6 +18,8 @@ import {
   ExternalLink,
   Share2,
   ChevronDown,
+  ArrowDown,
+  Sprout,
   Crop
 } from 'lucide-react';
 import { PALETTES, areaInfo, boardAreaInfo, buildVisionPrompt, readableAccent, textOn } from '../services/visionImageGen';
@@ -26,6 +28,7 @@ import { downloadCanvasAsPng } from '../services/exportImage';
 import VisionPhoto from './VisionPhoto';
 import FloatingPanel from './FloatingPanel';
 import PhotoCropDialog from './PhotoCropDialog';
+import { reveal } from '../services/reveal';
 import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { EditHeader, AreaEditCard, ColumnDropEnd, AddAreaCard, PastCard, PhotosCard, StyleCard } from './VisionBoardEdit';
 import { arrangeAreas, moveArea, neighborMove } from '../services/visionLayout';
@@ -93,7 +96,7 @@ function RoadmapButton({ summary, job, jobPos, onMake, onOpen }) {
   );
 }
 
-function StickyGoal({ goal, idx, palette, onRemove, onMakeRoadmap, onOpenRoadmap, roadmapSummary, job, jobPos }) {
+function StickyGoal({ goal, idx, palette, onRemove, onMakeRoadmap, onOpenRoadmap, roadmapSummary, job, jobPos, habitCount = 0, onOpenHabit }) {
   const done = goal.status === 'tercapai';
   const rmPct = roadmapSummary?.total ? Math.round((roadmapSummary.completed / roadmapSummary.total) * 100) : 0;
   return (
@@ -111,6 +114,11 @@ function StickyGoal({ goal, idx, palette, onRemove, onMakeRoadmap, onOpenRoadmap
           </span>
         )}
         <span className="ml-auto" />
+        {habitCount > 0 && (
+          <button type="button" onClick={onOpenHabit} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-leaf-600 bg-leaf-100 text-[10px] font-extrabold text-leaf-700 hover:bg-white" title="Buka habit dari impian ini">
+            <Sprout className="w-3 h-3" aria-hidden="true" /> {habitCount} habit
+          </button>
+        )}
         <RoadmapButton summary={roadmapSummary} job={job} jobPos={jobPos} onMake={onMakeRoadmap} onOpen={onOpenRoadmap} />
       </div>
       {!roadmapSummary && !job && !done && (
@@ -231,6 +239,7 @@ export default function VisionBoardView({
     .filter((a) => a.future.length > 0 || (a.goals || []).length === 0);
   const columnCount = useColumnCount();
   const [editing, setEditing] = useState(false);
+  const latestInsight = (board.insights || [])[(board.insights || []).length - 1] || null;
   const [dragKey, setDragKey] = useState(null);
   useEffect(() => {
     setEditing(false);
@@ -373,6 +382,15 @@ export default function VisionBoardView({
             {loading ? 'AI sedang menilai...' : pastGoals.length || (board.photos || []).some((p) => p.role === 'lalu') ? 'Cek Realistis & Bandingkan' : 'Cek Realistis'}
             <EnergyCost action="vision_insight" />
           </button>
+          {latestInsight && !loading && (
+            <button
+              type="button"
+              onClick={() => reveal(`insight-${latestInsight.id}`)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-extrabold text-ink-800 hover:bg-paper-200"
+            >
+              <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" /> Insight terbaru · {latestInsight.result?.overallScore ?? '-'}/100
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 ml-auto">
@@ -562,6 +580,11 @@ export default function VisionBoardView({
                       roadmapSummary={hasLiveRoadmap(g, existingIds) ? summaryById.get(g.roadmapId) : null}
                       job={jobByGoal.get(g.id) || null}
                       jobPos={jobByGoal.get(g.id) ? queuePosition(queueJobs, jobByGoal.get(g.id).id) : 0}
+                      habitCount={(g.habitIds || []).filter((id) => existingIds.has(id)).length}
+                      onOpenHabit={() => {
+                        const first = (g.habitIds || []).find((id) => existingIds.has(id));
+                        if (first) onOpenRoadmap(first);
+                      }}
                     />
                   ))}
                 </div>

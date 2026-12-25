@@ -1,4 +1,5 @@
 import { addDays, buildCalendarEvents, eventsOnDay, todayYMD } from './timeframe';
+import { buildHabitEvents } from './habits';
 
 const DB = 'ara_sw';
 const STORE = 'kv';
@@ -25,12 +26,15 @@ export async function putKv(key, value) {
 
 export function summarizeDays(items, today = todayYMD(), span = 8) {
   const { events } = buildCalendarEvents(items, today);
+  const habitEvents = buildHabitEvents(items, today, addDays(today, span - 1), today);
   const overdue = events.filter((e) => e.overdue && !e.completed).length;
   const days = {};
   for (let i = 0; i < span; i += 1) {
     const ymd = addDays(today, i);
     const open = eventsOnDay(events, ymd).filter((e) => !e.completed);
-    days[ymd] = { count: open.length, first: open[0]?.text?.slice(0, 120) || '', overdue: i === 0 ? overdue : 0 };
+    const habits = habitEvents.filter((e) => e.ymd === ymd && e.state !== 'done');
+    const first = open[0]?.text || (habits[0] ? `Habit: ${habits[0].title}` : '');
+    days[ymd] = { count: open.length + habits.length, first: first.slice(0, 120), overdue: i === 0 ? overdue : 0 };
   }
   return { generatedAt: new Date().toISOString(), days };
 }

@@ -9,7 +9,9 @@ export default function DeleteConfirmModal({
   confirmText = 'Hapus',
   cancelText = 'Batal',
   onConfirm,
-  onClose
+  onClose,
+  secondaryText,
+  onSecondary
 }) {
   if (!isOpen) return null;
 
@@ -42,11 +44,23 @@ export default function DeleteConfirmModal({
                 onConfirm();
                 onClose();
               }}
-              className="sm-press sm-live-fade py-2.5 px-4 rounded-full bg-coral-500 hover:bg-coral-400 text-white text-xs font-extrabold"
+              className="sm-press sm-live-fade py-2.5 px-4 rounded-full bg-coral-600 hover:bg-coral-500 text-white text-xs font-extrabold"
             >
               {confirmText}
             </button>
           </div>
+          {secondaryText && onSecondary && (
+            <button
+              type="button"
+              onClick={() => {
+                onSecondary();
+                onClose();
+              }}
+              className="mt-2.5 w-full py-2.5 px-4 rounded-full text-xs font-extrabold text-ink-800 hover:bg-paper-200"
+            >
+              {secondaryText}
+            </button>
+          )}
         </div>
       </div>
     </div>,

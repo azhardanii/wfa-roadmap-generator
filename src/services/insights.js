@@ -48,7 +48,7 @@ const asText = (v) => (typeof v === 'string' ? v.trim() : v == null ? '' : Strin
 
 // ---------------- Phase insight ----------------
 
-export async function getPhaseInsight({ roadmap, stepId, mood, note }) {
+export async function getPhaseInsight({ roadmap, stepId, mood, note, habitTracker = [] }) {
   const steps = roadmap.steps || [];
   const idx = steps.findIndex((s) => s.id === stepId);
   if (idx < 0) throw new Error('Fase tidak ditemukan.');
@@ -60,7 +60,7 @@ export async function getPhaseInsight({ roadmap, stepId, mood, note }) {
 
   const { result, modelUsed } = await callAI({
     action: 'phase_insight',
-    input: { roadmap: slimRoadmap(roadmap), stepId, mood, note, finishedOn, today: todayYMD() }
+    input: { roadmap: slimRoadmap(roadmap), stepId, mood, note, finishedOn, habitTracker, today: todayYMD() }
   });
   return {
     result: {
@@ -109,6 +109,7 @@ export async function getVisionInsight({ board, areaLabels = {}, images = [], fo
   return {
     result: {
       overallScore: Math.max(0, Math.min(100, Number(result.overallScore) || 0)),
+      scoreReason: asText(result.scoreReason),
       verdict: asText(result.verdict),
       photoReadings: asArray(result.photoReadings).map((p) => ({
         photoId: asText(p.photoId),
@@ -139,15 +140,16 @@ export async function getVisionInsight({ board, areaLabels = {}, images = [], fo
 
 // ---------------- Global insight ----------------
 
-export async function getGlobalInsight({ rangeLabel, aggregate, habits = null, recentLog = [], roadmapDetails = [] }) {
+export async function getGlobalInsight({ rangeLabel, aggregate, habits = null, recentLog = [], roadmapDetails = [], habitTracker = [] }) {
   const { result, modelUsed } = await callAI({
     action: 'global_insight',
-    input: { rangeLabel, aggregate, habits, recentLog: recentLog.slice(0, 40), roadmapDetails, today: todayYMD() }
+    input: { rangeLabel, aggregate, habits, recentLog: recentLog.slice(0, 40), roadmapDetails, habitTracker, today: todayYMD() }
   });
   return {
     result: {
       headline: asText(result.headline),
       score: Math.max(0, Math.min(100, Number(result.score) || 0)),
+      scoreReason: asText(result.scoreReason),
       highlights: asArray(result.highlights).map(asText),
       patterns: asArray(result.patterns).map(asText),
       moodStory: asText(result.moodStory),
@@ -223,6 +225,7 @@ export async function getVisionRoadmapsInsight({ board, roadmaps, goalsWithoutRo
     result: {
       headline: asText(result.headline),
       overallScore: Math.max(0, Math.min(100, Number(result.overallScore) || 0)),
+      scoreReason: asText(result.scoreReason),
       perRoadmap: asArray(result.perRoadmap)
         .map((r) => {
           const src = known.get(asText(r.roadmapId)) || roadmaps.find((x) => x.title === asText(r.title));

@@ -1,0 +1,122 @@
+import { test, expect, openApp } from './fixtures';
+
+test.setTimeout(150000);
+
+const habitRoadmap = {
+  title: 'Roadmap Kreator',
+  summary: 'Bangun kebiasaan upload konten.',
+  finishLine: 'Punya 100 konten',
+  steps: [
+    {
+      title: 'Bangun ritme',
+      description: 'Upload rutin.',
+      durationDays: 15,
+      tasks: [
+        { text: 'Upload 5 konten tiap hari', habit: true },
+        { text: 'Buat akun kreator', habit: false }
+      ]
+    },
+    { title: 'Evaluasi', description: 'Lihat data.', durationDays: 15, tasks: [{ text: 'Baca analitik', habit: false }] }
+  ]
+};
+
+const habitReply = { title: 'Upload konten', why: 'Supaya audiens tumbuh.', tip: 'Siapkan stok konten di akhir pekan.', schedule: { kind: 'daily' }, target: 5, unit: 'konten' };
+
+async function makeRoadmap(page, { auto = false } = {}) {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Roadmap baru' }).first().click();
+  await page.locator('#goal-input').fill('Jadi kreator');
+  await page.locator('#finish-input').fill('Punya 100 konten');
+  if (auto) await page.getByRole('switch', { name: /Buat habit otomatis/ }).click();
+  await page.getByRole('button', { name: /Buat Rencana/ }).click();
+  await expect(page.getByRole('heading', { name: 'Roadmap Kreator' }).first()).toBeVisible({ timeout: 30000 });
+}
+
+test('task habit: buat habit, ketuk sampai mekar, muncul di tab Habit dan kalender', async ({ page, api }) => {
+  api.aiReplies.roadmap = habitRoadmap;
+  api.aiReplies.habit_from_task = habitReply;
+  await makeRoadmap(page);
+  const toggle = page.getByRole('switch', { name: /Habit · disarankan AI/ });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: /Buat habit/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Buka habit Upload konten' }).first()).toBeVisible({ timeout: 30000 });
+  expect(api.calls.filter((c) => c.path === '/api/ai/habit_from_task')).toHaveLength(1);
+  const tap = page.getByRole('button', { name: /Catat 1 konten untuk Upload konten/ }).first();
+  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: /Upload konten.*dari 5/ }).first().click();
+  await expect(page.getByText('Tanaman mekar!')).toBeVisible();
+  await expect(page.getByText('5/5').first()).toBeVisible();
+  await expect(tap).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Habit', exact: true })).toBeVisible();
+  await expect(page.getByText(/hari ini 1\/1 tuntas/)).toBeVisible();
+  await page.getByRole('button', { name: 'Kalender', exact: true }).first().click();
+  await expect(page.getByLabel('1 dari 1 habit tuntas').first()).toBeVisible();
+});
+
+test('habit otomatis dari form roadmap memanggil AI per task habit', async ({ page, api }) => {
+  api.aiReplies.roadmap = habitRoadmap;
+  api.aiReplies.habit_from_task = habitReply;
+  await makeRoadmap(page, { auto: true });
+  await expect(page.getByRole('button', { name: 'Buka habit Upload konten' }).first()).toBeVisible({ timeout: 30000 });
+  expect(api.calls.filter((c) => c.path === '/api/ai/habit_from_task')).toHaveLength(1);
+  await expect(page.getByRole('switch', { name: /^Habit$/ }).first()).toHaveAttribute('aria-checked', 'true');
+});
+
+test('habit manual bisa dibuat dan diedit jadwalnya', async ({ page, api: _api }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Habit baru' }).first().click();
+  await page.getByLabel('Nama habit').fill('Baca buku');
+  await page.getByRole('button', { name: 'Hari tertentu tiap minggu' }).click();
+  await page.getByRole('button', { name: 'Sen', exact: true }).click();
+  await page.getByRole('button', { name: 'Kam', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat habit' }).click();
+  await expect(page.getByRole('heading', { name: 'Baca buku' })).toBeVisible();
+  await expect(page.getByText(/Sen, Kam/).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Kebun/ })).toBeVisible();
+});
+
+test('cek realistis vision: hasil di-scroll, ada notifikasi, skor x/100 dengan label', async ({ page, api }) => {
+  api.aiReplies.vision_insight = { overallScore: 62, scoreReason: 'Goal karier jelas, tapi targetnya belum terukur.', verdict: 'Cukup realistis.', perGoal: [] };
+  await openApp(page);
+  await page.getByRole('button', { name: 'Vision board' }).first().click();
+  await expect(page.getByText('Mulai dari area hidupmu')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: /Karier/ }).first().click();
+  await page.getByRole('button', { name: /Lanjut/ }).click();
+  const goalInput = page.getByPlaceholder(/Contoh:/).first();
+  await goalInput.fill('Naik jabatan jadi team lead');
+  await goalInput.press('Enter');
+  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: /Lanjut/ }).click();
+  await page.getByRole('button', { name: /Buka Papanku/ }).click();
+  await page.getByRole('button', { name: /^Cek Realistis/ }).first().click();
+  await expect(page.getByText('Cek Realistis selesai')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('62/100 · Cukup realistis').first()).toBeVisible();
+  await expect(page.locator('[id^="insight-vins"]').first()).toBeInViewport();
+  await expect(page.getByText('Goal karier jelas, tapi targetnya belum terukur.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cara membaca skor' }).click();
+  await expect(page.getByText('← kamu di sini')).toBeVisible();
+});
+
+test('vision: habit saja membuat habit dan menautkannya ke impian', async ({ page, api }) => {
+  api.aiReplies.habits_from_goal = { habits: [habitReply, { ...habitReply, title: 'Riset ide', target: 1, unit: 'ide' }] };
+  await openApp(page);
+  await page.getByRole('button', { name: 'Vision board' }).first().click();
+  await expect(page.getByText('Mulai dari area hidupmu')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: /Karier/ }).first().click();
+  await page.getByRole('button', { name: /Lanjut/ }).click();
+  const goalInput = page.getByPlaceholder(/Contoh:/).first();
+  await goalInput.fill('Konsisten upload konten');
+  await goalInput.press('Enter');
+  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: /Lanjut/ }).click();
+  await page.getByRole('button', { name: /Buka Papanku/ }).click();
+  await page.getByRole('button', { name: /Generate Roadmap/ }).click();
+  await page.getByRole('button', { name: /Mulai isi form/ }).click();
+  await page.getByRole('button', { name: 'Habit saja' }).click();
+  await page.getByRole('button', { name: /Buat habit/ }).click();
+  await expect(page.getByText(/2 habit: Upload konten, Riset ide/)).toBeVisible({ timeout: 20000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
+  await expect(page.getByText('dari vision').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Riset ide' }).first()).toBeVisible();
+});

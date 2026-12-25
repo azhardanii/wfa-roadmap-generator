@@ -1,6 +1,15 @@
 // Single entry for every AI call: attaches the login token and the action name
 // (the server charges credits per action) and reports quota changes to the app.
 import { getAccessToken } from './supabase';
+import { resultFailed } from './reveal';
+
+let lastFailure = { message: '', at: 0 };
+function failed(message, Kind = Error) {
+  const now = Date.now();
+  if (message !== lastFailure.message || now - lastFailure.at > 15000) resultFailed(message);
+  lastFailure = { message, at: now };
+  return new Kind(message);
+}
 
 export const ACCOUNT_EVENT = 'ara:account';
 export const QUOTA_EVENT = 'ara:quota';
@@ -15,7 +24,9 @@ export class QuotaError extends Error {
 
 export async function callAIProxy({ action, input, images }) {
   const token = await getAccessToken();
-  const response = await fetch(`/api/ai/${encodeURIComponent(action)}`, {
+  let response;
+  try {
+    response = await fetch(`/api/ai/${encodeURIComponent(action)}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -27,6 +38,9 @@ export async function callAIProxy({ action, input, images }) {
       ...(images && images.length ? { images } : {})
     })
   });
+  } catch {
+    throw failed('Koneksi ke layanan AI terputus. Energy tidak terpotong, coba lagi saat internet stabil.', TypeError);
+  }
 
   const data = await response.json().catch(() => ({}));
 
@@ -36,13 +50,13 @@ export async function callAIProxy({ action, input, images }) {
     throw new QuotaError(data?.error || 'Energy habis.', data);
   }
   if (response.status === 401) {
-    throw new Error(data?.error || 'Sesi login berakhir. Muat ulang halaman lalu masuk lagi.');
+    throw failed(data?.error || 'Sesi login berakhir. Muat ulang halaman lalu masuk lagi.');
   }
   if (!response.ok) {
-    throw new Error(data?.error || `HTTP ${response.status}: Gagal menghubungi layanan AI.`);
+    throw failed(data?.error || `HTTP ${response.status}: Gagal menghubungi layanan AI.`);
   }
   if (!data?.text) {
-    throw new Error('Respons AI kosong. Silakan coba kembali.');
+    throw failed('Respons AI kosong. Silakan coba kembali.');
   }
 
   if (data.credits) window.dispatchEvent(new CustomEvent(ACCOUNT_EVENT, { detail: { credits: data.credits } }));

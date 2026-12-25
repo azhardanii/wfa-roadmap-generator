@@ -1,6 +1,8 @@
 import { isValidTimeframe } from './timeframe';
+import { normalizeHabit } from './habits';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
+export const ITEM_TYPES = ['roadmap', 'vision', 'habit'];
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const str = (v, fallback = '') => (typeof v === 'string' ? v : v == null ? fallback : String(v));
@@ -43,9 +45,12 @@ function fixVision(item) {
   };
 }
 
+const fixByType = (item) => (item.type === 'vision' ? fixVision(item) : item.type === 'habit' ? normalizeHabit(item) : fixRoadmap(item));
+
 const MIGRATIONS = {
-  0: (item) => ({ ...item, type: item.type === 'vision' ? 'vision' : 'roadmap' }),
-  1: (item) => (item.type === 'vision' ? fixVision(item) : fixRoadmap(item))
+  0: (item) => ({ ...item, type: ITEM_TYPES.includes(item.type) ? item.type : 'roadmap' }),
+  1: fixByType,
+  2: (item) => (item.type === 'habit' ? normalizeHabit(item) : item)
 };
 
 export function migrateItem(item) {
@@ -65,7 +70,12 @@ export function validateItem(item) {
   const errors = [];
   if (!isObj(item)) return ['bukan objek'];
   if (typeof item.id !== 'string' || !item.id) errors.push('id kosong');
-  if (item.type !== 'roadmap' && item.type !== 'vision') errors.push(`tipe tidak dikenal: ${str(item.type) || '(kosong)'}`);
+  if (!ITEM_TYPES.includes(item.type)) errors.push(`tipe tidak dikenal: ${str(item.type) || '(kosong)'}`);
+  if (item.type === 'habit') {
+    if (!isObj(item.schedule)) errors.push('jadwal habit rusak');
+    if (item.log != null && !isObj(item.log)) errors.push('catatan habit rusak');
+    if (typeof item.start !== 'string' || typeof item.end !== 'string') errors.push('periode habit kosong');
+  }
   if (item.type === 'roadmap') {
     if (!Array.isArray(item.steps)) errors.push('steps bukan array');
     else

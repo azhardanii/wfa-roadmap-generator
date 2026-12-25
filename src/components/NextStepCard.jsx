@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Loader2, ArrowRight } from 'lucide-react';
 import { eventsOnDay } from '../services/timeframe';
+import { isRoadmapItem } from '../services/itemTypes';
 
 const NEAR = 3;
 const isStepDone = (s) => (s.tasks || []).length > 0 && s.tasks.every((t) => t.completed);
@@ -44,7 +45,7 @@ function pickNearFinish(roadmaps) {
 
 export default function NextStepCard({ items, events, today, preferRoadmapId, onToggleTask, onOpenItem }) {
   const [busy, setBusy] = useState(false);
-  const roadmaps = useMemo(() => items.filter((i) => i.type !== 'vision' && !i.isLegacyStub), [items]);
+  const roadmaps = useMemo(() => items.filter((i) => isRoadmapItem(i) && !i.isLegacyStub), [items]);
   const next = useMemo(() => pickNext(roadmaps, events, today, preferRoadmapId), [roadmaps, events, today, preferRoadmapId]);
   const near = useMemo(() => pickNearFinish(roadmaps), [roadmaps]);
 

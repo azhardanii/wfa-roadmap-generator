@@ -1,12 +1,13 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import AccountMenu from './AccountMenu';
-import { Bookmark, Plus, Map, Sparkles, BarChart3, LayoutDashboard, CalendarDays } from 'lucide-react';
+import { Bookmark, Plus, Map, Sparkles, BarChart3, LayoutDashboard, CalendarDays, Sprout } from 'lucide-react';
 import FloatingPanel from './FloatingPanel';
 
 export const NAV_TABS = [
   { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard, match: ['dashboard'] },
   { id: 'roadmap', label: 'Roadmap', icon: Map, match: ['roadmap', 'form', 'roadmap-list'] },
   { id: 'vision', label: 'Vision', icon: Sparkles, match: ['vision', 'vision-wizard', 'vision-list'] },
+  { id: 'habit', label: 'Habit', icon: Sprout, match: ['habit', 'habit-list', 'habit-new'] },
   { id: 'calendar', label: 'Kalender', icon: CalendarDays, match: ['calendar'] },
   { id: 'insights', label: 'Insight', icon: BarChart3, match: ['insights', 'activity'] }
 ];
@@ -91,7 +92,7 @@ function MobileTabBar({ active, onNavigate }) {
       className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-50/95 backdrop-blur-md border-t-2 border-ink-900/15 px-1.5 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
       aria-label="Navigasi utama"
     >
-      <div className="grid grid-cols-5 gap-0.5">
+      <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${NAV_TABS.length}, minmax(0, 1fr))` }}>
         {NAV_TABS.map((t) => {
           const isActive = t.id === active;
           return (
@@ -103,7 +104,7 @@ function MobileTabBar({ active, onNavigate }) {
               className="flex flex-col items-center gap-0.5 py-1 rounded-xl"
             >
               <span
-                className={`w-11 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                className={`w-10 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
                   isActive ? 'bg-ink-900 text-marigold-300 shadow-edge-sm -translate-y-0.5' : 'text-ink-500'
                 }`}
               >
@@ -118,7 +119,7 @@ function MobileTabBar({ active, onNavigate }) {
   );
 }
 
-export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewVision, viewMode = 'dashboard', historyCount = 0 }) {
+export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewVision, onNewHabit, viewMode = 'dashboard', historyCount = 0 }) {
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const newMenuRef = useRef(null);
   const active = activeTabId(viewMode);
@@ -147,7 +148,8 @@ export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewV
               <FloatingPanel anchorRef={newMenuRef} open={newMenuOpen} onClose={() => setNewMenuOpen(false)} className="w-60 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop p-1.5" role="menu">
                   {[
                     { label: 'Roadmap baru', hint: 'Langkah demi langkah ke 1 tujuan', icon: Map, tone: 'bg-leaf-100 text-leaf-700', onClick: onNewRoadmap },
-                    { label: 'Vision board baru', hint: 'Semua impian & resolusi tahunmu', icon: Sparkles, tone: 'bg-coral-100 text-coral-600', onClick: onNewVision }
+                    { label: 'Vision board baru', hint: 'Semua impian & resolusi tahunmu', icon: Sparkles, tone: 'bg-coral-100 text-coral-600', onClick: onNewVision },
+                    { label: 'Habit baru', hint: 'Kebiasaan harian yang dilacak', icon: Sprout, tone: 'bg-marigold-100 text-ink-800', onClick: onNewHabit }
                   ].map((it) => (
                     <button
                       key={it.label}

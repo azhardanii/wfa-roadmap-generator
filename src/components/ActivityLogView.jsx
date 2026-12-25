@@ -13,8 +13,7 @@ import {
   Clock,
   CalendarDays,
   Flame,
-  BarChart3
-} from 'lucide-react';
+  BarChart3, Sprout } from 'lucide-react';
 import { getAllActivity, describeActivity, activityCategory, ACTIVITY_CATEGORIES, computeHabitStats } from '../services/activity';
 import { addDays, formatDate, parseYMD, todayYMD, toYMD } from '../services/timeframe';
 
@@ -22,6 +21,7 @@ const CAT_STYLE = {
   roadmap: { icon: MapIcon, chip: 'bg-leaf-100 border-leaf-400' },
   task: { icon: CheckSquare, chip: 'bg-lake-100 border-lake-300' },
   vision: { icon: Sparkles, chip: 'bg-coral-100 border-coral-300' },
+  habit: { icon: Sprout, chip: 'bg-leaf-100 border-leaf-500' },
   ai: { icon: Bot, chip: 'bg-marigold-100 border-marigold-400' },
   library: { icon: FolderOpen, chip: 'bg-paper-200 border-ink-900/20' },
   app: { icon: Circle, chip: 'bg-white border-ink-900/15' }

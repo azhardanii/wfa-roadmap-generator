@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Check, AlertTriangle, ExternalLink, Eye, EyeOff, Loader2, CalendarClock, X, ListChecks } from 'lucide-react';
 import TimeframePicker from './TimeframePicker';
 import TaskDurationEditor from './TaskDurationEditor';
+import { HabitPlant, HabitTapButton, plantForDay } from './HabitPlant';
+import { buildHabitEvents, isHabitItem } from '../services/habits';
 import {
   addDays,
   buildCalendarEvents,
@@ -80,7 +82,7 @@ function EventBar({ placed, top, height, onClick, selected, showStep }) {
   );
 }
 
-function WeekRow({ days, events, cursorMonth, today, selectedDay, selectedEventId, onSelectDay, onSelectEvent, maxLanes, laneH, headH, showStep = false, tall = false }) {
+function WeekRow({ days, events, cursorMonth, today, selectedDay, selectedEventId, onSelectDay, onSelectEvent, maxLanes, laneH, headH, showStep = false, tall = false, habitDays = {} }) {
   const placed = useMemo(() => layoutWeek(events, days), [events, days]);
   const visible = placed.filter((p) => p.lane < maxLanes);
   const hiddenPerDay = days.map((d, i) => placed.filter((p) => p.lane >= maxLanes && i >= p.col && i < p.col + p.span).length);
@@ -111,6 +113,12 @@ function WeekRow({ days, events, cursorMonth, today, selectedDay, selectedEventI
               >
                 {parseYMD(d).getDate()}
               </span>
+              {habitDays[d] && (
+                <span className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-white/90 border border-ink-900/15 pl-0.5 pr-1 text-[9px] font-extrabold text-ink-800 tabular-nums" aria-label={`${habitDays[d].done} dari ${habitDays[d].total} habit tuntas`}>
+                  <HabitPlant stage={habitDays[d].done >= habitDays[d].total ? 4 : habitDays[d].done > 0 ? 2 : 1} wilted={habitDays[d].missed > 0 && d < today} className="w-3.5 h-3.5" />
+                  {habitDays[d].done}/{habitDays[d].total}
+                </span>
+              )}
               {hiddenPerDay[i] > 0 && (
                 <span className="absolute bottom-0.5 left-1.5 text-[9px] font-extrabold text-ink-500">+{hiddenPerDay[i]} lagi</span>
               )}
@@ -217,7 +225,7 @@ function DayItem({ ev, active, onClick }) {
   );
 }
 
-export default function CalendarView({ items = [], focus = null, onToggleTask, onOpenItem, onSetTimeframe, onSetTaskDuration }) {
+export default function CalendarView({ items = [], focus = null, onToggleTask, onOpenItem, onSetTimeframe, onSetTaskDuration, onTapHabit }) {
   const today = todayYMD();
   const narrow = useIsNarrow();
   const [view, setView] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 'agenda' : 'month'));
@@ -277,6 +285,23 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
   }, [shown, cursor]);
 
   const dayEvents = useMemo(() => eventsOnDay(shown, selectedDay), [shown, selectedDay]);
+  const habitRange = useMemo(() => {
+    const from = addDays(firstOfMonth(cursor), -7);
+    const to = addDays(firstOfMonth(cursor, 1), 7);
+    return buildHabitEvents(items, from, to, today);
+  }, [items, cursor, today]);
+  const habitDays = useMemo(() => {
+    const map = {};
+    for (const e of habitRange) {
+      const m = (map[e.ymd] ||= { total: 0, done: 0, missed: 0 });
+      m.total += 1;
+      if (e.state === 'done') m.done += 1;
+      if (e.state === 'missed') m.missed += 1;
+    }
+    return map;
+  }, [habitRange]);
+  const habitById = useMemo(() => new Map(items.filter(isHabitItem).map((h) => [h.id, h])), [items]);
+  const dayHabits = habitRange.filter((e) => e.ymd === selectedDay);
   const monthStats = useMemo(() => {
     const mStart = firstOfMonth(cursor);
     const mEnd = addDays(firstOfMonth(cursor, 1), -1);
@@ -451,6 +476,7 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
                 key={days[0]}
                 days={days}
                 events={shown}
+                habitDays={habitDays}
                 cursorMonth={cursor}
                 today={today}
                 selectedDay={selectedDay}
@@ -535,8 +561,32 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
               <ListChecks className="w-3.5 h-3.5" /> {selectedDay === today ? 'Hari ini' : 'Tanggal dipilih'}
             </p>
             <h2 className="font-display text-base font-extrabold text-ink-900 mt-0.5">{dayTitle(selectedDay)}</h2>
+            {dayHabits.length > 0 && (
+              <div className="mt-2 rounded-2xl bg-leaf-100/60 border border-leaf-500/30 p-2 space-y-2">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-ink-700">Habit</p>
+                {dayHabits.map((e) => {
+                  const h = habitById.get(e.habitId);
+                  if (!h) return null;
+                  return (
+                    <div key={e.id} className="flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => onOpenItem(h.id)} className="flex-1 min-w-[120px] text-left text-xs font-extrabold text-ink-900 hover:underline">
+                        {h.title}
+                      </button>
+                      {selectedDay === today && onTapHabit ? (
+                        <HabitTapButton habit={h} today={today} onTap={(d) => onTapHabit(h.id, d)} size="sm" />
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-700">
+                          <HabitPlant stage={plantForDay(h, e.ymd, today).stage} wilted={e.state === 'missed'} className="w-6 h-6" />
+                          {e.state === 'upcoming' ? 'nanti' : `${e.count}/${e.target}${e.state === 'missed' ? ' · bolong' : ''}`}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {dayEvents.length === 0 ? (
-              <p className="text-xs font-semibold text-ink-500 mt-3">Tidak ada tugas di tanggal ini.</p>
+              <p className="text-xs font-semibold text-ink-500 mt-3">{dayHabits.length ? 'Tidak ada tugas roadmap di tanggal ini.' : 'Tidak ada tugas di tanggal ini.'}</p>
             ) : (
               <div className="mt-2 space-y-1 sm-stagger" key={selectedDay}>
                 {dayEvents.map((ev) => (

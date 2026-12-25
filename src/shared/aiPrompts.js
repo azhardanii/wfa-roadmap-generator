@@ -108,7 +108,7 @@ ATURAN WAJIB:
       "duration": "Estimasi durasi (misal: '2 Minggu' atau '5 Hari')",${tf ? '\n      "durationDays": 14,' : ''}
       "description": "Deskripsi singkat 1-2 kalimat tentang fokus dan tujuan langkah ini",
       "tasks": [
-        { "id": "t1-1", "text": "Aksi spesifik yang bisa dicentang", "completed": false }
+        { "id": "t1-1", "text": "Aksi spesifik yang bisa dicentang", "completed": false, "habit": false }
       ]
     }
   ]
@@ -116,7 +116,8 @@ ATURAN WAJIB:
 5. Jumlah langkah: buat tepat ${targetStepsCount}.
 6. Tugas per langkah: buat 3 sampai 5 aksi checklist per langkah.
 7. Setiap tugas harus berupa kata kerja tindakan nyata yang langsung bisa dikerjakan hari ini.${timeRules}${finishRule}
-10. Jika ada KONTEKS atau CATATAN PENGGUNA, pakai untuk menyesuaikan titik awal, batasan, dan tingkat kesulitan. Catatan pengguna lebih penting daripada asumsi umum.`;
+10. Jika ada KONTEKS atau CATATAN PENGGUNA, pakai untuk menyesuaikan titik awal, batasan, dan tingkat kesulitan. Catatan pengguna lebih penting daripada asumsi umum.
+11. Isi "habit": true HANYA untuk tugas yang sifatnya berulang sepanjang fasenya (contoh: "Upload 1 konten tiap hari", "Lari 3x seminggu", "Baca 10 halaman tiap malam"). Tugas sekali selesai (contoh: "Daftar kursus", "Beli sepatu lari") tetap "habit": false. Tulis tugas habit dengan frekuensi dan jumlah yang jelas. Tidak semua langkah perlu punya tugas habit.`;
 
   const userPrompt = `Tujuan / Apa yang ingin dicapai:
 "${goal}"
@@ -128,6 +129,68 @@ ${context ? `\nKONTEKS:\n${context}\n` : ''}${note ? `\nCATATAN PENGGUNA:\n"${no
 Buat roadmap JSON sesuai instruksi sekarang.`;
 
   return `${systemInstruction}\n\n${userPrompt}`;
+}
+
+const HABIT_SCHEMA = `{
+  "title": "Nama habit singkat, kata kerja, maksimal 60 karakter",
+  "why": "1 kalimat kenapa habit ini mendorong tujuannya",
+  "tip": "1 kalimat cara paling mudah menjalankannya",
+  "schedule": { "kind": "daily|weekly|monthly|dates", "weekdays": [1,3,5], "monthDays": [1,15], "dates": ["YYYY-MM-DD"] },
+  "target": 1,
+  "unit": "satuan hitungan, contoh: konten, halaman, menit, kali"
+}`;
+
+const HABIT_RULES = `ATURAN HABIT:
+- "target" = berapa kali dicatat dalam SATU hari terjadwal (1 sampai 20). Contoh "upload 5 konten tiap hari" berarti target 5, unit "konten", kind "daily".
+- "weekly" pakai "weekdays" (1 = Senin sampai 7 = Minggu). "monthly" pakai "monthDays" (1-31). "dates" hanya kalau memang tanggal tertentu. Kosongkan array yang tidak dipakai.
+- Pilih frekuensi yang realistis dipertahankan, bukan yang paling ambisius.
+- Bahasa Indonesia yang hangat dan lugas. DILARANG memakai tanda pisah panjang (— atau –).
+- Balas HANYA JSON valid tanpa teks lain.`;
+
+function buildHabitFromTask(input) {
+  const task = requireText(input.task, 'Tugas', 400);
+  const step = optionalText(input.stepTitle, 'Fase', 200);
+  const stepDesc = optionalText(input.stepDescription, 'Deskripsi fase', 600);
+  const goal = optionalText(input.goal, 'Tujuan', 400);
+  const start = optionalText(input.start, 'Mulai', 10);
+  const end = optionalText(input.end, 'Selesai', 10);
+  return `Kamu membantu mengubah satu tugas roadmap yang sifatnya berulang menjadi habit harian yang bisa dilacak.
+
+Tujuan roadmap: ${goal ? `"${goal}"` : '-'}
+Fase: ${step ? `"${step}"` : '-'}${stepDesc ? ` (${stepDesc})` : ''}
+Tugas: "${task}"
+Periode habit: ${start && end ? `${formatDate(start)} sampai ${formatDate(end)}` : 'sesuai fase'}
+
+Ambil frekuensi dan jumlah dari teks tugas bila ada. Kalau tidak ada, tentukan yang paling masuk akal untuk fase ini.
+
+${HABIT_RULES}
+
+Skema JSON:
+${HABIT_SCHEMA}`;
+}
+
+function buildHabitsFromGoal(input) {
+  const goal = requireText(input.goal, 'Impian', 400);
+  const context = optionalText(input.context, 'Konteks', 6000);
+  const note = optionalText(input.note, 'Catatan', 2000);
+  const tf = cleanTimeframe(input.timeframe);
+  return `Kamu membantu merealisasikan satu impian di vision board lewat habit harian yang bisa dilacak.
+
+Impian: "${goal}"
+${tf ? `Periode habit: ${formatDate(tf.start)} sampai ${formatDate(tf.end)} (${tf.days} hari)` : ''}
+${context ? `
+KONTEKS VISION:
+${context}
+` : ''}${note ? `
+CATATAN PENGGUNA:
+"${note}"
+` : ''}
+Buat habit SECUKUPNYA untuk mewujudkan impian ini: paling sedikit 1, paling banyak 4. Kalau 1 habit sudah cukup, buat 1 saja. Setiap habit HARUS langsung mendorong impian di atas, jangan menambah habit umum yang tidak berhubungan. Hindari habit yang saling tumpang tindih.
+
+${HABIT_RULES}
+
+Skema JSON:
+{ "habits": [ ${HABIT_SCHEMA} ] }`;
 }
 
 function buildRefineStep(input) {
@@ -172,6 +235,7 @@ function buildPhaseInsight(input) {
   const next = steps[idx + 1] || null;
   const moodInfo = moodById(input.mood);
   const note = optionalText(input.note, 'Catatan', 2000);
+  const phaseHabits = (Array.isArray(input.habitTracker) ? input.habitTracker : []).slice(0, 10);
 
   const overview = steps
     .map((s, i) => {
@@ -220,6 +284,10 @@ ${(step.tasks || []).map((t) => `- ${t.text}`).join('\n')}
 
 PERASAAN USER SAAT MENYELESAIKAN FASE INI: ${moodInfo ? `${moodInfo.emoji} ${moodInfo.label}` : 'tidak dipilih'}
 CERITA / KENDALA USER: ${note ? `"${note}"` : '(user tidak menulis catatan)'}
+${phaseHabits.length ? `
+HABIT DARI FASE INI (kepatuhan, bolong, streak):
+${JSON.stringify(phaseHabits)}
+Sebut konsistensi habit ini dalam evaluasi, dan kalau ada yang sering bolong beri saran untuk fase berikutnya.` : ''}
 ${prevInsights ? `\nCatatan perasaan sebelumnya di fase ini:\n${prevInsights}` : ''}
 
 ${next
@@ -293,6 +361,7 @@ Penilaian realisme: "realistis" = jelas, terukur, waktunya cukup. "menantang" = 
 Skema JSON:
 {
   "overallScore": 0-100,
+  "scoreReason": "1 kalimat: kenapa skornya segini dan 1 hal yang paling cepat menaikkannya (80-100 sangat realistis, 60-79 cukup realistis, 40-59 perlu penyesuaian, di bawah 40 perlu dirombak)",
   "verdict": "2 kalimat kesimpulan jujur",
   "photoReadings": [ { "photoId": "id", "extractedText": "isi tulisan yang terbaca" } ],
   "perGoal": [ { "goal": "teks goal", "realism": "realistis|menantang|kurang realistis", "reason": "alasan singkat", "smarterVersion": "versi goal yang lebih spesifik & terukur" } ],
@@ -314,6 +383,7 @@ function buildGlobalInsight(input) {
   const aggregate = isObj(input.aggregate) ? input.aggregate : {};
   const roadmapDetails = Array.isArray(input.roadmapDetails) ? input.roadmapDetails : [];
   const habits = isObj(input.habits) ? input.habits : null;
+  const habitTracker = (Array.isArray(input.habitTracker) ? input.habitTracker : []).slice(0, 30);
   const recentLog = (Array.isArray(input.recentLog) ? input.recentLog : []).slice(0, 40).map((l) => text(l, 300));
   return `Kamu adalah analis produktivitas pribadi dan coach yang suportif, teliti, dan jujur.
 Ini ANALISIS MENDALAM berbayar (user membayar 10 Energy), jadi jawaban harus jauh lebih tajam dan lengkap daripada ringkasan biasa: setiap kesimpulan wajib berdasar angka atau fakta dari data, sebut nama roadmap dan fase secara spesifik, dan setiap saran harus bisa langsung dikerjakan.
@@ -345,11 +415,20 @@ ${recentLog.join('\n')}
 Analisis kebiasaan user HANYA dari data di atas: kapan biasanya aktif, ritme mingguan, konsistensi, kebiasaan menunda/mengubah durasi/menghapus, kapan paling sering menyelesaikan tugas. Prediksi pola ke depan secara objektif (sebut angka dari data sebagai dasar), jangan menebak hal yang tidak ada datanya.`
     : ''
 }
+${
+  habitTracker.length
+    ? `
+HABIT YANG DILACAK USER (JSON: jadwal, kepatuhan %, hari tuntas, hari bolong, streak, tanggal bolong terakhir):
+${JSON.stringify(habitTracker, null, 2)}
+Bahas habit ini secara spesifik: mana yang konsisten, mana yang sering bolong dan di hari apa, kaitkan dengan roadmap asalnya, lalu beri 1 saran konkret per habit yang bermasalah. Hari yang bolong tidak bisa diulang, jadi fokus ke cara menjaga sisa periodenya.`
+    : ''
+}
 
 Skema JSON:
 {
   "headline": "1 kalimat ringkasan periode ini",
   "score": 0-100,
+  "scoreReason": "1 kalimat: kenapa skornya segini dan 1 hal yang paling cepat menaikkannya (80-100 sangat baik, 60-79 baik, 40-59 mulai jalan, di bawah 40 perlu perhatian)",
   "highlights": ["pencapaian penting", "..."],
   "patterns": ["pola kebiasaan/ritme yang terlihat dari data", "..."],
   "moodStory": "cerita singkat perasaan user berdasarkan distribusi mood dan catatan kendala (kosong jika tidak ada data mood)",
@@ -395,6 +474,7 @@ Skema JSON:
 {
   "headline": "1 kalimat kesimpulan kondisi vision board ini",
   "overallScore": 0-100,
+  "scoreReason": "1 kalimat: kenapa skornya segini dan 1 hal yang paling cepat menaikkannya (80-100 sesuai jalur, 60-79 cukup terjaga, 40-59 sebagian tertinggal, di bawah 40 banyak yang tertinggal)",
   "perRoadmap": [
     {
       "roadmapId": "id persis dari data",
@@ -469,7 +549,9 @@ export const AI_ACTIONS = {
   vision_insight: { build: buildVisionInsight, temperature: 0.45, maxInput: 40000, maxImages: 4 },
   global_insight: { build: buildGlobalInsight, temperature: 0.45, maxInput: 160000, maxImages: 0 },
   vision_roadmaps_insight: { build: buildVisionRoadmapsInsight, temperature: 0.4, maxInput: 100000, maxImages: 0 },
-  reschedule: { build: buildReschedule, temperature: 0.3, maxInput: 80000, maxImages: 0 }
+  reschedule: { build: buildReschedule, temperature: 0.3, maxInput: 80000, maxImages: 0 },
+  habit_from_task: { build: buildHabitFromTask, temperature: 0.3, maxInput: 8000, maxImages: 0 },
+  habits_from_goal: { build: buildHabitsFromGoal, temperature: 0.4, maxInput: 16000, maxImages: 0 }
 };
 
 export function buildAiRequest(action, rawInput, images = []) {

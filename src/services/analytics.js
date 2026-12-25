@@ -2,6 +2,7 @@
 import { moodById } from './insights';
 import { areaInfo } from './visionImageGen';
 import { computePace, formatTimeframe, toYMD } from './timeframe';
+import { isRoadmapItem } from './itemTypes';
 
 export const RANGE_PRESETS = [
   { id: 'month', label: 'Bulan ini' },
@@ -67,7 +68,7 @@ const weekKey = (d) => {
 };
 
 export function buildAggregate({ items, activity, range }) {
-  const roadmaps = items.filter((i) => i.type !== 'vision' && !i.isLegacyStub);
+  const roadmaps = items.filter((i) => isRoadmapItem(i) && !i.isLegacyStub);
   const visions = items.filter((i) => i.type === 'vision');
   const acts = activity.filter((a) => inRange(a.at, range));
 

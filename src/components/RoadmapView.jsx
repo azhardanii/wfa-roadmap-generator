@@ -39,7 +39,12 @@ export default function RoadmapView({
   onReschedule,
   onSetTimeframe,
   sourceVision = null,
-  onOpenVision
+  onOpenVision,
+  habitsById = null,
+  habitBusyTaskId = null,
+  onTaskHabit,
+  onTapHabit,
+  onOpenItem
 }) {
   const [tfEditing, setTfEditing] = useState(false);
   const [tfDraft, setTfDraft] = useState(null);
@@ -393,7 +398,7 @@ export default function RoadmapView({
             ) : (
               <div>
                 <div className="flex items-start gap-2.5 mb-2">
-                  <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-paper-50 leading-tight">
+                  <h1 id="roadmap-title" className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-paper-50 leading-tight">
                     {roadmap.title}
                   </h1>
                   <button
@@ -680,6 +685,11 @@ export default function RoadmapView({
                               isCollapsed={Boolean(collapsedMap[step.id])}
                               onToggleCollapse={handleToggleCollapseStep}
                               onRequestPhaseInsight={onRequestPhaseInsight}
+                              habitsById={habitsById}
+                              habitBusyTaskId={habitBusyTaskId}
+                              onTaskHabit={onTaskHabit ? (action, st, task) => onTaskHabit(action, roadmap, st, task) : undefined}
+                              onTapHabit={onTapHabit}
+                              onOpenItem={onOpenItem}
                             />
                           </div>
                         ) : null}
@@ -753,6 +763,11 @@ export default function RoadmapView({
                               isCollapsed={Boolean(collapsedMap[step.id])}
                               onToggleCollapse={handleToggleCollapseStep}
                               onRequestPhaseInsight={onRequestPhaseInsight}
+                              habitsById={habitsById}
+                              habitBusyTaskId={habitBusyTaskId}
+                              onTaskHabit={onTaskHabit ? (action, st, task) => onTaskHabit(action, roadmap, st, task) : undefined}
+                              onTapHabit={onTapHabit}
+                              onOpenItem={onOpenItem}
                             />
                           </div>
                         ) : null}

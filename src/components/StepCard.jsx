@@ -16,6 +16,7 @@ import PhaseInsightPanel from './PhaseInsightPanel';
 import EnergyCost from './EnergyCost';
 import AiWorking from './AiWorking';
 import TaskDurationEditor from './TaskDurationEditor';
+import TaskHabitRow from './TaskHabitRow';
 
 export default function StepCard({
   step,
@@ -31,7 +32,12 @@ export default function StepCard({
   isActiveStep = false,
   isCollapsed: controlledCollapsed,
   onToggleCollapse,
-  onRequestPhaseInsight
+  onRequestPhaseInsight,
+  habitsById = null,
+  habitBusyTaskId = null,
+  onTaskHabit,
+  onTapHabit,
+  onOpenItem
 }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [isEditingDesc, setIsEditingDesc] = useState(false);
@@ -461,6 +467,16 @@ export default function StepCard({
                       <div className="mt-1">
                         <TaskDurationEditor task={task} onChange={(days) => handleSetTaskDays(task.id, days)} />
                       </div>
+                    )}
+                    {onTaskHabit && !isTaskEditing && (
+                      <TaskHabitRow
+                        task={task}
+                        habit={task.habitId ? habitsById?.get(task.habitId) || null : null}
+                        busy={habitBusyTaskId === task.id}
+                        onAction={(action) => onTaskHabit(action, step, task)}
+                        onTapHabit={onTapHabit}
+                        onOpenItem={onOpenItem}
+                      />
                     )}
                   </div>
 

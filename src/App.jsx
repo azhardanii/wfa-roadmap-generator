@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
 import PageBoundary, { PageLoading } from './components/PageBoundary';
 import { writeReminderSummary } from './services/reminder';
 import Header from './components/Header';
@@ -40,14 +40,24 @@ import { logActivity, diffRoadmapProgress, diffRoadmapEdits, diffVisionEdits, lo
 import { generateRoadmapAI, refineStepWithAI } from './services/gemini';
 import { getPhaseInsight, getVisionInsight, getVisionRoadmapsInsight, getRescheduleAI, summarizeRoadmapForAI } from './services/insights';
 import { ensureVisionFolder, linkGoalToRoadmap, listFutureGoals, syncBoardGoals, isRoadmapComplete } from './services/visionRoadmap';
-import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe, applyReschedule } from './services/timeframe';
+import { scheduleSteps, cleanTimeframe, ensureSchedule, setTaskDuration, clearManualDurations, formatTimeframe, applyReschedule, todayYMD, addDays } from './services/timeframe';
 import { createEmptyVision, boardAreaLabels } from './services/visionImageGen';
 import { blobToBase64 } from './services/imageCompress';
 import { REMOTE_CHANGE_EVENT } from './services/cloudSync';
 import { makeId } from './services/db';
+import { resultReady, reveal } from './services/reveal';
+import Notifier from './components/Notifier';
+import { scoreLabel } from './components/InsightBlocks';
+import { isRoadmapItem } from './services/itemTypes';
+import { createHabit, tapHabit, countOn, shouldAutoComplete, isHabitItem, normalizeHabit, formatSchedule, habitsForTracker } from './services/habits';
+import { generateHabitFromTask, generateHabitsFromGoal, habitCandidates } from './services/habitAI';
+import { notify } from './services/notify';
 
 const RoadmapForm = lazy(() => import('./components/RoadmapForm'));
 const RoadmapView = lazy(() => import('./components/RoadmapView'));
+const HabitListView = lazy(() => import('./components/HabitListView'));
+const HabitView = lazy(() => import('./components/HabitView'));
+const HabitEditor = lazy(() => import('./components/HabitEditor'));
 const ExportPreviewModal = lazy(() => import('./components/ExportPreviewModal'));
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const VisionRoadmapFlow = lazy(() => import('./components/VisionRoadmapFlow'));
@@ -122,10 +132,13 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [generatingGoal, setGeneratingGoal] = useState('');
   const [isRefining, setIsRefining] = useState(null);
+  const [habitBusy, setHabitBusy] = useState(null);
   const [apiError, setApiError] = useState('');
   const [formPrefill, setFormPrefill] = useState(null);
   const [insightRefreshKey, setInsightRefreshKey] = useState(0);
   const [roadmapFlow, setRoadmapFlow] = useState(null); // { boardId, goalIds|null, nonce }
+  const roadmapFlowRef = useRef(null);
+  roadmapFlowRef.current = roadmapFlow;
   const [openFolderRequest, setOpenFolderRequest] = useState(null);
   const [activityKey, setActivityKey] = useState(0);
   const [celebration, setCelebration] = useState(null);
@@ -196,9 +209,9 @@ export default function App() {
   const syncAllVisionGoals = useCallback(
     async (onlyRoadmapId = null) => {
       const all = await listItems();
-      const roadmapsById = new Map(all.filter((i) => i.type !== 'vision').map((i) => [i.id, i]));
+      const roadmapsById = new Map(all.filter(isRoadmapItem).map((i) => [i.id, i]));
       // The active roadmap may be newer in memory than in the DB.
-      if (activeRef.current && activeRef.current.type !== 'vision') roadmapsById.set(activeRef.current.id, activeRef.current);
+      if (isRoadmapItem(activeRef.current)) roadmapsById.set(activeRef.current.id, activeRef.current);
       let any = false;
       for (const raw of all.filter((i) => i.type === 'vision')) {
         const base = activeRef.current?.id === raw.id ? activeRef.current : raw;
@@ -216,6 +229,198 @@ export default function App() {
     [activate, refreshLibrary]
   );
 
+  // ---------------- Habits ----------------
+
+  const linkHabitToSource = async (habit) => {
+    const src = habit.source || {};
+    if (src.roadmapId) {
+      const doc = activeRef.current?.id === src.roadmapId ? activeRef.current : await getItem(src.roadmapId);
+      if (!doc) return;
+      const steps = (doc.steps || []).map((st) =>
+        st.id !== src.stepId ? st : { ...st, tasks: (st.tasks || []).map((t) => (t.id === src.taskId ? { ...t, habitOn: true, habitId: habit.id } : t)) }
+      );
+      const next = { ...doc, steps, updatedAt: new Date().toISOString() };
+      await persistDoc(next);
+      if (activeRef.current?.id === next.id) activate(next);
+    } else if (src.visionId) {
+      const doc = activeRef.current?.id === src.visionId ? activeRef.current : await getItem(src.visionId);
+      if (!doc) return;
+      const areas = (doc.areas || []).map((a) => ({
+        ...a,
+        goals: (a.goals || []).map((g) => (g.id === src.goalId ? { ...g, habitIds: [...new Set([...(g.habitIds || []), habit.id])] } : g))
+      }));
+      const next = { ...doc, areas, updatedAt: new Date().toISOString() };
+      await persistDoc(next);
+      if (activeRef.current?.id === next.id) activate(next);
+    }
+  };
+
+  const unlinkHabitFromSource = async (habit, { keepToggle = false } = {}) => {
+    const src = habit?.source || {};
+    const id = src.roadmapId || src.visionId;
+    if (!id) return;
+    const doc = activeRef.current?.id === id ? activeRef.current : await getItem(id);
+    if (!doc) return;
+    let next = doc;
+    if (src.roadmapId) {
+      next = {
+        ...doc,
+        steps: (doc.steps || []).map((st) => ({
+          ...st,
+          tasks: (st.tasks || []).map((t) => (t.habitId === habit.id ? { ...t, habitId: null, habitOn: keepToggle ? Boolean(t.habitOn) : false } : t))
+        }))
+      };
+    } else {
+      next = { ...doc, areas: (doc.areas || []).map((a) => ({ ...a, goals: (a.goals || []).map((g) => ({ ...g, habitIds: (g.habitIds || []).filter((x) => x !== habit.id) })) })) };
+    }
+    next = { ...next, updatedAt: new Date().toISOString() };
+    await persistDoc(next);
+    if (activeRef.current?.id === next.id) activate(next);
+  };
+
+  const syncHabitTasks = async (habits) => {
+    for (const h of habits) {
+      const src = h.source || {};
+      if (!src.roadmapId || !shouldAutoComplete(h)) continue;
+      const doc = activeRef.current?.id === src.roadmapId ? activeRef.current : await getItem(src.roadmapId);
+      const task = (doc?.steps || []).find((st) => st.id === src.stepId)?.tasks?.find((t) => t.id === src.taskId);
+      if (!task || task.completed) continue;
+      await handleToggleTask(src.roadmapId, src.stepId, src.taskId, { completedBy: 'habit' });
+      notify({ title: 'Task roadmap tercentang otomatis', body: `"${task.text}" selesai karena habit "${h.title}" konsisten.`, action: { label: 'Buka roadmap', run: () => openItem(src.roadmapId) } });
+    }
+  };
+
+  const handleUpdateHabit = async (next, eventType = null) => {
+    const doc = normalizeHabit({ ...next, type: 'habit', updatedAt: new Date().toISOString() });
+    if (activeRef.current?.id === doc.id) activate(doc);
+    await persistDoc(doc);
+    if (eventType) logActivity(eventType, doc.id, { title: doc.title });
+    await syncHabitTasks([doc]);
+    await refreshLibrary();
+  };
+
+  const handleTapHabit = async (habitId, delta = 1) => {
+    const doc = activeRef.current?.id === habitId ? activeRef.current : await getItem(habitId);
+    if (!doc) return;
+    const today = todayYMD();
+    const next = tapHabit(doc, today, delta);
+    if (next === doc) return;
+    const before = countOn(doc, today);
+    const after = countOn(next, today);
+    if (activeRef.current?.id === habitId) activate(next);
+    await persistDoc(next);
+    if (delta > 0) logActivity('habit_logged', habitId, { title: doc.title, count: after, target: doc.target }, { coalesce: today });
+    if (after >= doc.target && before < doc.target) {
+      logActivity('habit_day_done', habitId, { title: doc.title });
+      notify({ title: 'Tanaman mekar!', body: `${doc.title} tuntas hari ini.` });
+    }
+    await refreshLibrary();
+  };
+
+  const handleCreateHabit = async (fields, { source = null, folderId = null, open = true, quiet = false } = {}) => {
+    const habit = createHabit({ ...fields, source, folderId });
+    await persistDoc(habit);
+    logActivity('item_created', habit.id, { type: 'habit', title: habit.title });
+    if (source) await linkHabitToSource(habit);
+    await refreshLibrary();
+    if (open) {
+      activate(habit);
+      setViewMode('habit');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (!quiet) resultReady({ title: 'Habit dibuat', body: habit.title, go: () => openItem(habit.id) });
+    return habit;
+  };
+
+  const updateTaskFields = async (roadmapId, stepId, taskId, patch) => {
+    const isActive = activeRef.current?.id === roadmapId;
+    const doc = isActive ? activeRef.current : await getItem(roadmapId);
+    if (!doc) return;
+    const steps = (doc.steps || []).map((st) => (st.id !== stepId ? st : { ...st, tasks: (st.tasks || []).map((t) => (t.id === taskId ? { ...t, ...patch } : t)) }));
+    const next = { ...doc, steps, updatedAt: new Date().toISOString() };
+    if (isActive) handleUpdateRoadmap(next, { skipEditLog: true });
+    else {
+      await persistDoc(next);
+      await refreshLibrary();
+    }
+  };
+
+  const createHabitForTask = async (roadmap, step, task, { quiet = false } = {}) => {
+    setHabitBusy(task.id);
+    try {
+      const { habit } = await generateHabitFromTask({ roadmap, step, task });
+      const created = await handleCreateHabit(habit, { source: { roadmapId: roadmap.id, stepId: step.id, taskId: task.id }, folderId: roadmap.folderId || null, open: false, quiet: true });
+      logActivity('ai_habit', roadmap.id, { count: 1, title: task.text });
+      if (!quiet) resultReady({ title: 'Habit dibuat', body: `${created.title} · ${formatSchedule(created)}`, targetId: `task-habit-${task.id}`, go: () => openItem(roadmap.id) });
+      return created;
+    } finally {
+      setHabitBusy(null);
+    }
+  };
+
+  const handleTaskHabit = async (action, roadmap, step, task) => {
+    if (action === 'on') return updateTaskFields(roadmap.id, step.id, task.id, { habitOn: true });
+    if (action === 'create') {
+      try {
+        await createHabitForTask(roadmap, step, task);
+      } catch (err) {
+        console.error('Habit error:', err);
+      }
+      return;
+    }
+    if (!task.habitId) return updateTaskFields(roadmap.id, step.id, task.id, { habitOn: false });
+    const habit = await getItem(task.habitId);
+    if (!habit) return updateTaskFields(roadmap.id, step.id, task.id, { habitOn: false, habitId: null });
+    setDeleteConfirm({
+      isOpen: true,
+      title: 'Matikan habit untuk task ini?',
+      message: `Habit "${habit.title}" beserta catatan hariannya akan dihapus.`,
+      confirmText: 'Hapus habit',
+      onConfirm: async () => {
+        await deleteItem(habit.id);
+        logActivity('item_deleted', habit.id, { title: habit.title, type: 'habit' });
+        await updateTaskFields(roadmap.id, step.id, task.id, { habitOn: false, habitId: null });
+        await refreshLibrary();
+      },
+      secondaryText: 'Biarkan habitnya, lepas dari task',
+      onSecondary: async () => {
+        await handleUpdateHabit({ ...habit, source: null });
+        await updateTaskFields(roadmap.id, step.id, task.id, { habitOn: false, habitId: null });
+      }
+    });
+  };
+
+  const runAutoHabits = async (roadmapId) => {
+    const roadmap = activeRef.current?.id === roadmapId ? activeRef.current : await getItem(roadmapId);
+    const list = habitCandidates(roadmap);
+    if (!list.length) return { made: 0, total: 0 };
+    let made = 0;
+    for (const [i, { step, task }] of list.entries()) {
+      notify({ title: `Membuat habit ${i + 1}/${list.length}`, body: task.text, tone: 'info', duration: 4000 });
+      try {
+        const fresh = activeRef.current?.id === roadmapId ? activeRef.current : (await getItem(roadmapId)) || roadmap;
+        await createHabitForTask(fresh, step, task, { quiet: true });
+        made += 1;
+      } catch (err) {
+        if (err?.name === 'QuotaError') {
+          notify({ title: 'Energy habis, pembuatan habit berhenti', body: `${made} dari ${list.length} habit sudah dibuat. Sisanya bisa dibuat nanti lewat tombol "Buat habit" di task.`, tone: 'error', duration: 12000 });
+          return { made, total: list.length };
+        }
+      }
+    }
+    if (made) notify({ title: `${made} habit dibuat dari roadmap`, body: 'Lacak tiap hari di tab Habit atau langsung di task-nya.', action: { label: 'Lihat habit', run: () => navigate('habit') } });
+    return { made, total: list.length };
+  };
+
+  const handleExtendHabit = async (habit) => {
+    const today = todayYMD();
+    const gapStart = addDays(habit.end, 1);
+    const pauses = gapStart < today ? [...(habit.pauses || []), { from: gapStart, to: addDays(today, -1) }] : habit.pauses || [];
+    const base = habit.end >= today ? habit.end : addDays(today, -1);
+    await handleUpdateHabit({ ...habit, pauses, end: addDays(base, 7) }, 'habit_edited');
+    notify({ title: 'Habit diperpanjang 7 hari', body: habit.title });
+  };
+
   // Load library on mount (migrating the old localStorage layout once)
   useEffect(() => {
     (async () => {
@@ -230,6 +435,7 @@ export default function App() {
         let active = savedId && savedId !== LEGACY_DEMO_ID ? await getItem(savedId) : null;
         if (!active || active.isLegacyStub) active = items.find((i) => !i.isLegacyStub) || null;
         await syncAllVisionGoals();
+        await syncHabitTasks(items.filter(isHabitItem));
         activate(active?.id ? (await getItem(active.id)) || active : null);
         setViewMode(viewFromPath(window.location.pathname));
         logAppOpened();
@@ -333,7 +539,7 @@ export default function App() {
   };
 
   // Generate new roadmap from Form
-  const handleGenerate = async ({ goal, finishLine, detailLevel, timeframe }) => {
+  const handleGenerate = async ({ goal, finishLine, detailLevel, timeframe, autoHabits = false }) => {
     setIsLoading(true);
     setGeneratingGoal(goal);
     setApiError('');
@@ -351,6 +557,8 @@ export default function App() {
       logActivity('item_created', roadmap.id, { type: 'roadmap', title: roadmap.title });
       setFormPrefill(null);
       setViewMode('roadmap');
+      resultReady({ title: 'Roadmap siap', body: roadmap.title, targetId: 'roadmap-title', go: () => openItem(roadmap.id) });
+      if (autoHabits) runAutoHabits(roadmap.id);
       scheduleAutoFeedback('generated', 2800);
     } catch (err) {
       console.error('Generation error:', err);
@@ -380,6 +588,7 @@ export default function App() {
       handleUpdateRoadmap({ ...latest, steps: updatedSteps, updatedAt: new Date().toISOString() }, { skipEditLog: true });
       logActivity('ai_refine_step', latest.id, { step: step.title, action: { expand: 'memecah', simplify: 'menyederhanakan', add_tasks: 'menambah tugas di' }[action] || action });
       setIsRefining(null);
+      resultReady({ title: 'Langkah diperbarui', body: updatedStep.title || step.title, targetId: `step-${step.id}`, go: () => openItem(latest.id) });
     } catch (err) {
       console.error('Refine step error:', err);
       setIsRefining(err?.name === 'QuotaError' ? null : { stepId: step.id, action, error: err.message || 'Gagal menyesuaikan langkah.', done: true });
@@ -387,22 +596,25 @@ export default function App() {
   };
 
   // AI insight for a fully-checked phase (mood + note)
-  const handlePhaseInsight = async (step, { mood, note }) => {
+  const handlePhaseInsight = async (step, { mood, note }, { quiet = false } = {}) => {
     const roadmap = activeRef.current;
-    const { result, modelUsed } = await getPhaseInsight({ roadmap, stepId: step.id, mood, note });
+    const phaseHabits = habitsForTracker(libraryItems.filter((h) => isHabitItem(h) && h.source?.roadmapId === roadmap.id && h.source?.stepId === step.id));
+    const { result, modelUsed } = await getPhaseInsight({ roadmap, stepId: step.id, mood, note, habitTracker: phaseHabits });
     const latest = activeRef.current;
     if (!latest || latest.id !== roadmap.id) return;
     const record = { id: makeId('ins'), createdAt: new Date().toISOString(), mood, note, result, modelUsed };
     const steps = latest.steps.map((s) => (s.id === step.id ? { ...s, insights: [...(s.insights || []), record] } : s));
     handleUpdateRoadmap({ ...latest, steps, updatedAt: new Date().toISOString() }, { skipEditLog: true });
     logActivity('phase_insight', roadmap.id, { mood, stepId: step.id, step: step.title });
+    if (!quiet) resultReady({ title: 'Insight fase siap', body: step.title, targetId: `insight-${record.id}`, fallbackId: `step-${step.id}`, go: () => openItem(roadmap.id) });
+    return record;
   };
 
   const handlePhaseInsightFor = async (roadmapId, stepId, { mood, note }) => {
     if (activeRef.current?.id === roadmapId) {
       const step = (activeRef.current.steps || []).find((s) => s.id === stepId);
       if (!step) throw new Error('Fase tidak ditemukan.');
-      return handlePhaseInsight(step, { mood, note });
+      return handlePhaseInsight(step, { mood, note }, { quiet: true });
     }
     const doc = await getItem(roadmapId);
     if (!doc) throw new Error('Roadmap tidak ditemukan.');
@@ -413,6 +625,7 @@ export default function App() {
     await persistDoc({ ...fresh, steps, updatedAt: new Date().toISOString() });
     await refreshLibrary();
     logActivity('phase_insight', roadmapId, { mood, stepId, step: steps.find((s) => s.id === stepId)?.title });
+    return record;
   };
 
   const handleReschedule = async () => {
@@ -436,6 +649,7 @@ export default function App() {
     };
     handleUpdateRoadmap({ ...applied, reschedules: [...(latest.reschedules || []), record].slice(-5), updatedAt: new Date().toISOString() }, { skipEditLog: true });
     logActivity('ai_reschedule', roadmap.id, { title: roadmap.title, range: formatTimeframe(applied.timeframe) });
+    resultReady({ title: 'Jadwal baru sudah disusun', body: formatTimeframe(applied.timeframe), targetId: 'reschedule-result', go: () => openItem(roadmap.id) });
   };
 
   // Request Delete Step with modal confirmation
@@ -506,6 +720,7 @@ export default function App() {
     const photos = (latest.photos || []).map((p) => (readings.has(p.id) ? { ...p, extractedText: readings.get(p.id) } : p));
     handleUpdateVision({ ...latest, photos, insights: [...(latest.insights || []), record] }, null, { skipEditLog: true });
     logActivity('vision_insight', board.id, { score: result.overallScore, focusAreaKey });
+    resultReady({ title: 'Cek Realistis selesai', body: `Skor ${result.overallScore}/100 · ${scoreLabel(result.overallScore, 'realism')}`, targetId: `insight-${record.id}`, go: () => openItem(board.id) });
     return record;
   };
 
@@ -534,6 +749,17 @@ export default function App() {
         if (activeRef.current?.id === job.boardId) {
           activate({ ...activeRef.current, roadmapFolderId: ensured.board.roadmapFolderId, folderId: ensured.board.folderId });
         }
+      }
+
+      if (job.mode === 'habit') {
+        const { habits } = await generateHabitsFromGoal({ goal: job.goalText, context: job.context, note: job.note, timeframe: job.timeframe });
+        const created = [];
+        for (const h of habits) {
+          created.push(await habitApiRef.current.handleCreateHabit({ ...h, sourceJobId: job.id }, { source: { visionId: job.boardId, goalId: job.goalId }, folderId, open: false, quiet: true }));
+        }
+        logActivity('ai_habit', job.boardId, { count: created.length, title: job.goalText });
+        if (!roadmapFlowRef.current) resultReady({ title: `${created.length} habit dari vision siap`, body: created.map((h) => h.title).join(', '), go: () => navigate('habit') });
+        return { roadmapId: created[0]?.id || null, roadmapTitle: `${created.length} habit: ${created.map((h) => h.title).join(', ')}` };
       }
 
       const { roadmap: generated } = await generateRoadmapAI({
@@ -570,11 +796,15 @@ export default function App() {
 
       logActivity('item_created', roadmap.id, { type: 'roadmap', title: roadmap.title, fromVision: job.boardId });
       await refreshLibrary();
+      if (!roadmapFlowRef.current) resultReady({ title: 'Roadmap dari vision siap', body: roadmap.title, go: () => openItem(roadmap.id) });
+      if (job.mode === 'roadmap_habit' && job.autoHabits) await habitApiRef.current.runAutoHabits(roadmap.id);
       return { roadmapId: roadmap.id, roadmapTitle: roadmap.title };
     },
     [activate, refreshLibrary]
   );
 
+  const habitApiRef = useRef({});
+  habitApiRef.current = { handleCreateHabit, runAutoHabits };
   const queue = useRoadmapQueue(runVisionJob, ready);
 
   const openFolderInLibrary = (folderId) => {
@@ -598,6 +828,7 @@ export default function App() {
     const latest = activeRef.current?.id === board.id ? activeRef.current : board;
     handleUpdateVision({ ...latest, roadmapInsights: [...(latest.roadmapInsights || []), record] }, null, { skipEditLog: true });
     logActivity('vision_roadmap_insight', board.id, { score: result.overallScore, roadmaps: roadmaps.length });
+    resultReady({ title: 'Evaluasi roadmap selesai', body: `Skor ${result.overallScore}/100 · ${scoreLabel(result.overallScore, 'roadmaps')}`, targetId: `insight-${record.id}`, go: () => openItem(board.id) });
     return record;
   };
 
@@ -617,12 +848,12 @@ export default function App() {
   };
 
   /** Check/uncheck a task in any roadmap, active or not. */
-  const handleToggleTask = async (roadmapId, stepId, taskId) => {
+  const handleToggleTask = async (roadmapId, stepId, taskId, { completedBy = null } = {}) => {
     const isActive = activeRef.current?.id === roadmapId;
     const doc = isActive ? activeRef.current : await getItem(roadmapId);
     if (!doc) return;
     const steps = (doc.steps || []).map((st) =>
-      st.id !== stepId ? st : { ...st, tasks: (st.tasks || []).map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)) }
+      st.id !== stepId ? st : { ...st, tasks: (st.tasks || []).map((t) => (t.id === taskId ? { ...t, completed: !t.completed, completedBy: !t.completed ? completedBy : null } : t)) }
     );
     const updated = { ...doc, steps, updatedAt: new Date().toISOString() };
     if (isActive) {
@@ -671,10 +902,10 @@ export default function App() {
     if (tab === 'dashboard') {
       await refreshLibrary();
       setViewMode('dashboard');
-    } else if (tab === 'roadmap' || tab === 'vision' || tab === 'activity') {
+    } else if (tab === 'roadmap' || tab === 'vision' || tab === 'activity' || tab === 'habit') {
       await refreshLibrary();
       if (tab === 'activity') setActivityKey((k) => k + 1);
-      setViewMode(tab === 'roadmap' ? 'roadmap-list' : tab === 'vision' ? 'vision-list' : 'activity');
+      setViewMode(tab === 'roadmap' ? 'roadmap-list' : tab === 'vision' ? 'vision-list' : tab === 'habit' ? 'habit-list' : 'activity');
     }
     else if (tab === 'calendar') {
       await refreshLibrary();
@@ -695,7 +926,7 @@ export default function App() {
     const item = await getItem(id);
     if (!item || item.isLegacyStub) return;
     activate(item);
-    setViewMode(item.type === 'vision' ? (item.isDraft ? 'vision-wizard' : 'vision') : 'roadmap');
+    setViewMode(item.type === 'vision' ? (item.isDraft ? 'vision-wizard' : 'vision') : item.type === 'habit' ? 'habit' : 'roadmap');
   };
 
   const handleViewInsights = () => {
@@ -718,13 +949,14 @@ export default function App() {
       message: `Apakah Anda yakin ingin menghapus "${title}"? Tindakan ini tidak bisa dibatalkan.`,
       onConfirm: async () => {
         const doomed = await getItem(id);
+        if (doomed?.type === 'habit') await unlinkHabitFromSource(doomed);
         await deleteItem(id);
         logActivity('item_deleted', id, { title, type: doomed?.type || 'roadmap' });
         const items = await refreshLibrary();
         if (activeRef.current?.id === id) {
           const fallback = items.find((i) => !i.isLegacyStub && i.type === doomed?.type) || null;
           activate(fallback);
-          setViewMode(doomed?.type === 'vision' ? 'vision-list' : 'roadmap-list');
+          setViewMode(doomed?.type === 'vision' ? 'vision-list' : doomed?.type === 'habit' ? 'habit-list' : 'roadmap-list');
         }
       }
     });
@@ -761,7 +993,8 @@ export default function App() {
     });
   };
 
-  const isRoadmapActive = activeItem && activeItem.type !== 'vision';
+  const isRoadmapActive = isRoadmapItem(activeItem);
+  const habitsById = useMemo(() => new Map(libraryItems.filter(isHabitItem).map((h) => [h.id, h])), [libraryItems]);
   const openFeedback = () => {
     setFeedbackModal({ isOpen: true, reason: 'manual' });
     logActivity('feedback_opened', null, {});
@@ -777,6 +1010,7 @@ export default function App() {
           setViewMode('form');
         }}
         onNewVision={handleNewVision}
+        onNewHabit={() => setViewMode('habit-new')}
         viewMode={viewMode}
         historyCount={librarySummaries.length}
       />
@@ -799,6 +1033,7 @@ export default function App() {
             queueJobs={queue.jobs}
             onOpenItem={openItem}
             onToggleTask={handleToggleTask}
+            onTapHabit={handleTapHabit}
             onOpenCalendar={openCalendarAt}
             onNavigate={navigate}
             onNewRoadmap={() => {
@@ -818,6 +1053,7 @@ export default function App() {
           <CalendarView
             items={libraryItems}
             focus={calendarFocus}
+            onTapHabit={handleTapHabit}
             onToggleTask={handleToggleTask}
             onOpenItem={openItem}
             onSetTimeframe={handleSetTimeframeFor}
@@ -838,7 +1074,7 @@ export default function App() {
         ) : viewMode === 'admin' ? (
           <AdminView onBack={() => navigate('dashboard')} />
         ) : viewMode === 'insights' ? (
-          <GlobalInsightView refreshKey={insightRefreshKey} onOpenActivity={() => navigate('activity')} />
+          <GlobalInsightView refreshKey={insightRefreshKey} onOpenActivity={() => navigate('activity')} onOpenInsights={() => navigate('insights')} />
         ) : viewMode === 'activity' ? (
           <ActivityLogView refreshKey={activityKey} existingIds={new Set(librarySummaries.map((x) => x.id))} onOpenItem={openItem} />
         ) : viewMode === 'roadmap-list' || viewMode === 'vision-list' ? (
@@ -858,6 +1094,29 @@ export default function App() {
             onDuplicate={handleDuplicateItem}
             onDelete={handleDeleteItem}
           />
+        ) : viewMode === 'habit-list' ? (
+          <HabitListView items={libraryItems} onOpen={openItem} onNew={() => setViewMode('habit-new')} onTap={handleTapHabit} onDuplicate={handleDuplicateItem} onDelete={handleDeleteItem} />
+        ) : viewMode === 'habit-new' ? (
+          <section className="max-w-2xl rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4 sm:p-5" aria-labelledby="habit-new-title">
+            <BackLink label="Semua habit" onClick={() => navigate('habit')} />
+            <h1 id="habit-new-title" className="font-display text-xl font-extrabold text-ink-900 mt-2 mb-3">
+              Habit baru
+            </h1>
+            <HabitEditor onCancel={() => navigate('habit')} onSave={(fields) => handleCreateHabit(fields)} saveLabel="Buat habit" />
+          </section>
+        ) : viewMode === 'habit' && isHabitItem(activeItem) ? (
+          <>
+          <BackLink label="Semua habit" onClick={() => navigate('habit')} />
+          <HabitView
+            key={activeItem.id}
+            habit={activeItem}
+            onUpdate={handleUpdateHabit}
+            onTap={(d) => handleTapHabit(activeItem.id, d)}
+            onDelete={() => handleDeleteItem(activeItem.id, activeItem.title)}
+            onOpenSource={openItem}
+            onExtend={handleExtendHabit}
+          />
+          </>
         ) : viewMode === 'vision-wizard' && activeItem?.type === 'vision' ? (
           <VisionWizard
             key={activeItem.id}
@@ -905,6 +1164,11 @@ export default function App() {
               activeItem.sourceVisionId ? librarySummaries.find((x) => x.id === activeItem.sourceVisionId) || null : null
             }
             onOpenVision={openItem}
+            habitsById={habitsById}
+            habitBusyTaskId={habitBusy}
+            onTaskHabit={handleTaskHabit}
+            onTapHabit={handleTapHabit}
+            onOpenItem={openItem}
           />
           </>
         ) : (
@@ -974,6 +1238,7 @@ export default function App() {
         />
       )}
       {whatsNewOpen && !needsConsent && <WhatsNewDialog onClose={() => setWhatsNewOpen(false)} />}
+      <Notifier />
 
       {celebration && (
         <CelebrationDialog
@@ -981,8 +1246,13 @@ export default function App() {
           celebration={celebration}
           onRequestInsight={handlePhaseInsightFor}
           onOpenRoadmap={async (id) => {
+            const stepId = celebration.stepId;
             setCelebration(null);
             if (activeRef.current?.id !== id || viewMode !== 'roadmap') await openItem(id);
+            const step = (activeRef.current?.steps || []).find((st) => st.id === stepId);
+            const latestInsight = step?.insights?.[step.insights.length - 1];
+            const shown = latestInsight ? await reveal(`insight-${latestInsight.id}`, { timeout: 2500 }) : false;
+            if (!shown && stepId) reveal(`step-${stepId}`, { timeout: 2500 });
           }}
           onNewRoadmap={() => {
             setCelebration(null);
@@ -1101,6 +1371,9 @@ export default function App() {
         isOpen={deleteConfirm.isOpen}
         title={deleteConfirm.title}
         message={deleteConfirm.message}
+        confirmText={deleteConfirm.confirmText}
+        secondaryText={deleteConfirm.secondaryText}
+        onSecondary={deleteConfirm.onSecondary}
         onConfirm={deleteConfirm.onConfirm}
         onClose={() => setDeleteConfirm(prev => ({ ...prev, isOpen: false }))}
       />

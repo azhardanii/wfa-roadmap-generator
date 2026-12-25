@@ -48,8 +48,13 @@ describe('buildAiRequest', () => {
       vision_insight: { board: { title: 'V', year: 2027, words: ['a'], areas: [{ key: 'karier', goals: [{ text: 'Naik jabatan' }] }] }, areaLabels: { karier: 'Karier' }, imagesMeta: [] },
       global_insight: { rangeLabel: 'Bulan ini', aggregate: { totals: { tasksCompleted: 3 } }, habits: null, recentLog: ['x'], roadmapDetails: [], today },
       vision_roadmaps_insight: { board: { title: 'V', year: 2027 }, roadmaps: [{ roadmapId: 'r', title: 'R' }], goalsWithoutRoadmap: [], today },
-      reschedule: { roadmap, today }
+      reschedule: { roadmap, today },
+      habit_from_task: { task: 'Upload 5 konten tiap hari', stepTitle: 'Bangun ritme', goal: 'Jadi kreator', start: '2027-01-01', end: '2027-03-31' },
+      habits_from_goal: { goal: 'Konsisten upload konten', context: 'Area: Karier', timeframe: tf }
     };
+    expect(buildAiRequest('roadmap', inputs.roadmap).prompt).toMatch(/"habit": true/);
+    expect(buildAiRequest('vision_insight', inputs.vision_insight).prompt).toMatch(/scoreReason/);
+    expect(buildAiRequest('habits_from_goal', inputs.habits_from_goal).prompt).toMatch(/paling banyak 4/);
     for (const action of Object.keys(AI_ACTIONS)) {
       const out = buildAiRequest(action, inputs[action]);
       expect(out.prompt.length, action).toBeGreaterThan(100);

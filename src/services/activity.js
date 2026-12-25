@@ -2,6 +2,7 @@
 // Shown on the "Aktivitas" page and summarised (objectively) for the Global AI Insight only.
 import { dbPut, dbGetAll, STORES, makeId } from './db';
 import { toYMD } from './timeframe';
+import { typeLabel } from './itemTypes';
 
 const COALESCE_MS = 3 * 60 * 1000;
 let lastLogged = null; // { record, key, at }
@@ -54,6 +55,7 @@ export const ACTIVITY_CATEGORIES = [
   { id: 'roadmap', label: 'Roadmap' },
   { id: 'task', label: 'Tugas' },
   { id: 'vision', label: 'Vision' },
+  { id: 'habit', label: 'Habit' },
   { id: 'ai', label: 'AI' },
   { id: 'library', label: 'Folder & riwayat' },
   { id: 'app', label: 'Lainnya' }
@@ -63,9 +65,15 @@ const T = (m, k) => (m && m[k] ? `"${m[k]}"` : '');
 
 export const ACTIVITY_META = {
   app_opened: { cat: 'app', label: () => 'Membuka aplikasi' },
-  item_created: { cat: (m) => (m?.type === 'vision' ? 'vision' : 'roadmap'), label: (m) => `Membuat ${m?.type === 'vision' ? 'vision board' : 'roadmap'} ${T(m, 'title')}${m?.fromVision ? ' dari vision board' : ''}` },
+  habit_logged: { cat: 'habit', label: (m) => `Mencatat habit ${T(m, 'title')}${m?.target ? ` (${m.count}/${m.target})` : ''}` },
+  habit_day_done: { cat: 'habit', label: (m) => `Habit ${T(m, 'title')} tuntas hari ini` },
+  habit_edited: { cat: 'habit', label: (m) => `Mengubah habit ${T(m, 'title')}` },
+  habit_paused: { cat: 'habit', label: (m) => `Menjeda habit ${T(m, 'title')}` },
+  habit_resumed: { cat: 'habit', label: (m) => `Melanjutkan habit ${T(m, 'title')}` },
+  ai_habit: { cat: 'ai', label: (m) => `AI membuat ${m?.count || 1} habit${m?.title ? ` untuk ${T(m, 'title')}` : ''}` },
+  item_created: { cat: (m) => (m?.type === 'vision' ? 'vision' : m?.type === 'habit' ? 'habit' : 'roadmap'), label: (m) => `Membuat ${typeLabel(m?.type)} ${T(m, 'title')}${m?.fromVision ? ' dari vision board' : ''}` },
   item_duplicated: { cat: 'library', label: (m) => `Menduplikat ${T(m, 'title')}` },
-  item_deleted: { cat: 'library', label: (m) => `Menghapus ${m?.type === 'vision' ? 'vision board' : 'roadmap'} ${T(m, 'title')}` },
+  item_deleted: { cat: 'library', label: (m) => `Menghapus ${typeLabel(m?.type)} ${T(m, 'title')}` },
   item_moved: { cat: 'library', label: (m) => `Memindah ${T(m, 'title')} ke ${m?.folder ? `folder "${m.folder}"` : 'luar folder'}` },
   folder_created: { cat: 'library', label: (m) => `Membuat folder ${T(m, 'name')}` },
   folder_renamed: { cat: 'library', label: (m) => `Mengganti nama folder jadi ${T(m, 'name')}` },
@@ -99,8 +107,8 @@ export const ACTIVITY_META = {
   roadmap_jobs_submitted: { cat: 'vision', label: (m) => `Mengantrikan roadmap untuk impian ${T(m, 'goal')}` },
 
   phase_insight: { cat: 'ai', label: (m) => `Minta insight AI untuk fase${m?.step ? ` "${m.step}"` : ''}` },
-  vision_insight: { cat: 'ai', label: (m) => `Cek realistis vision board${m?.score != null ? ` (skor ${m.score})` : ''}` },
-  vision_roadmap_insight: { cat: 'ai', label: (m) => `Evaluasi ${m?.roadmaps || ''} roadmap vision board${m?.score != null ? ` (skor ${m.score})` : ''}` },
+  vision_insight: { cat: 'ai', label: (m) => `Cek realistis vision board${m?.score != null ? ` (skor ${m.score}/100)` : ''}` },
+  vision_roadmap_insight: { cat: 'ai', label: (m) => `Evaluasi ${m?.roadmaps || ''} roadmap vision board${m?.score != null ? ` (skor ${m.score}/100)` : ''}` },
   global_insight: { cat: 'ai', label: (m) => `Membuat insight global${m?.range ? ` (${m.range})` : ''}` },
   ai_reschedule: { cat: 'ai', label: (m) => `Menyusun ulang jadwal ${T(m, 'title')}${m?.range ? ` jadi ${m.range}` : ''}` },
   ai_refine_step: { cat: 'ai', label: (m) => `AI ${m?.action || 'menyempurnakan'} fase ${T(m, 'step')}` },

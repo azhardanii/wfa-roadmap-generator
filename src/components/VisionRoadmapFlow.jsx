@@ -8,6 +8,13 @@ import { buildGoalContext, listRoadmapCandidates } from '../services/visionRoadm
 import { cleanTimeframe, resolveTimeframe, todayYMD } from '../services/timeframe';
 import { JOB_STATUS, batchJobs, isActiveJob } from '../services/roadmapQueue';
 import EnergyCost from './EnergyCost';
+import AutoHabitToggle from './AutoHabitToggle';
+
+const MODE_OPTIONS = [
+  { id: 'roadmap', label: 'Roadmap saja', hint: 'Langkah demi langkah menuju impian ini.' },
+  { id: 'roadmap_habit', label: 'Roadmap + habit', hint: 'Roadmap, lalu task yang berulang dijadikan habit harian.' },
+  { id: 'habit', label: 'Habit saja', hint: 'Tanpa roadmap. AI membuat 1 sampai 4 habit secukupnya untuk mewujudkan impian ini.' }
+];
 
 const DETAIL_OPTIONS = [
   { id: 'ringkas', label: 'Ringkas' },
@@ -62,6 +69,8 @@ export default function VisionRoadmapFlow({
   const [goalText, setGoalText] = useState('');
   const [note, setNote] = useState('');
   const [detailLevel, setDetailLevel] = useState('standar');
+  const [mode, setMode] = useState('roadmap');
+  const [autoHabits, setAutoHabits] = useState(true);
   const [timeframe, setTimeframe] = useState(() => defaultTimeframe(board));
   const [formError, setFormError] = useState('');
   const noteRef = useRef(null);
@@ -132,6 +141,8 @@ export default function VisionRoadmapFlow({
       goalText: goalText.trim(),
       note,
       detailLevel,
+      mode,
+      autoHabits: mode === 'roadmap_habit' && autoHabits,
       timeframe: cleanTimeframe(timeframe),
       context: buildGoalContext(board, { ...currentGoal, text: goalText.trim() })
     });
@@ -296,6 +307,25 @@ export default function VisionRoadmapFlow({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-ink-900/20 focus:border-ink-900 text-sm font-semibold text-ink-900 placeholder:text-ink-400 placeholder:font-normal outline-none resize-none"
                 />
               </div>
+              <fieldset>
+                <legend className="text-[11px] font-extrabold text-ink-700 mb-1.5">Yang dibuat</legend>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {MODE_OPTIONS.map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.id}
+                      aria-pressed={mode === opt.id}
+                      onClick={() => setMode(opt.id)}
+                      className={`py-2 px-1 rounded-xl text-xs leading-tight ${mode === opt.id ? 'sm-press bg-ink-900 text-white font-extrabold' : 'sm-press-soft bg-white text-ink-800 font-semibold'}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] font-semibold text-ink-700">{MODE_OPTIONS.find((o) => o.id === mode)?.hint}</p>
+              </fieldset>
+              {mode === 'roadmap_habit' && <AutoHabitToggle checked={autoHabits} onChange={setAutoHabits} id="flow-auto-habit" />}
+              {mode !== 'habit' && (
               <div>
                 <label className="text-[11px] font-extrabold text-ink-500 flex items-center gap-1.5 mb-1.5">
                   <Layers className="w-3 h-3" /> Kedalaman
@@ -313,9 +343,10 @@ export default function VisionRoadmapFlow({
                   ))}
                 </div>
               </div>
+              )}
               <div>
                 <label className="text-[11px] font-extrabold text-ink-500 flex items-center gap-1.5 mb-1.5">
-                  <Clock className="w-3 h-3" /> Jangka waktu
+                  <Clock className="w-3 h-3" /> {mode === 'habit' ? 'Periode habit' : 'Jangka waktu'}
                 </label>
                 <TimeframePicker value={timeframe} onChange={setTimeframe} compact />
               </div>
@@ -334,7 +365,7 @@ export default function VisionRoadmapFlow({
             <div className="rounded-2xl bg-leaf-100 border-2 border-ink-900 p-3.5 flex items-center gap-3 sm-live-pop">
               <Sparkles className="w-5 h-5 text-leaf-700 shrink-0" />
               <p className="flex-1 text-xs font-extrabold text-ink-900">
-                {doneCount} roadmap siap. Semuanya tersimpan bersama vision board di folder 🎯 {board?.title}.
+                {doneCount} hasil siap. Semuanya tersimpan bersama vision board di folder 🎯 {board?.title}.
               </p>
             </div>
           )}
@@ -368,8 +399,8 @@ export default function VisionRoadmapFlow({
                 onClick={submit}
                 className="sm-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-marigold-300 hover:bg-marigold-200 text-xs font-extrabold text-ink-900"
               >
-                {cursor + 1 < order.length ? 'Buat & lanjut' : 'Buat roadmap'}
-                <EnergyCost action="roadmap" />
+                {cursor + 1 < order.length ? 'Buat & lanjut' : mode === 'habit' ? 'Buat habit' : 'Buat roadmap'}
+                <EnergyCost action={mode === 'habit' ? 'habits_from_goal' : 'roadmap'} />
               </button>
             </>
           )}

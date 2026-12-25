@@ -28,9 +28,12 @@ import { getGlobalInsight, summarizeRoadmapForAI, MOODS } from '../services/insi
 import { listItems } from '../services/library';
 import { getAllActivity, computeHabitStats, recentActivityLines, logActivity } from '../services/activity';
 import { dbGet, dbPut, STORES } from '../services/db';
-import { InsightSection, InsightList, ScoreBadge, formatInsightDate } from './InsightBlocks';
+import { InsightSection, InsightList, ScoreMeter, scoreLabel, formatInsightDate } from './InsightBlocks';
+import { resultReady } from '../services/reveal';
+import { habitsForTracker } from '../services/habits';
 import EnergyCost from './EnergyCost';
 import AiWorking from './AiWorking';
+import { isRoadmapItem } from '../services/itemTypes';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -98,7 +101,7 @@ const VERDICT_TONE = {
   kritis: 'bg-coral-100 text-coral-600'
 };
 
-export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
+export default function GlobalInsightView({ refreshKey, onOpenActivity, onOpenInsights }) {
   const [preset, setPreset] = useState('month');
   const [custom, setCustom] = useState({ start: '', end: todayISO() });
   const [data, setData] = useState({ items: [], activity: [] });
@@ -146,15 +149,16 @@ export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
         return t >= range.start.getTime() && t <= range.end.getTime();
       });
       const roadmapDetails = data.items
-        .filter((it) => it.type !== 'vision' && !it.isLegacyStub)
+        .filter((it) => isRoadmapItem(it) && !it.isLegacyStub)
         .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
         .slice(0, 10)
         .map((it) => summarizeRoadmapForAI(it));
-      const { result, modelUsed } = await getGlobalInsight({ rangeLabel: label, aggregate: payload, habits, recentLog: recentActivityLines(inRange, 40), roadmapDetails });
+      const { result, modelUsed } = await getGlobalInsight({ rangeLabel: label, aggregate: payload, habits, recentLog: recentActivityLines(inRange, 40), roadmapDetails, habitTracker: habitsForTracker(data.items) });
       logActivity('global_insight', null, { range: label });
       const rec = { key: cacheKey, createdAt: new Date().toISOString(), rangeLabel: label, result, modelUsed };
       await dbPut(STORES.INSIGHT_CACHE, rec);
       setAi(rec);
+      resultReady({ title: 'Analisis mendalam siap', body: `Skor ${result.score}/100 · ${scoreLabel(result.score, 'global')}`, targetId: 'global-insight-result', go: onOpenInsights });
     } catch (err) {
       setError(err.message || 'Gagal membuat ringkasan.');
     } finally {
@@ -271,9 +275,9 @@ export default function GlobalInsightView({ refreshKey, onOpenActivity }) {
 
           {r && (
             <div className="space-y-2.5 sm-enter">
-              <div className="flex items-start gap-3 rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4">
-                <ScoreBadge score={r.score} label="Skor" />
-                <p className="font-display text-base sm:text-lg font-extrabold text-ink-900 leading-snug">{r.headline}</p>
+              <div id="global-insight-result" className="space-y-2.5 rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4">
+                <p data-reveal-focus className="font-display text-base sm:text-lg font-extrabold text-ink-900 leading-snug">{r.headline}</p>
+                <ScoreMeter score={r.score} kind="global" reason={r.scoreReason} />
               </div>
               {r.celebrate?.length > 0 && (
                 <InsightSection icon={PartyPopper} title="Layak dirayakan" tone="leaf"><InsightList items={r.celebrate} marker="★" /></InsightSection>

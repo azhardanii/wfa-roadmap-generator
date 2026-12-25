@@ -13,7 +13,9 @@ const COST_LABELS = {
   global_insight: 'Insight keseluruhan',
   vision_insight: 'Cek realistis vision',
   phase_insight: 'Insight fase',
-  refine_step: 'Bantu AI per langkah'
+  refine_step: 'Bantu AI per langkah',
+  habit_from_task: 'Habit dari task roadmap',
+  habits_from_goal: 'Habit dari impian vision'
 };
 const POLL_MS = 4000;
 const WIDE_METHODS = new Set(['SQ', 'FT']);

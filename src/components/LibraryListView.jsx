@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Search, Plus, Sparkles, Copy, Trash2, Folder, CalendarDays, ArrowUpDown, Check } from 'lucide-react';
 import { PaceBadge } from './VisionRoadmapsInsightPanel';
 import { computePace, formatRange } from '../services/timeframe';
+import { isRoadmapItem } from '../services/itemTypes';
 
 const SORTS = {
   updated: { label: 'Terakhir diubah', fn: (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) },
@@ -40,7 +41,7 @@ export default function LibraryListView({ type, items = [], folders = [], onOpen
   const folderName = useMemo(() => new Map(folders.map((f) => [f.id, f.name])), [folders]);
 
   const rows = useMemo(() => {
-    const list = items.filter((i) => (isVision ? i.type === 'vision' : i.type !== 'vision' && !i.isLegacyStub));
+    const list = items.filter((i) => (isVision ? i.type === 'vision' : isRoadmapItem(i) && !i.isLegacyStub));
     return list.map((i) => {
       if (isVision) {
         const goals = (i.areas || []).flatMap((a) => (a.goals || []).filter((g) => (g.period || 'mendatang') !== 'lalu'));

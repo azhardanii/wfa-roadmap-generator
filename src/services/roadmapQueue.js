@@ -48,6 +48,8 @@ export function createJob(input) {
     goalText: String(input.goalText || '').trim(),
     note: String(input.note || '').trim(),
     detailLevel: input.detailLevel || 'standar',
+    mode: ['roadmap', 'roadmap_habit', 'habit'].includes(input.mode) ? input.mode : 'roadmap',
+    autoHabits: Boolean(input.autoHabits),
     timeframe: input.timeframe || null,
     context: input.context || '',
     status: JOB_STATUS.WAITING,

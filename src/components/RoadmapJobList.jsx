@@ -71,7 +71,7 @@ export default function RoadmapJobList({ jobs, allJobs, online = true, onOpenRoa
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-extrabold text-ink-900 truncate">
-                Roadmap {i + 1} · {area?.emoji} {job.status === JOB_STATUS.DONE && job.roadmapTitle ? job.roadmapTitle : job.goalText}
+                {job.mode === 'habit' ? 'Habit' : job.mode === 'roadmap_habit' ? 'Roadmap + habit' : 'Roadmap'} {i + 1} · {area?.emoji} {job.status === JOB_STATUS.DONE && job.roadmapTitle ? job.roadmapTitle : job.goalText}
               </p>
               <p className={`text-[10px] font-bold truncate ${job.status === JOB_STATUS.FAILED ? 'text-coral-600' : 'text-ink-500'}`}>{text}</p>
             </div>

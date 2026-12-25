@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { claimOnboardingBonus } from '../services/accountApi';
 import { isValidTimeframe } from '../services/timeframe';
 import { saveSyncedSetting } from '../services/cloudSync';
+import { isRoadmapItem } from '../services/itemTypes';
 
 const GUIDE_KEY = 'jalur_guide_state'; // 'active' once shown, 'done' after all steps
 const readGuide = () => {
@@ -28,7 +29,7 @@ const writeGuide = (v) => {
 export default function GettingStarted({ items = [], onNewVision, onNewRoadmap, onOpenItem, onNavigate, onOpenCalendar }) {
   const state = useMemo(() => {
     const visions = items.filter((i) => i.type === 'vision');
-    const roadmaps = items.filter((i) => i.type !== 'vision' && !i.isLegacyStub);
+    const roadmaps = items.filter((i) => isRoadmapItem(i) && !i.isLegacyStub);
     const tasks = roadmaps.flatMap((r) => (r.steps || []).flatMap((s) => s.tasks || []));
     const hasInsight =
       visions.some((v) => (v.insights || []).length || (v.roadmapInsights || []).length) ||
