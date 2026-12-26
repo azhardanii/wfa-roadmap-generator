@@ -368,7 +368,7 @@ onRequestPhaseInsight={onRequestPhaseInsight}
                           </div>
 
                           {/* Visual Mini Task Dots & Progress Chip */}
-                          <div className="pt-2.5 mt-1 border-t border-current/15 flex items-center justify-between gap-2 text-[11px]">
+                          <div className="pt-2.5 mt-1 border-t [border-top-color:color-mix(in_srgb,currentColor_15%,transparent)] flex items-center justify-between gap-2 text-[11px]">
                             <div className="flex items-center gap-1 min-w-0 flex-wrap">
                               {(step.tasks || []).slice(0, 6).map((t) => (
                                 <span

@@ -110,10 +110,10 @@ export default function HabitView({ habit, onUpdate, onTap, onDelete, onOpenSour
   return (
     <div className="space-y-4 pb-6">
       <section className="sm-enter rounded-[28px] border-2 border-ink-900 shadow-pop p-5 sm:p-6 bg-gradient-to-br from-leaf-100 via-paper-50 to-marigold-100">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+          <div className="min-w-0 sm:flex-1">
             <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold ${STATUS[status].cls}`}>{STATUS[status].label}</span>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink-900 mt-1.5">{habit.title}</h1>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink-900 mt-1.5 break-words">{habit.title}</h1>
             <p className="text-sm font-semibold text-ink-700 mt-1">
               {formatSchedule(habit)} · {formatDate(habit.start, { year: false })} s/d {formatDate(habit.end)}
               {habit.goalTotal ? ` · target ${formatAmount(habit.goalTotal)}${unit}` : ''}
@@ -125,7 +125,7 @@ export default function HabitView({ habit, onUpdate, onTap, onDelete, onOpenSour
               </button>
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 sm:shrink-0">
             <button type="button" onClick={() => setEditing(true)} className="sm-press-soft inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-xs font-extrabold text-ink-900">
               <Pencil className="w-3.5 h-3.5" aria-hidden="true" /> Edit
             </button>

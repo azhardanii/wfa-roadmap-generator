@@ -74,6 +74,12 @@ const AffiliateView = lazy(() => import('./components/AffiliateView'));
 const FEEDBACK_META_KEY = 'jalur_feedback_meta';
 const LEGACY_DEMO_ID = 'demo-sehat-90-hari';
 const PAGE_PATHS = { admin: '/admin', settings: '/pengaturan', affiliate: '/afiliasi' };
+const GCAL_RESULTS = {
+  connected: { title: 'Google Calendar terhubung', body: 'Task dan habit-mu sedang dikirim ke kalender ARA di Google Calendar.' },
+  denied: { title: 'Izin Google Calendar dibatalkan', body: 'Tidak ada yang berubah. Kamu bisa mencoba lagi dari Pengaturan.', tone: 'info' },
+  scope: { title: 'Izin kalender belum diberikan', body: 'Saat memberi izin di Google, centang akses kalender lalu coba lagi.', tone: 'error' },
+  error: { title: 'Gagal menghubungkan Google Calendar', body: 'Coba lagi dari Pengaturan. Kalau terus gagal, kirim masukan.', tone: 'error' }
+};
 const viewFromPath = (path) => Object.keys(PAGE_PATHS).find((k) => PAGE_PATHS[k] === path) || 'dashboard';
 const FEEDBACK_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000; // 3 days between dismissed auto-prompts
 const MAX_INSIGHT_PHOTOS = 4;
@@ -529,6 +535,20 @@ export default function App() {
     const path = PAGE_PATHS[viewMode] || '/';
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
   }, [viewMode, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const params = new URLSearchParams(window.location.search);
+    const gcal = params.get('gcal');
+    const openId = params.get('open');
+    if (!gcal && !openId) return;
+    params.delete('gcal');
+    params.delete('open');
+    const qs = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    if (gcal) notify(GCAL_RESULTS[gcal] || GCAL_RESULTS.error);
+    if (openId) openItem(openId);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------- Roadmap ----------------
 
@@ -1197,7 +1217,6 @@ export default function App() {
             roadmap={activeItem}
             onUpdateRoadmap={handleUpdateRoadmap}
             onOpenExportModal={() => setIsExportModalOpen(true)}
-            onBackToForm={() => setViewMode('form')}
             onRefineStep={handleRefineStep}
             isRefining={isRefining}
             onRequestDeleteStep={handleRequestDeleteStep}
@@ -1249,23 +1268,25 @@ export default function App() {
             <span className="text-ink-300">|</span>
             <span className="font-semibold">Perencana Langkah Visual</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-ink-500">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-medium text-ink-500">
             <button type="button" onClick={() => setWhatsNewOpen(true)} className="font-extrabold text-ink-700 hover:text-ink-900 hover:underline">
               Yang baru
             </button>
-            <span className="text-ink-300" aria-hidden="true">•</span>
+            <span className="hidden sm:inline text-ink-300" aria-hidden="true">•</span>
             <LegalLinks />
-            <span className="text-ink-300" aria-hidden="true">•</span>
-            <ReportIssueLink className="font-extrabold text-coral-600 hover:text-ink-900 hover:underline inline-flex items-center gap-1" />
-            <span className="text-ink-300" aria-hidden="true">•</span>
-            <button
-              type="button"
-              onClick={() => openFeedback()}
-              className="font-extrabold text-leaf-700 hover:text-ink-900 hover:underline inline-flex items-center gap-1"
-            >
-              <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
-              <span>Beri Masukan</span>
-            </button>
+            <span className="hidden sm:inline text-ink-300" aria-hidden="true">•</span>
+            <div className="flex items-center gap-x-3">
+              <ReportIssueLink className="font-extrabold text-coral-600 hover:text-ink-900 hover:underline inline-flex items-center gap-1" />
+              <span className="text-ink-300" aria-hidden="true">•</span>
+              <button
+                type="button"
+                onClick={() => openFeedback()}
+                className="font-extrabold text-leaf-700 hover:text-ink-900 hover:underline inline-flex items-center gap-1"
+              >
+                <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
+                <span>Beri Masukan</span>
+              </button>
+            </div>
           </div>
         </div>
       </footer>

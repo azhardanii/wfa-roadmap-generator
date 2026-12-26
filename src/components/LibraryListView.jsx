@@ -125,7 +125,7 @@ export default function LibraryListView({ type, items = [], folders = [], onOpen
       )}
 
       {rows.length === 0 ? (
-        <button type="button" onClick={onNew} className="w-full py-14 rounded-3xl border-2 border-dashed border-ink-900/25 hover:border-ink-900 bg-paper-50 text-center">
+        <button type="button" onClick={onNew} className="w-full py-14 px-6 rounded-3xl border-2 border-dashed border-ink-900/25 hover:border-ink-900 bg-paper-50 text-center">
           <span className="text-4xl sm-sticker-bob inline-block" aria-hidden="true">{isVision ? '🌈' : '🧭'}</span>
           <span className="block text-sm font-extrabold text-ink-800 mt-2">{isVision ? 'Belum ada vision board. Tulis impian pertamamu.' : 'Belum ada roadmap. Buat yang pertama.'}</span>
         </button>

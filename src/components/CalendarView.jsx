@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Check, AlertTriangle, ExternalLink, Eye, EyeOff, Loader2, CalendarClock, X, ListChecks } from 'lucide-react';
 import TimeframePicker from './TimeframePicker';
+import GcalChip from './GcalChip';
 import TaskDurationEditor from './TaskDurationEditor';
 import { HabitPlant, HabitTapButton, DayMark } from './HabitPlant';
 import { buildHabitEvents, isHabitItem } from '../services/habits';
@@ -369,6 +370,8 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
         </div>
       </div>
 
+      <GcalChip />
+
       {/* Legend / filters */}
       {(roadmaps.length > 0 || undated.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -456,15 +459,9 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
         <div key={`${view}-${slide.key}`} className={`${slide.dir === 'next' ? 'sm-month-next' : 'sm-month-prev'} rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm overflow-hidden`}>
           {view !== 'agenda' && (
             <div className="grid grid-cols-7 border-b-2 border-ink-900/15 bg-paper-100">
-              {(view === 'week' ? weekDays : DOW).map((d, i) => (
+              {DOW.map((d, i) => (
                 <div key={i} className={`px-1.5 py-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider ${i >= 5 ? 'text-coral-600' : 'text-ink-500'}`}>
-                  {view === 'week' ? (
-                    <>
-                      {DOW[i]} <span className={`ml-0.5 ${d === today ? 'text-coral-600' : 'text-ink-900'}`}>{parseYMD(d).getDate()}</span>
-                    </>
-                  ) : (
-                    d
-                  )}
+                  {d}
                 </div>
               ))}
             </div>

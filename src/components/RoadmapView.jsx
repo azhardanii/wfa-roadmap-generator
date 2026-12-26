@@ -9,7 +9,6 @@ import {
   Plus, 
   Calendar,
   Edit3,
-  ArrowLeft,
   ArrowRight,
   Map,
   GitBranch,
@@ -31,7 +30,6 @@ export default function RoadmapView({
   roadmap,
   onUpdateRoadmap,
   onOpenExportModal,
-  onBackToForm,
   onRefineStep,
   isRefining,
   onRequestDeleteStep,
@@ -233,18 +231,6 @@ export default function RoadmapView({
 
   return (
     <div className="w-full max-w-6xl mx-auto pb-16 sm-enter">
-      {/* Top Back Button */}
-      <div className="flex items-center mb-4">
-        <button
-          type="button"
-          onClick={onBackToForm}
-          className="sm-press-soft whitespace-nowrap inline-flex items-center gap-1.5 text-xs font-extrabold text-ink-900 px-3.5 py-2 rounded-full bg-paper-50 hover:bg-marigold-100"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-          <span>Buat Rencana Baru</span>
-        </button>
-      </div>
-
       {/* HERO MISSION CONTROL DIORAMA BANNER */}
       <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-pine-950 via-pine-900 to-pine-800 text-white p-5 sm:p-7 md:p-8 shadow-pop mb-6 border-2 border-ink-900">
         <div className="absolute inset-0 roadmap-grid-bg-dark opacity-35 pointer-events-none" />
@@ -273,7 +259,7 @@ export default function RoadmapView({
                     setTfDraft(resolveTimeframe('custom', { start: roadmap.timeframe.start, end: roadmap.timeframe.end }));
                     setTfEditing((v) => !v);
                   }}
-                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] text-paper-50 hover:bg-white/20"
+                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] text-paper-50 hover:bg-white/20"
                   title="Ubah jangka waktu"
                 >
                   <Calendar className="w-3 h-3 text-marigold-300 shrink-0" />
@@ -282,7 +268,7 @@ export default function RoadmapView({
                 </button>
               ) : (
                 <>
-                  <div className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] text-paper-50">
+                  <div className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] text-paper-50">
                     <Calendar className="w-3 h-3 text-marigold-300 shrink-0" />
                     <span>Mulai:</span>
                     <input
@@ -404,7 +390,7 @@ export default function RoadmapView({
                   <button
                     type="button"
                     onClick={() => setIsEditingHeader(true)}
-                    className="p-1.5 rounded-full bg-white/12 hover:bg-white/25 text-marigold-200 hover:text-white transition-colors shrink-0 mt-1 border border-white/15"
+                    className="p-1.5 rounded-full bg-white/10 hover:bg-white/25 text-marigold-200 hover:text-white transition-colors shrink-0 mt-1 border border-white/15"
                     title="Edit judul dan ringkasan"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -549,22 +535,22 @@ export default function RoadmapView({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 px-1">
+        <div className="grid grid-cols-2 md:flex md:items-center md:justify-end gap-2">
           {visualMode === 'timeline' && (
             <button
               type="button"
               onClick={handleToggleCollapseAll}
-              className="sm-press-soft whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-ink-800 text-xs font-extrabold"
+              className="sm-press-soft whitespace-nowrap inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-white text-ink-800 text-xs font-extrabold"
             >
               {allCollapsed ? (
                 <>
                   <ChevronsUpDown className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
-                  <span>Buka Semua Tugas</span>
+                  <span>Buka<span className="hidden sm:inline"> Semua</span> Tugas</span>
                 </>
               ) : (
                 <>
                   <ChevronsDownUp className="w-3.5 h-3.5 text-leaf-600 shrink-0" />
-                  <span>Lipat Semua Tugas</span>
+                  <span>Lipat<span className="hidden sm:inline"> Semua</span> Tugas</span>
                 </>
               )}
             </button>
@@ -573,7 +559,7 @@ export default function RoadmapView({
           <button
             type="button"
             onClick={handleAddNewStep}
-            className="sm-press whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-leaf-700 hover:bg-leaf-600 text-white text-xs font-extrabold ml-auto md:ml-0"
+            className="sm-press whitespace-nowrap inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full bg-leaf-700 hover:bg-leaf-600 text-white text-xs font-extrabold col-start-2"
           >
             <Plus className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
             <span>Tambah Langkah</span>

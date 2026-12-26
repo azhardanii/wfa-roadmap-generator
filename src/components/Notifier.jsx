@@ -22,16 +22,18 @@ function Toast({ toast, remove }) {
   return (
     <div
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(false)}
       onFocus={() => setHover(true)}
       onBlur={() => setHover(false)}
       className={`pointer-events-auto w-full sm:w-[360px] rounded-2xl border-2 shadow-pop p-3 flex items-start gap-2.5 sm-live-pop ${tone.box}`}
     >
       <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${tone.iconCls}`} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-extrabold text-ink-900">{toast.title}</p>
-        {toast.body && <p className="mt-0.5 text-xs font-semibold text-ink-700 leading-relaxed">{toast.body}</p>}
+      <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-28">
+          <p className="text-sm font-extrabold text-ink-900">{toast.title}</p>
+          {toast.body && <p className="mt-0.5 text-xs font-semibold text-ink-700 leading-relaxed break-words">{toast.body}</p>}
+        </div>
         {toast.action && (
           <button
             type="button"
@@ -39,7 +41,7 @@ function Toast({ toast, remove }) {
               toast.action.run();
               onClose();
             }}
-            className="sm-press mt-2 inline-flex items-center px-3.5 py-1.5 rounded-full bg-ink-900 text-white text-xs font-extrabold hover:bg-ink-800"
+            className="sm-press shrink-0 inline-flex items-center min-h-[36px] px-3.5 py-1.5 rounded-full bg-ink-900 text-white text-xs font-extrabold hover:bg-ink-800"
           >
             {toast.action.label}
           </button>

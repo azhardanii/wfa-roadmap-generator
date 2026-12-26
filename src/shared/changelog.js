@@ -10,10 +10,12 @@ export const CHANGELOG = [
       'Dari vision board kamu bisa membuat roadmap saja, roadmap plus habit, atau habit saja.',
       'Selesai memproses AI, halaman langsung bergulir ke hasilnya dan muncul notifikasi.',
       'Skor AI sekarang tampil sebagai angka dari 100, lengkap dengan artinya dan alasan singkatnya.',
+      'Kalender ARA bisa disambungkan ke Google Calendar dari Pengaturan. Task roadmap dan habit masuk ke kalender bernama ARA dan ikut berubah sendiri tiap kali kamu menambah, mengubah, mencentang, atau menghapus di ARA.',
       'Tombol Pakai di hasil Cek Realistis sekarang menampilkan goal lama dan saran AI berdampingan sebelum diganti. Setelah diganti muncul notifikasi dengan tombol Batalkan.',
       'Target total habit sekarang wajib diisi dan tampil paling depan di form habit, karena dari angka inilah jumlah per sesi dibagi ke jadwalmu. Habit lama tanpa target diisi otomatis dari jadwalnya.',
       'Ubah jadwal atau tanggal habit, jumlah per sesinya dihitung ulang otomatis. Nama habit, catatan, dan task roadmap asalnya ikut menyesuaikan.',
-      'Tombol Evaluasi di halaman habit (1 Energy): ARA membaca progres dan hari yang bolong, memberi skor, lalu menyusun strategi. Saran ubah rencananya bisa langsung dipakai.'
+      'Tombol Evaluasi di halaman habit (1 Energy): ARA membaca progres dan hari yang bolong, memberi skor, lalu menyusun strategi. Saran ubah rencananya bisa langsung dipakai.',
+      'Tampilan di HP dirapikan: header tidak lagi tembus pandang, judul habit tidak terjepit tombol, notifikasi lebih ringkas dan hilang sendiri setelah disentuh, serta footer dan kalender mingguan lebih rapi.'
     ]
   },
   {

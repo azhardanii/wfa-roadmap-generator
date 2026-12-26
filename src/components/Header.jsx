@@ -126,7 +126,7 @@ export default function Header({ onNavigate, onOpenHistory, onNewRoadmap, onNewV
 
   return (
     <>
-      <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-paper-50/92 border-b-2 border-ink-900/15">
+      <header className="sticky top-0 z-30 w-full backdrop-blur-md bg-paper-50/95 border-b-2 border-ink-900/15">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Logo onClick={() => onNavigate('dashboard')} />
 
