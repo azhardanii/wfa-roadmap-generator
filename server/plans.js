@@ -22,9 +22,52 @@ export const ACTION_COSTS = {
   vision_insight: 2,
   phase_insight: 1,
   refine_step: 1,
-  habit_from_task: 1,
-  habits_from_goal: 3
+  habit_from_task: 2,
+  habits_from_goal: 2
 };
+
+// Actions billed per item in the AI reply: the first item is paid up front, each extra item
+// is charged after the reply arrives. If Energy runs out, the reply is cut to what was paid.
+export const PER_ITEM_ACTIONS = {
+  habits_from_goal: { key: 'habits', max: 4 }
+};
+
+export function readItems(text, key) {
+  try {
+    const clean = String(text || '').replace(/```json|```/g, '').trim();
+    const match = clean.match(/\{[\s\S]*\}/);
+    const obj = JSON.parse(match ? match[0] : clean);
+    return Array.isArray(obj?.[key]) ? { obj, list: obj[key] } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Charges the extra items of a per-item action. chargeOne(i) returns { ok, cost, balance }. */
+export async function chargeExtraItems(action, text, chargeOne) {
+  const rule = PER_ITEM_ACTIONS[action];
+  const parsed = rule ? readItems(text, rule.key) : null;
+  if (!parsed) return { text, extraCost: 0, balance: null, trimmed: 0 };
+  const list = parsed.list.slice(0, rule.max);
+  let paid = Math.min(1, list.length);
+  let extraCost = 0;
+  let balance = null;
+  for (let i = 1; i < list.length; i += 1) {
+    let r = null;
+    try {
+      r = await chargeOne(i);
+    } catch {
+      r = null;
+    }
+    if (!r?.ok) break;
+    paid += 1;
+    extraCost += Number(r.cost) || 0;
+    if (r.balance != null) balance = r.balance;
+  }
+  const trimmed = parsed.list.length - paid;
+  const out = trimmed > 0 || parsed.list.length !== list.length ? JSON.stringify({ ...parsed.obj, [rule.key]: list.slice(0, paid), trimmed: list.length - paid }) : text;
+  return { text: out, extraCost, balance, trimmed: list.length - paid };
+}
 
 export const CREDIT_PRICING = {
   pricePerCredit: 250,

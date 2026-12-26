@@ -3,7 +3,7 @@
 import { executeGeminiFallback } from './geminiHandler.js';
 import { HttpError, getAdmin, verifyUser, ensureAppUser, creditSummary } from './account.js';
 import { handleLynkWebhook } from './lynk.js';
-import { CREDITS, ACTION_COSTS, usageWindow } from './plans.js';
+import { CREDITS, ACTION_COSTS, usageWindow, chargeExtraItems } from './plans.js';
 import { handleBillingOptions, handlePaymentMethods, handleCreateCheckout, handleOrderStatus, reconcileUser } from './billing.js';
 import {
   handleUpdateMe,
@@ -171,7 +171,12 @@ async function handleAi(request, env, pathAction = null) {
   try {
     const result = await executeGeminiFallback({ prompt, temperature: built.temperature, responseMimeType: built.responseMimeType, images: body.images }, env);
     await logAiUsage(admin, env, { userId: user.id, ledgerId: row.ledger_id, action, model: result.modelUsed, usage: result.usage, ok: true, startedAt });
-    return json({ text: result.text, modelUsed: result.modelUsed, cost, credits: credits(row.balance) });
+    const extra = await chargeExtraItems(action, result.text, async () => {
+      const { data: more } = await admin.rpc('spend_credits', { p_user: user.id, p_action: action, p_cost: cost, p_daily_limit: CREDITS.dailyActions, p_day_since: dayStart.toISOString() });
+      const r = Array.isArray(more) ? more[0] : more;
+      return { ok: Boolean(r?.allowed), cost, balance: r?.balance };
+    });
+    return json({ text: extra.text, modelUsed: result.modelUsed, cost: cost + extra.extraCost, trimmed: extra.trimmed, credits: credits(extra.balance ?? row.balance) });
   } catch (err) {
     await admin.rpc('refund_credits', { p_ledger_id: row.ledger_id });
     await logAiUsage(admin, env, { userId: user.id, ledgerId: row.ledger_id, action, model: null, usage: err?.usage, ok: false, startedAt });
@@ -197,7 +202,8 @@ async function handleAiWithCore({ env, core, admin, user, action, built, prompt,
   try {
     const result = await executeGeminiFallback({ prompt, temperature: built.temperature, responseMimeType: built.responseMimeType, images }, env);
     await logAiUsage(admin, env, { userId: user.id, ledgerId: null, action, model: result.modelUsed, usage: result.usage, ok: true, startedAt });
-    return json({ text: result.text, modelUsed: result.modelUsed, cost: spend.cost, credits: credits(spend.balance) });
+    const extra = await chargeExtraItems(action, result.text, (i) => spendCoreEnergy(core, user.email, action, `${ref}:${i}`));
+    return json({ text: extra.text, modelUsed: result.modelUsed, cost: (spend.cost || 0) + extra.extraCost, trimmed: extra.trimmed, credits: credits(extra.balance ?? spend.balance) });
   } catch (err) {
     if (spend.cost > 0) await refundCoreEnergy(core, ref);
     await logAiUsage(admin, env, { userId: user.id, ledgerId: null, action, model: null, usage: err?.usage, ok: false, startedAt });

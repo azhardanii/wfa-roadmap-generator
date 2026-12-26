@@ -15,7 +15,7 @@ const COST_LABELS = {
   phase_insight: 'Insight fase',
   refine_step: 'Bantu AI per langkah',
   habit_from_task: 'Habit dari task roadmap',
-  habits_from_goal: 'Habit dari impian vision'
+  habits_from_goal: 'Habit dari impian vision (per habit)'
 };
 const POLL_MS = 4000;
 const WIDE_METHODS = new Set(['SQ', 'FT']);

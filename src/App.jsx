@@ -752,7 +752,8 @@ export default function App() {
       }
 
       if (job.mode === 'habit') {
-        const { habits } = await generateHabitsFromGoal({ goal: job.goalText, context: job.context, note: job.note, timeframe: job.timeframe });
+        const { habits, trimmed } = await generateHabitsFromGoal({ goal: job.goalText, context: job.context, note: job.note, timeframe: job.timeframe });
+        if (trimmed > 0) notify({ title: `Energy cukup untuk ${habits.length} habit`, body: `AI mengusulkan ${habits.length + trimmed} habit untuk "${job.goalText}". Sisanya bisa kamu buat manual dari tab Habit.`, tone: 'error', duration: 12000 });
         const created = [];
         for (const h of habits) {
           created.push(await habitApiRef.current.handleCreateHabit({ ...h, sourceJobId: job.id }, { source: { visionId: job.boardId, goalId: job.goalId }, folderId, open: false, quiet: true }));

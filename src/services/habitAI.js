@@ -52,7 +52,7 @@ export async function generateHabitsFromGoal({ goal, context = '', note = '', ti
   const parsed = parseJSON(data.text);
   const list = (Array.isArray(parsed?.habits) ? parsed.habits : Array.isArray(parsed) ? parsed : []).slice(0, 4).map((h) => sanitizeHabit(h, { start, end }));
   if (!list.length) throw new Error('AI tidak mengusulkan habit. Coba tambahkan catatan yang lebih jelas.');
-  return { habits: list, modelUsed: data.modelUsed };
+  return { habits: list, modelUsed: data.modelUsed, trimmed: Number(data.trimmed || parsed?.trimmed) || 0, cost: data.cost };
 }
 
 export function habitCandidates(roadmap) {

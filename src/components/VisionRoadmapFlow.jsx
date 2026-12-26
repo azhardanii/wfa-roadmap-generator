@@ -13,7 +13,7 @@ import AutoHabitToggle from './AutoHabitToggle';
 const MODE_OPTIONS = [
   { id: 'roadmap', label: 'Roadmap saja', hint: 'Langkah demi langkah menuju impian ini.' },
   { id: 'roadmap_habit', label: 'Roadmap + habit', hint: 'Roadmap, lalu task yang berulang dijadikan habit harian.' },
-  { id: 'habit', label: 'Habit saja', hint: 'Tanpa roadmap. AI membuat 1 sampai 4 habit secukupnya untuk mewujudkan impian ini.' }
+  { id: 'habit', label: 'Habit saja', hint: 'Tanpa roadmap. AI membuat 1 sampai 4 habit secukupnya untuk mewujudkan impian ini. Energy dihitung per habit yang jadi.' }
 ];
 
 const DETAIL_OPTIONS = [
@@ -401,6 +401,7 @@ export default function VisionRoadmapFlow({
               >
                 {cursor + 1 < order.length ? 'Buat & lanjut' : mode === 'habit' ? 'Buat habit' : 'Buat roadmap'}
                 <EnergyCost action={mode === 'habit' ? 'habits_from_goal' : 'roadmap'} />
+                {mode === 'habit' && <span className="text-[10px] font-extrabold text-ink-800">/habit</span>}
               </button>
             </>
           )}

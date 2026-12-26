@@ -3,7 +3,7 @@ import { test as base, expect } from '@playwright/test';
 export const ACCOUNT = {
   user: { email: 'tester@ara.test', name: 'Penguji Ara', avatar: null, role: 'member', aiContext: '' },
   credits: { balance: 60, lowBalance: 5 },
-  costs: { roadmap: 5, global_insight: 10, vision_roadmaps_insight: 3, reschedule: 3, vision_insight: 2, phase_insight: 1, refine_step: 1, habit_from_task: 1, habits_from_goal: 3 },
+  costs: { roadmap: 5, global_insight: 10, vision_roadmaps_insight: 3, reschedule: 3, vision_insight: 2, phase_insight: 1, refine_step: 1, habit_from_task: 2, habits_from_goal: 2 },
   onboarding: { bonus: 25, claimed: true },
   affiliate: null,
   consent: { accepted: true, version: '2026-12-23' },

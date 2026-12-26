@@ -34,3 +34,38 @@ describe('Energy pricing', () => {
     expect(() => normalizePricing({ pricePerCredit: 50, custom: { min: 10 }, packs: [] })).toThrow('Minimal isi sendiri');
   });
 });
+
+describe('per-habit billing', () => {
+  const reply = JSON.stringify({ habits: [{ title: 'A' }, { title: 'B' }, { title: 'C' }] });
+
+  it('charges each extra habit after the first', async () => {
+    const { ACTION_COSTS, chargeExtraItems } = await import('./plans.js');
+    expect(ACTION_COSTS.habit_from_task).toBe(2);
+    expect(ACTION_COSTS.habits_from_goal).toBe(2);
+    const calls = [];
+    const out = await chargeExtraItems('habits_from_goal', reply, async (i) => {
+      calls.push(i);
+      return { ok: true, cost: 2, balance: 10 - i * 2 };
+    });
+    expect(calls).toEqual([1, 2]);
+    expect(out).toMatchObject({ extraCost: 4, balance: 6, trimmed: 0, text: reply });
+  });
+
+  it('cuts the reply to the habits that were paid for', async () => {
+    const { chargeExtraItems } = await import('./plans.js');
+    const out = await chargeExtraItems('habits_from_goal', reply, async (i) => (i === 1 ? { ok: true, cost: 2, balance: 0 } : { ok: false }));
+    expect(out.extraCost).toBe(2);
+    expect(out.trimmed).toBe(1);
+    expect(JSON.parse(out.text).habits.map((h) => h.title)).toEqual(['A', 'B']);
+    const thrown = await chargeExtraItems('habits_from_goal', reply, async () => {
+      throw new Error('down');
+    });
+    expect(JSON.parse(thrown.text).habits).toHaveLength(1);
+  });
+
+  it('leaves other actions untouched', async () => {
+    const { chargeExtraItems } = await import('./plans.js');
+    const out = await chargeExtraItems('roadmap', reply, async () => ({ ok: true }));
+    expect(out).toMatchObject({ text: reply, extraCost: 0, trimmed: 0 });
+  });
+});
