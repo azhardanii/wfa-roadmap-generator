@@ -30,7 +30,6 @@ import {
   removePhoto,
   updatePhoto,
   countGoals,
-  replaceGoalText,
   addCustomArea,
   MAX_CUSTOM_AREAS,
   MAX_PHOTOS
@@ -38,7 +37,7 @@ import {
 import VisionPhoto from './VisionPhoto';
 import PhotoCropDialog from './PhotoCropDialog';
 import { isSquareish } from '../services/photoCrop';
-import { VisionInsightResult } from './VisionInsightPanel';
+import { VisionInsightResult, useApplySmarter } from './VisionInsightPanel';
 import EnergyCost from './EnergyCost';
 import AiWorking from './AiWorking';
 
@@ -344,6 +343,7 @@ export function GoalInput({ onAdd, placeholder }) {
 
 export default function VisionWizard({ board, onChange, onFinish, onCancel, onRequestInsight, onFinishAndMakeRoadmaps }) {
   const [stepIdx, setStepIdx] = useState(0);
+  const applySmarter = useApplySmarter(board, onChange);
   const [areaIdx, setAreaIdx] = useState(0);
   const [flipKey, setFlipKey] = useState(0);
   const [question, setQuestion] = useState(() => PROMPT_QUESTIONS[Math.floor(Math.random() * PROMPT_QUESTIONS.length)]);
@@ -683,7 +683,8 @@ export default function VisionWizard({ board, onChange, onFinish, onCancel, onRe
                 <div id={`insight-${rec.id}`} className="rounded-2xl bg-paper-50 border-2 border-marigold-400/60 p-3 sm-enter">
                   <VisionInsightResult
                     insight={rec}
-                    onApplySmarter={(oldText, newText) => onChange(replaceGoalText(board, oldText, newText))}
+                    board={board}
+                    onApplySmarter={applySmarter}
                   />
                 </div>
               )}

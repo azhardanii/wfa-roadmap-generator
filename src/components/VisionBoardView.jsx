@@ -23,7 +23,7 @@ import {
   Crop
 } from 'lucide-react';
 import { PALETTES, areaInfo, boardAreaInfo, buildVisionPrompt, readableAccent, textOn } from '../services/visionImageGen';
-import { addGoal, removeGoal, replaceGoalText, countGoals, updatePhoto } from '../services/visionOps';
+import { addGoal, removeGoal, countGoals, updatePhoto } from '../services/visionOps';
 import { downloadCanvasAsPng } from '../services/exportImage';
 import VisionPhoto from './VisionPhoto';
 import FloatingPanel from './FloatingPanel';
@@ -32,7 +32,7 @@ import { reveal } from '../services/reveal';
 import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { EditHeader, AreaEditCard, ColumnDropEnd, AddAreaCard, PastCard, PhotosCard, StyleCard } from './VisionBoardEdit';
 import { arrangeAreas, moveArea, neighborMove } from '../services/visionLayout';
-import VisionInsightPanel from './VisionInsightPanel';
+import VisionInsightPanel, { useApplySmarter } from './VisionInsightPanel';
 import { PhotoUploader } from './VisionWizard';
 import VisionRoadmapsInsightPanel, { PaceBadge } from './VisionRoadmapsInsightPanel';
 import { JOB_STATUS, isActiveJob, queuePosition } from '../services/roadmapQueue';
@@ -200,6 +200,7 @@ export default function VisionBoardView({
   onLogActivity
 }) {
   const [rmLoading, setRmLoading] = useState(false);
+  const applySmarter = useApplySmarter(board, onUpdate);
   const summaryById = useMemo(() => new Map(librarySummaries.map((x) => [x.id, x])), [librarySummaries]);
   const existingIds = useMemo(() => new Set(librarySummaries.map((x) => x.id)), [librarySummaries]);
   const jobByGoal = useMemo(() => {
@@ -659,7 +660,8 @@ export default function VisionBoardView({
           <VisionInsightPanel
             key={(board.insights || []).length}
             insights={board.insights}
-            onApplySmarter={(oldText, newText) => onUpdate(replaceGoalText(board, oldText, newText))}
+            board={board}
+            onApplySmarter={applySmarter}
           />
         </div>
       )}

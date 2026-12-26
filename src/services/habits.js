@@ -303,6 +303,11 @@ export function openSlots(habit, today = todayYMD()) {
   return dueDays(habit).filter((d) => d > today || (d === today && !isDoneOn(habit, d))).length;
 }
 
+export function defaultGoal(habit) {
+  const sessions = habit ? dueDays(habit).length : 0;
+  return sessions && habit.amount > 0 ? Math.min(MAX_AMOUNT * 100, round2(sessions * habit.amount)) : null;
+}
+
 export function suggestAmount(habit, today = todayYMD()) {
   if (!(habit?.goalTotal > 0)) return null;
   const slots = openSlots(habit, today);

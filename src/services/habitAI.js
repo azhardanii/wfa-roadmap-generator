@@ -1,5 +1,5 @@
 import { callAIProxy } from './aiClient';
-import { cleanSchedule, MAX_AMOUNT, habitStats, dueDays, isoWeekday, isDoneOn, dayState, formatSchedule, habitStatus, progressLabel, daysLeft } from './habits';
+import { cleanSchedule, MAX_AMOUNT, normalizeHabit, defaultGoal, habitStats, dueDays, isoWeekday, isDoneOn, dayState, formatSchedule, habitStatus, progressLabel, daysLeft } from './habits';
 import { cleanTimeframe, todayYMD, addDays } from './timeframe';
 
 function parseJSON(text) {
@@ -20,7 +20,7 @@ export function sanitizeHabit(raw, { start, end }) {
   const schedule = cleanSchedule(r.schedule);
   if (schedule.kind === 'dates') schedule.dates = schedule.dates.filter((d) => d >= start && d <= end);
   const fixed = schedule.kind === 'dates' && !schedule.dates.length ? cleanSchedule({ kind: 'daily' }) : schedule;
-  return {
+  const habit = {
     title: txt(r.title, 120) || 'Habit baru',
     why: txt(r.why, 400),
     tip: txt(r.tip, 400),
@@ -31,6 +31,7 @@ export function sanitizeHabit(raw, { start, end }) {
     start,
     end
   };
+  return habit.goalTotal ? habit : { ...habit, goalTotal: defaultGoal(normalizeHabit(habit, start)) };
 }
 
 export async function generateHabitFromTask({ roadmap, step, task }) {

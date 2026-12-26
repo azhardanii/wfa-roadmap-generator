@@ -1,10 +1,57 @@
-import React, { useState } from 'react';
-import { Eye, GitCompare, ListChecks, Rocket, TrendingUp, AlertTriangle, Repeat, Trophy, XCircle, Wand2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, GitCompare, ListChecks, Rocket, TrendingUp, AlertTriangle, Repeat, Trophy, XCircle, Wand2, Check } from 'lucide-react';
 import { InsightSection, InsightList, ScoreMeter, scoreLabel, RealismBadge, InsightDropdown, formatInsightDate } from './InsightBlocks';
 import { AREA_LABELS } from '../services/visionImageGen';
+import { replaceGoalText } from '../services/visionOps';
+import { notify } from '../services/notify';
+import ApplySuggestionDialog from './ApplySuggestionDialog';
 
-export function VisionInsightResult({ insight, onApplySmarter }) {
+const norm = (t) => String(t || '').trim().toLowerCase();
+
+function goalIndex(board) {
+  const map = new Map();
+  (board?.areas || []).forEach((a) => (a.goals || []).forEach((g) => map.set(norm(g.text), a.label || AREA_LABELS[a.key] || '')));
+  return map;
+}
+
+export function useApplySmarter(board, commit) {
+  const ref = useRef(board);
+  useEffect(() => {
+    ref.current = board;
+  }, [board]);
+  return useCallback(
+    (from, to) => {
+      const next = replaceGoalText(ref.current, from, to);
+      if (next === ref.current) {
+        notify({ title: 'Goal tidak ditemukan', body: `"${from}" sudah tidak ada di papan, mungkin sudah kamu ubah.`, tone: 'error' });
+        return;
+      }
+      ref.current = next;
+      commit(next);
+      notify({
+        title: 'Goal diganti dengan saran AI',
+        body: `"${from}" sekarang jadi "${to}".`,
+        action: {
+          label: 'Batalkan',
+          run: () => {
+            const back = replaceGoalText(ref.current, to, from);
+            if (back === ref.current) return;
+            ref.current = back;
+            commit(back);
+            notify({ title: 'Goal dikembalikan', body: `"${from}"`, tone: 'info', duration: 4000 });
+          }
+        }
+      });
+    },
+    [commit]
+  );
+}
+
+export function VisionInsightResult({ insight, board, onApplySmarter }) {
   const r = insight.result || {};
+  const [pending, setPending] = useState(null);
+  const goals = useMemo(() => goalIndex(board), [board]);
+  const closePending = useCallback(() => setPending(null), []);
   return (
     <div className="space-y-2">
       <ScoreMeter score={r.overallScore || 0} kind="realism" reason={r.scoreReason} />
@@ -56,15 +103,20 @@ export function VisionInsightResult({ insight, onApplySmarter }) {
                   <div className="mt-1.5 flex items-start gap-1.5 text-leaf-700">
                     <Wand2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span className="flex-1"><b>Versi lebih tajam:</b> {g.smarterVersion}</span>
-                    {onApplySmarter && (
+                    {onApplySmarter && (board && goals.has(norm(g.smarterVersion)) && !goals.has(norm(g.goal)) ? (
+                      <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-extrabold text-leaf-700">
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" /> Dipakai
+                      </span>
+                    ) : board && !goals.has(norm(g.goal)) ? null : (
                       <button
                         type="button"
-                        onClick={() => onApplySmarter(g.goal, g.smarterVersion)}
-                        className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-leaf-700 text-white hover:bg-leaf-600"
+                        onClick={() => setPending({ from: g.goal, to: g.smarterVersion, area: goals.get(norm(g.goal)) })}
+                        aria-label={`Pakai versi lebih tajam untuk ${g.goal}`}
+                        className="sm-press-soft shrink-0 min-h-8 text-[11px] font-extrabold px-3 py-1 rounded-full bg-leaf-700 text-white hover:bg-leaf-600"
                       >
                         Pakai
                       </button>
-                    )}
+                    ))}
                   </div>
                 )}
               </li>
@@ -78,11 +130,22 @@ export function VisionInsightResult({ insight, onApplySmarter }) {
           <InsightList items={r.topActions} marker="num" />
         </InsightSection>
       )}
+      {pending && (
+        <ApplySuggestionDialog
+          title="Ganti goal dengan saran AI?"
+          context={pending.area ? `Area ${pending.area}` : ''}
+          from={pending.from}
+          to={pending.to}
+          confirmText="Ganti goal"
+          onConfirm={() => onApplySmarter(pending.from, pending.to)}
+          onClose={closePending}
+        />
+      )}
     </div>
   );
 }
 
-export default function VisionInsightPanel({ insights = [], onApplySmarter }) {
+export default function VisionInsightPanel({ insights = [], board, onApplySmarter }) {
   const [openId, setOpenId] = useState(insights[insights.length - 1]?.id || null);
   if (!insights.length) return null;
   return (
@@ -97,7 +160,7 @@ export default function VisionInsightPanel({ insights = [], onApplySmarter }) {
           title={`✨ Cek Realistis${ins.result?.focusAreaKey ? ` · ${AREA_LABELS[ins.result.focusAreaKey] || ''}` : ''} · ${ins.result?.overallScore != null ? `${ins.result.overallScore}/100 · ${scoreLabel(ins.result.overallScore, 'realism')}` : 'skor -'}`}
           subtitle={formatInsightDate(ins.createdAt)}
         >
-          <VisionInsightResult insight={ins} onApplySmarter={onApplySmarter} />
+          <VisionInsightResult insight={ins} board={board} onApplySmarter={onApplySmarter} />
         </InsightDropdown>
       ))}
     </div>

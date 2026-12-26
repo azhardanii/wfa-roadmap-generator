@@ -87,6 +87,10 @@ test('habit manual bisa dibuat dan diedit jadwalnya', async ({ page, api: _api }
   await page.getByRole('button', { name: 'Sen', exact: true }).click();
   await page.getByRole('button', { name: 'Kam', exact: true }).click();
   await page.getByRole('button', { name: 'Buat habit' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Isi target total dulu' })).toBeVisible();
+  await page.getByLabel('Target total').fill('20');
+  await expect(page.getByLabel('Per sesi')).not.toHaveValue('1');
+  await page.getByRole('button', { name: 'Buat habit' }).click();
   await expect(page.getByRole('heading', { name: 'Baca buku' })).toBeVisible();
   await expect(page.getByText(/Sen, Kam/).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Bunga habit ini' })).toBeVisible();
@@ -111,6 +115,39 @@ test('cek realistis vision: hasil di-scroll, ada notifikasi, skor x/100 dengan l
   await expect(page.getByText('Goal karier jelas, tapi targetnya belum terukur.')).toBeVisible();
   await page.getByRole('button', { name: 'Cara membaca skor' }).click();
   await expect(page.getByText('← kamu di sini')).toBeVisible();
+});
+
+test('vision: pakai versi lebih tajam minta konfirmasi, lalu bisa dibatalkan', async ({ page, api }) => {
+  api.aiReplies.vision_insight = { overallScore: 62, verdict: 'Cukup realistis.', perGoal: [{ goal: 'Naik jabatan jadi team lead', realism: 'menantang', reason: 'Belum ada tenggat.', smarterVersion: 'Jadi team lead sebelum Desember 2027' }] };
+  await openApp(page);
+  await page.getByRole('button', { name: 'Vision board' }).first().click();
+  await expect(page.getByText('Mulai dari area hidupmu')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: /Karier/ }).first().click();
+  await page.getByRole('button', { name: /Lanjut/ }).click();
+  const goalInput = page.getByPlaceholder(/Contoh:/).first();
+  await goalInput.fill('Naik jabatan jadi team lead');
+  await goalInput.press('Enter');
+  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: /Lanjut/ }).click();
+  await page.getByRole('button', { name: /Buka Papanku/ }).click();
+  await page.getByRole('button', { name: /^Cek Realistis/ }).first().click();
+  await expect(page.getByText('Cek Realistis selesai')).toBeVisible({ timeout: 15000 });
+
+  await page.getByRole('button', { name: 'Pakai versi lebih tajam untuk Naik jabatan jadi team lead' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ganti goal dengan saran AI?' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Naik jabatan jadi team lead')).toBeVisible();
+  await expect(dialog.getByText('Jadi team lead sebelum Desember 2027')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Goal diganti dengan saran AI')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Pakai versi lebih tajam untuk Naik jabatan jadi team lead' }).click();
+  await dialog.getByRole('button', { name: 'Ganti goal' }).click();
+  await expect(page.getByText('Goal diganti dengan saran AI')).toBeVisible();
+  await expect(page.getByText('Dipakai', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Batalkan' }).click();
+  await expect(page.getByText('Goal dikembalikan')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pakai versi lebih tajam untuk Naik jabatan jadi team lead' })).toBeVisible();
 });
 
 test('vision: habit saja membuat habit dan menautkannya ke impian', async ({ page, api }) => {
@@ -171,7 +208,7 @@ test('edit jadwal 4x seminggu ke setiap hari menghitung ulang per sesi, judul ik
     encouragement: 'Pelan asal rutin.'
   };
   await page.getByRole('button', { name: /Evaluasi habit ini/ }).click();
-  await expect(page.getByText('Skor 72/100 · Cukup terjaga')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Skor 72\/100 · Cukup terjaga/ })).toBeVisible();
   await expect(page.getByText('Ritme harian masih aman')).toBeVisible();
   expect(api.calls.some((c) => c.path === '/api/ai/habit_insight')).toBe(true);
   await page.getByRole('button', { name: 'Pakai saran ini' }).click();

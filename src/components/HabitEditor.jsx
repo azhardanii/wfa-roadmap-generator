@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, X, RefreshCw } from 'lucide-react';
-import { HABIT_KINDS, KIND_LABELS, WEEKDAY_SHORT, MAX_AMOUNT, cleanSchedule, dueDays, formatAmount, normalizeHabit, habitStats, openSlots, suggestAmount, rewriteHabitText } from '../services/habits';
+import { HABIT_KINDS, KIND_LABELS, WEEKDAY_SHORT, MAX_AMOUNT, cleanSchedule, formatAmount, normalizeHabit, habitStats, openSlots, suggestAmount, rewriteHabitText, defaultGoal } from '../services/habits';
 import { addDays, todayYMD, formatDate } from '../services/timeframe';
 
 const field = 'w-full rounded-xl border-2 border-ink-900/20 bg-white px-3 py-2 text-sm font-bold text-ink-900 outline-none focus:border-ink-900';
@@ -37,12 +37,14 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
   const today = todayYMD();
   const [draft, setDraft] = useState(() => {
     const schedule = habit?.schedule || { kind: 'daily', weekdays: [], monthDays: [], dates: [] };
+    const goal = habit?.goalTotal ?? (habit?.start ? defaultGoal(normalizeHabit(habit, today)) : null);
     return {
       title: habit?.title || '',
       why: habit?.why || '',
       tip: habit?.tip || '',
       amount: String(habit?.amount ?? 1).replace('.', ','),
-      goalTotal: habit?.goalTotal == null ? '' : String(habit.goalTotal).replace('.', ','),
+      goalTotal: goal == null ? '' : String(goal).replace('.', ','),
+      goalFilled: habit?.goalTotal == null && goal != null,
       unit: habit?.unit || '',
       schedule,
       start: habit?.start || today,
@@ -92,15 +94,14 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
   const preview = previewOf(habit, draft);
   const pstats = preview ? habitStats(preview, today) : null;
   const slots = preview ? openSlots(preview, today) : 0;
-  const sessionsAvail = preview ? dueDays(preview).length : 0;
   const unitText = draft.unit ? ` ${draft.unit}` : '';
   const leftAmount = pstats && goalNow > 0 ? Math.max(0, goalNow - pstats.doneAmount) : 0;
   const sessionsLeftNeeded = amountNow > 0 ? Math.ceil(leftAmount / amountNow - 1e-9) : 0;
-  const summary = !(amountNow > 0)
-    ? 'Tiap jadwal cukup diketuk sekali. Isi jumlah per sesi dulu.'
-    : goalNow > 0
-      ? `Tiap jadwal diketuk sekali = ${formatAmount(amountNow)}${unitText}.${pstats?.doneAmount ? ` Sudah terkumpul ${formatAmount(pstats.doneAmount)}${unitText}.` : ''} Sisa ${formatAmount(leftAmount)}${unitText} butuh ${sessionsLeftNeeded} sesi, jadwalmu masih menyediakan ${slots} sesi.${sessionsLeftNeeded > slots ? ' Belum cukup: tambah hari atau naikkan jumlah per sesi.' : ''}`
-      : `Tiap jadwal diketuk sekali = ${formatAmount(amountNow)}${unitText}. Tanpa target total, bunga mekar saat semua ${sessionsAvail} sesi di jadwal tercatat.`;
+  const summary = !(goalNow > 0)
+    ? 'Isi target total dulu. Jumlah per sesi dihitung dari target dibagi sesi yang tersedia di jadwalmu.'
+    : !(amountNow > 0)
+      ? 'Isi jumlah per sesi, minimal lebih dari 0.'
+      : `Tiap jadwal diketuk sekali = ${formatAmount(amountNow)}${unitText}.${pstats?.doneAmount ? ` Sudah terkumpul ${formatAmount(pstats.doneAmount)}${unitText}.` : ''} Sisa ${formatAmount(leftAmount)}${unitText} butuh ${sessionsLeftNeeded} sesi, jadwalmu masih menyediakan ${slots} sesi.${sessionsLeftNeeded > slots ? ' Belum cukup: tambah hari atau naikkan jumlah per sesi.' : ''}`;
   const suggestion = goalNow > 0 && preview && scheduleReady(draft.schedule) ? suggestAmount(preview, today) : null;
   const setSchedule = (patch) => update({ schedule: { ...draft.schedule, ...patch } });
   const toggleIn = (key, value) => setSchedule({ [key]: draft.schedule[key]?.includes(value) ? draft.schedule[key].filter((v) => v !== value) : [...(draft.schedule[key] || []), value] });
@@ -113,14 +114,15 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
     if (s.kind === 'weekly' && !s.weekdays?.length) return setError('Pilih minimal satu hari dalam seminggu.');
     if (s.kind === 'monthly' && !s.monthDays?.length) return setError('Pilih minimal satu tanggal dalam sebulan.');
     if (s.kind === 'dates' && !s.dates?.length) return setError('Tambahkan minimal satu tanggal.');
-    setError('');
+    const goal = toNum(draft.goalTotal);
+    if (!(goal > 0)) return setError('Isi target total dulu, minimal lebih dari 0.');
     const amount = toNum(draft.amount);
     if (!(amount > 0)) return setError('Isi jumlah per sesi, minimal lebih dari 0.');
-    const goal = draft.goalTotal === '' ? null : toNum(draft.goalTotal);
-    if (goal != null && !(goal > 0)) return setError('Target total harus lebih dari 0, atau kosongkan.');
+    setError('');
     const fields = { ...draft };
     delete fields.basis;
     delete fields.synced;
+    delete fields.goalFilled;
     onSave({ ...fields, title: draft.title.trim(), amount: Math.min(MAX_AMOUNT, amount), goalTotal: goal, schedule: cleanSchedule(s) });
   };
 
@@ -130,7 +132,20 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
         Nama habit
         <input value={draft.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="Contoh: Upload konten" className={`${field} mt-1`} autoFocus={!habit?.title} />
       </label>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-[1.4fr_1fr_1fr] gap-2 sm:items-end">
+        <div className="col-span-2 sm:col-span-1 rounded-2xl border-2 border-ink-900 bg-marigold-100 p-2.5 shadow-[0_4px_0_0_rgba(16,36,29,0.9)]">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="habit-goal-total" className="text-xs font-extrabold text-ink-900">Target total</label>
+            <span className="text-[11px] font-bold text-ink-700">Wajib diisi</span>
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <input id="habit-goal-total" inputMode="decimal" required aria-required="true" aria-describedby="habit-goal-hint" value={draft.goalTotal} onChange={(e) => set({ goalTotal: e.target.value, goalFilled: false })} placeholder="202,7" className="min-w-0 w-full rounded-xl border-2 border-ink-900 bg-white px-3 py-2 text-lg font-extrabold tabular-nums text-ink-900 outline-none focus:ring-2 focus:ring-ink-900 focus:ring-offset-1" />
+            {draft.unit && <span className="shrink-0 text-sm font-extrabold text-ink-800" aria-hidden="true">{draft.unit}</span>}
+          </div>
+          <p id="habit-goal-hint" className="mt-1.5 text-[11px] font-semibold text-ink-700 leading-snug">
+            {draft.goalFilled ? 'Diisi dari jadwal lama. Ubah kalau targetmu beda.' : 'Total yang ingin dicapai di akhir periode. Jumlah per sesi dihitung dari sini.'}
+          </p>
+        </div>
         <label className={label}>
           Per sesi
           <input inputMode="decimal" value={draft.amount} onChange={(e) => setAmount(e.target.value)} placeholder="10" className={`${field} mt-1`} />
@@ -138,10 +153,6 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
         <label className={label}>
           Satuan
           <input value={draft.unit} maxLength={24} onChange={(e) => set({ unit: e.target.value })} placeholder="km, halaman, konten" className={`${field} mt-1`} />
-        </label>
-        <label className={`${label} col-span-2 sm:col-span-1`}>
-          Target total <span className="font-semibold text-ink-600">(opsional)</span>
-          <input inputMode="decimal" value={draft.goalTotal} onChange={(e) => set({ goalTotal: e.target.value })} placeholder="202,7" className={`${field} mt-1`} />
         </label>
       </div>
       <div className="-mt-2 space-y-1.5" aria-live="polite">

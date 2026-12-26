@@ -3,6 +3,7 @@ import {
   normalizeHabit,
   cleanSchedule,
   suggestAmount,
+  defaultGoal,
   applyHabitEdit,
   rewriteHabitText,
   freqPhrase,
@@ -168,5 +169,12 @@ describe('editing a habit recalculates the plan', () => {
   it('stores the amount on each tap', () => {
     const h = normalizeHabit({ id: 'h2', title: 'x', amount: 3, start: '2027-01-01', end: '2027-01-31' }, '2027-01-01');
     expect(tapHabit(h, '2027-01-02').log['2027-01-02'].amount).toBe(3);
+  });
+});
+
+describe('defaultGoal', () => {
+  it('multiplies the amount by every scheduled session', () => {
+    const h = normalizeHabit({ id: 'h3', title: 'x', amount: 2.5, schedule: { kind: 'weekly', weekdays: [1, 4] }, start: '2027-01-04', end: '2027-01-17' }, '2027-01-04');
+    expect(defaultGoal(h)).toBe(10);
   });
 });
