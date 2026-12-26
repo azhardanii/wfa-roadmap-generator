@@ -68,7 +68,7 @@ test('tombol hapus akun di persetujuan meminta konfirmasi tulisan', async ({ pag
   await expect(submit).toBeDisabled();
 });
 
-test('halaman habit lolos audit aksesibilitas', async ({ page, api: _api }) => {
+test('halaman habit lolos audit aksesibilitas', async ({ page, api }) => {
   test.setTimeout(300000);
   await openApp(page);
   await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
@@ -83,6 +83,10 @@ test('halaman habit lolos audit aksesibilitas', async ({ page, api: _api }) => {
   await page.getByRole('heading', { name: 'Upload konten' }).waitFor();
   await page.getByRole('button', { name: /Catat sesi hari ini/ }).click();
   await scan(page, 'detail habit');
+  api.aiReplies.habit_insight = { score: 45, scoreReason: 'Sisa jadwal pas-pasan.', headline: 'Perlu cadangan', progressReading: 'Baru 1 sesi.', pattern: 'Belum ada pola.', strategy: [{ title: 'Stok konten', detail: 'Rekam 3 konten di hari Minggu.' }], adjustment: { needed: true, reason: 'Tambah cadangan.', amount: 6, weekdays: [] }, todayAction: 'Upload satu konten.', encouragement: 'Lanjut.' };
+  await page.getByRole('button', { name: /Evaluasi habit ini/ }).click();
+  await page.getByText('Perlu cadangan').waitFor();
+  await scan(page, 'insight habit');
   await page.getByRole('button', { name: 'Semua habit' }).click();
   await page.getByRole('heading', { name: 'Habit', exact: true }).waitFor();
   await scan(page, 'daftar habit');

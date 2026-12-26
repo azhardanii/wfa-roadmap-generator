@@ -11,7 +11,8 @@ export const DEFAULT_COSTS = {
   phase_insight: 1,
   refine_step: 1,
   habit_from_task: 2,
-  habits_from_goal: 2
+  habits_from_goal: 2,
+  habit_insight: 1
 };
 
 export function useActionCost(action) {

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeHabit,
+  cleanSchedule,
+  suggestAmount,
+  applyHabitEdit,
+  rewriteHabitText,
+  freqPhrase,
   isDueOn,
   dueDays,
   dayState,
@@ -80,8 +85,9 @@ describe('habit logging and growth', () => {
     ['2027-01-01', '2027-01-02', '2027-01-03'].forEach((d) => (h = tapHabit(h, d)));
     const moved = normalizeHabit({ ...h, start: '2027-01-02' });
     expect(habitStats(moved, '2027-01-04').sessionsDone).toBe(2);
-    const bigger = normalizeHabit({ ...h, amount: 25 });
-    expect(habitStats(bigger, '2027-01-04').goalReached).toBe(true);
+    const bigger = applyHabitEdit(h, { amount: 25 }, '2027-01-04');
+    expect(habitStats(bigger, '2027-01-04').doneAmount).toBe(habitStats(h, '2027-01-04').doneAmount);
+    expect(habitStats(bigger, '2027-01-04').sessionsLeft).toBeLessThan(habitStats(h, '2027-01-04').sessionsLeft);
   });
 
   it('maps progress to growth stages', () => {
@@ -126,5 +132,41 @@ describe('habit schema', () => {
     expect(out.log['2027-01-01'].done).toBe(true);
     expect(normalizeItem(raw).errors).toEqual([]);
     expect(migrateItem({ id: 'old', steps: [] }).type).toBe('roadmap');
+  });
+});
+
+describe('editing a habit recalculates the plan', () => {
+  const base = () =>
+    normalizeHabit({ id: 'h1', title: 'Lari 10 km 4x seminggu', why: 'Lari 4x seminggu bikin kuat', unit: 'km', amount: 10, goalTotal: 202.7, schedule: { kind: 'weekly', weekdays: [1, 3, 5, 6] }, start: '2027-01-01', end: '2027-12-31', log: {} }, '2027-01-01');
+
+  it('spreads the remaining goal over the new schedule', () => {
+    const h = { ...base(), schedule: cleanSchedule({ kind: 'daily' }) };
+    expect(suggestAmount(h, '2027-01-01')).toBe(0.56);
+    const weekly = base();
+    expect(suggestAmount(weekly, '2027-01-01')).toBeCloseTo(1, 1);
+  });
+
+  it('keeps past sessions at the amount they were logged with', () => {
+    let h = base();
+    h = { ...h, log: { '2027-01-04': { done: true, at: null } } };
+    const edited = applyHabitEdit(h, { amount: 2, schedule: { kind: 'daily' } }, '2027-01-05');
+    expect(edited.log['2027-01-04'].amount).toBe(10);
+    const s = habitStats(edited, '2027-01-05');
+    expect(s.doneAmount).toBe(10);
+    expect(s.sessionsNeeded).toBe(1 + Math.ceil((202.7 - 10) / 2));
+  });
+
+  it('rewrites amount and frequency in the title', () => {
+    const prev = base();
+    const next = { ...prev, amount: 2.8, schedule: cleanSchedule({ kind: 'daily' }) };
+    expect(rewriteHabitText(prev.title, prev, next)).toBe('Lari 2,8 km setiap hari');
+    expect(rewriteHabitText(prev.why, prev, next)).toBe('Lari setiap hari bikin kuat');
+    expect(rewriteHabitText('Lari pagi', prev, next)).toBe('Lari pagi');
+    expect(freqPhrase({ kind: 'weekly', weekdays: [1, 3, 5] })).toBe('3x seminggu');
+  });
+
+  it('stores the amount on each tap', () => {
+    const h = normalizeHabit({ id: 'h2', title: 'x', amount: 3, start: '2027-01-01', end: '2027-01-31' }, '2027-01-01');
+    expect(tapHabit(h, '2027-01-02').log['2027-01-02'].amount).toBe(3);
   });
 });

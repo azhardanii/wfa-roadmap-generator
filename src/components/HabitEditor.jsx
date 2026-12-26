@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, X } from 'lucide-react';
-import { HABIT_KINDS, KIND_LABELS, WEEKDAY_SHORT, MAX_AMOUNT, cleanSchedule, dueDays, formatAmount } from '../services/habits';
+import { Plus, X, RefreshCw } from 'lucide-react';
+import { HABIT_KINDS, KIND_LABELS, WEEKDAY_SHORT, MAX_AMOUNT, cleanSchedule, dueDays, formatAmount, normalizeHabit, habitStats, openSlots, suggestAmount, rewriteHabitText } from '../services/habits';
 import { addDays, todayYMD, formatDate } from '../services/timeframe';
 
 const field = 'w-full rounded-xl border-2 border-ink-900/20 bg-white px-3 py-2 text-sm font-bold text-ink-900 outline-none focus:border-ink-900';
@@ -12,32 +12,97 @@ const toNum = (v) => {
   return raw && Number.isFinite(n) ? n : NaN;
 };
 
+const scheduleReady = (s) => (s.kind === 'weekly' ? s.weekdays?.length > 0 : s.kind === 'monthly' ? s.monthDays?.length > 0 : s.kind === 'dates' ? s.dates?.length > 0 : true);
+const PLAN_KEYS = ['schedule', 'start', 'end', 'goalTotal'];
+
+function previewOf(habit, d) {
+  const amount = toNum(d.amount);
+  const goal = d.goalTotal === '' ? null : toNum(d.goalTotal);
+  if (!d.start || !d.end || d.end < d.start) return null;
+  return normalizeHabit({
+    log: habit?.log || {},
+    pauses: habit?.pauses || [],
+    pausedFrom: habit?.pausedFrom || null,
+    title: d.title || 'x',
+    unit: d.unit,
+    amount: amount > 0 ? amount : 1,
+    goalTotal: goal > 0 ? goal : null,
+    schedule: cleanSchedule(d.schedule),
+    start: d.start,
+    end: d.end
+  });
+}
+
 export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simpan habit' }) {
   const today = todayYMD();
-  const [draft, setDraft] = useState(() => ({
-    title: habit?.title || '',
-    why: habit?.why || '',
-    tip: habit?.tip || '',
-    amount: habit?.amount ?? 1,
-    goalTotal: habit?.goalTotal ?? '',
-    unit: habit?.unit || '',
-    schedule: habit?.schedule || { kind: 'daily', weekdays: [], monthDays: [], dates: [] },
-    start: habit?.start || today,
-    end: habit?.end || addDays(today, 29)
-  }));
+  const [draft, setDraft] = useState(() => {
+    const schedule = habit?.schedule || { kind: 'daily', weekdays: [], monthDays: [], dates: [] };
+    return {
+      title: habit?.title || '',
+      why: habit?.why || '',
+      tip: habit?.tip || '',
+      amount: String(habit?.amount ?? 1).replace('.', ','),
+      goalTotal: habit?.goalTotal == null ? '' : String(habit.goalTotal).replace('.', ','),
+      unit: habit?.unit || '',
+      schedule,
+      start: habit?.start || today,
+      end: habit?.end || addDays(today, 29),
+      basis: { amount: habit?.amount ?? 1, schedule }
+    };
+  });
+  const [autoAmount, setAutoAmount] = useState(true);
   const [newDate, setNewDate] = useState('');
   const [error, setError] = useState('');
-  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
+
+  const recompute = (d, { auto = autoAmount, force = false } = {}) => {
+    let next = d;
+    const goal = next.goalTotal === '' ? null : toNum(next.goalTotal);
+    if ((auto || force) && goal > 0 && scheduleReady(next.schedule)) {
+      const preview = previewOf(habit, next);
+      const suggested = preview && suggestAmount(preview, today);
+      if (suggested) next = { ...next, amount: String(suggested).replace('.', ',') };
+    }
+    const amount = toNum(next.amount);
+    const target = { unit: next.unit, amount: amount > 0 ? amount : next.basis.amount, schedule: scheduleReady(next.schedule) ? next.schedule : next.basis.schedule };
+    const from = { unit: next.unit, amount: next.basis.amount, schedule: next.basis.schedule };
+    const title = rewriteHabitText(next.title, from, target);
+    const why = rewriteHabitText(next.why, from, target);
+    const tip = rewriteHabitText(next.tip, from, target);
+    const synced = next.synced || title !== next.title || why !== next.why || tip !== next.tip;
+    return { ...next, title, why, tip, synced, basis: { amount: target.amount, schedule: target.schedule } };
+  };
+  const update = (patch, opts) =>
+    setDraft((d) => {
+      const merged = { ...d, ...patch };
+      const planChanged = PLAN_KEYS.some((k) => k in patch);
+      return recompute(merged, { ...opts, auto: planChanged && (opts?.auto ?? autoAmount) });
+    });
+  const set = (patch) => update(patch);
+  const setAmount = (value) => {
+    setAutoAmount(false);
+    update({ amount: value }, { auto: false });
+  };
+  const recalcFromGoal = () => {
+    setAutoAmount(true);
+    setDraft((d) => recompute(d, { force: true }));
+  };
+
   const amountNow = toNum(draft.amount);
   const goalNow = draft.goalTotal === '' ? null : toNum(draft.goalTotal);
-  const sessionsAvail = draft.start && draft.end && draft.end >= draft.start ? dueDays({ start: draft.start, end: draft.end, schedule: cleanSchedule(draft.schedule), pauses: [], pausedFrom: null }).length : 0;
+  const preview = previewOf(habit, draft);
+  const pstats = preview ? habitStats(preview, today) : null;
+  const slots = preview ? openSlots(preview, today) : 0;
+  const sessionsAvail = preview ? dueDays(preview).length : 0;
   const unitText = draft.unit ? ` ${draft.unit}` : '';
+  const leftAmount = pstats && goalNow > 0 ? Math.max(0, goalNow - pstats.doneAmount) : 0;
+  const sessionsLeftNeeded = amountNow > 0 ? Math.ceil(leftAmount / amountNow - 1e-9) : 0;
   const summary = !(amountNow > 0)
     ? 'Tiap jadwal cukup diketuk sekali. Isi jumlah per sesi dulu.'
     : goalNow > 0
-      ? `Tiap jadwal diketuk sekali = ${formatAmount(amountNow)}${unitText}. Target ${formatAmount(goalNow)}${unitText} butuh ${Math.ceil(goalNow / amountNow)} sesi, jadwalmu menyediakan ${sessionsAvail} sesi.${Math.ceil(goalNow / amountNow) > sessionsAvail ? ' Belum cukup: tambah hari atau naikkan jumlah per sesi.' : ''}`
+      ? `Tiap jadwal diketuk sekali = ${formatAmount(amountNow)}${unitText}.${pstats?.doneAmount ? ` Sudah terkumpul ${formatAmount(pstats.doneAmount)}${unitText}.` : ''} Sisa ${formatAmount(leftAmount)}${unitText} butuh ${sessionsLeftNeeded} sesi, jadwalmu masih menyediakan ${slots} sesi.${sessionsLeftNeeded > slots ? ' Belum cukup: tambah hari atau naikkan jumlah per sesi.' : ''}`
       : `Tiap jadwal diketuk sekali = ${formatAmount(amountNow)}${unitText}. Tanpa target total, bunga mekar saat semua ${sessionsAvail} sesi di jadwal tercatat.`;
-  const setSchedule = (patch) => setDraft((d) => ({ ...d, schedule: { ...d.schedule, ...patch } }));
+  const suggestion = goalNow > 0 && preview && scheduleReady(draft.schedule) ? suggestAmount(preview, today) : null;
+  const setSchedule = (patch) => update({ schedule: { ...draft.schedule, ...patch } });
   const toggleIn = (key, value) => setSchedule({ [key]: draft.schedule[key]?.includes(value) ? draft.schedule[key].filter((v) => v !== value) : [...(draft.schedule[key] || []), value] });
 
   const submit = (e) => {
@@ -53,7 +118,10 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
     if (!(amount > 0)) return setError('Isi jumlah per sesi, minimal lebih dari 0.');
     const goal = draft.goalTotal === '' ? null : toNum(draft.goalTotal);
     if (goal != null && !(goal > 0)) return setError('Target total harus lebih dari 0, atau kosongkan.');
-    onSave({ ...draft, title: draft.title.trim(), amount: Math.min(MAX_AMOUNT, amount), goalTotal: goal, schedule: cleanSchedule(s) });
+    const fields = { ...draft };
+    delete fields.basis;
+    delete fields.synced;
+    onSave({ ...fields, title: draft.title.trim(), amount: Math.min(MAX_AMOUNT, amount), goalTotal: goal, schedule: cleanSchedule(s) });
   };
 
   return (
@@ -65,7 +133,7 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <label className={label}>
           Per sesi
-          <input inputMode="decimal" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="10" className={`${field} mt-1`} />
+          <input inputMode="decimal" value={draft.amount} onChange={(e) => setAmount(e.target.value)} placeholder="10" className={`${field} mt-1`} />
         </label>
         <label className={label}>
           Satuan
@@ -76,7 +144,16 @@ export default function HabitEditor({ habit, onSave, onCancel, saveLabel = 'Simp
           <input inputMode="decimal" value={draft.goalTotal} onChange={(e) => set({ goalTotal: e.target.value })} placeholder="202,7" className={`${field} mt-1`} />
         </label>
       </div>
-      <p className="text-[11px] font-semibold text-ink-700 -mt-2 leading-relaxed">{summary}</p>
+      <div className="-mt-2 space-y-1.5" aria-live="polite">
+        <p className="text-[11px] font-semibold text-ink-700 leading-relaxed">{summary}</p>
+        {goalNow > 0 && autoAmount && <p className="text-[11px] font-bold text-leaf-700">Jumlah per sesi dihitung ulang otomatis tiap kali jadwal, tanggal, atau target diubah.</p>}
+        {goalNow > 0 && !autoAmount && suggestion && suggestion !== amountNow && (
+          <button type="button" onClick={recalcFromGoal} className="sm-press-soft inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-marigold-200 text-[11px] font-extrabold text-ink-900">
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Hitung dari target: {formatAmount(suggestion)}{unitText}/sesi
+          </button>
+        )}
+        {draft.synced && <p className="text-[11px] font-bold text-ink-800">Nama dan catatan habit ikut disesuaikan dengan jadwal dan jumlah baru. Cek lagi sebelum simpan.</p>}
+      </div>
 
       <fieldset>
         <legend className={label}>Jadwal</legend>

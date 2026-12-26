@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Pencil, Pause, Play, Trash2, ChevronLeft, ChevronRight, Map as MapIcon, Sparkles, CalendarPlus, PartyPopper, AlertTriangle } from 'lucide-react';
 import HabitEditor from './HabitEditor';
+import HabitInsightPanel from './HabitInsightPanel';
 import { HabitTapButton, DayMark } from './HabitPlant';
-import { habitStats, habitStatus, formatSchedule, formatAmount, normalizeHabit, pauseHabit, resumeHabit, dayState, canLog, AUTO_COMPLETE_ADHERENCE } from '../services/habits';
+import { habitStats, habitStatus, formatSchedule, formatAmount, applyHabitEdit, pauseHabit, resumeHabit, dayState, canLog, AUTO_COMPLETE_ADHERENCE } from '../services/habits';
 import { todayYMD, formatDate, parseYMD, toYMD } from '../services/timeframe';
 
 const STATUS = {
@@ -73,7 +74,7 @@ function HabitCalendar({ habit, month, today, onTapToday }) {
   );
 }
 
-export default function HabitView({ habit, onUpdate, onTap, onDelete, onOpenSource, onExtend }) {
+export default function HabitView({ habit, onUpdate, onTap, onDelete, onOpenSource, onExtend, onRequestInsight, onApplyInsight }) {
   const today = todayYMD();
   const [editing, setEditing] = useState(false);
   const stats = useMemo(() => habitStats(habit, today), [habit, today]);
@@ -98,7 +99,7 @@ export default function HabitView({ habit, onUpdate, onTap, onDelete, onOpenSour
           habit={habit}
           onCancel={() => setEditing(false)}
           onSave={(fields) => {
-            onUpdate(normalizeHabit({ ...habit, ...fields, updatedAt: new Date().toISOString() }), 'habit_edited');
+            onUpdate(applyHabitEdit(habit, fields, today), 'habit_edited');
             setEditing(false);
           }}
         />
@@ -213,6 +214,8 @@ export default function HabitView({ habit, onUpdate, onTap, onDelete, onOpenSour
               <li className="inline-flex items-center gap-1.5"><DayMark state="upcoming" size="w-4 h-4" /> jadwal nanti</li>
             </ul>
           </section>
+
+          <HabitInsightPanel habit={habit} onRequest={onRequestInsight} onApply={onApplyInsight} />
 
           {(habit.why || habit.tip) && (
             <div className="grid gap-2.5 md:grid-cols-2">

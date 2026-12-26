@@ -11,6 +11,7 @@ const ACTION_LABELS = {
   refine_step: 'Perbaiki langkah',
   habit_from_task: 'Habit dari task',
   habits_from_goal: 'Habit dari vision',
+  habit_insight: 'Insight habit',
   phase_insight: 'Insight fase',
   vision_insight: 'Insight vision',
   global_insight: 'Insight global',

@@ -20,6 +20,7 @@ const ACTION_LABELS = {
   global_insight: 'Insight keseluruhan',
   vision_insight: 'Cek realistis vision',
   phase_insight: 'Insight fase',
+  habit_insight: 'Insight habit',
   refine_step: 'Bantu AI per langkah',
   // Energy is shared with the other apps of the ecosystem (WFA Core).
   idea: 'Ide konten (KANA)',

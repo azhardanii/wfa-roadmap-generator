@@ -542,6 +542,61 @@ Skema JSON:
 steps wajib berisi semua fase yang belum selesai sesuai urutan. tips 2-3 poin.`;
 }
 
+function buildHabitInsight(input) {
+  const habit = isObj(input.habit) ? input.habit : {};
+  const stats = isObj(input.stats) ? input.stats : {};
+  const title = requireText(habit.title, 'Nama habit', 200);
+  const today = todayOf(input);
+  const weekdays = (Array.isArray(input.weekdays) ? input.weekdays : []).slice(0, 7);
+  const recent = (Array.isArray(input.recent) ? input.recent : []).slice(-42);
+  const prev = optionalText(input.previousHeadline, 'Insight sebelumnya', 400);
+  const note = optionalText(input.note, 'Catatan', 1000);
+  return `Kamu adalah coach kebiasaan yang jujur, hangat, dan sangat praktis.
+User melacak satu habit dengan SATU ketukan per jadwal. Tiap sesi yang tercatat menambah "jumlah per sesi" ke total. Hari terjadwal yang lewat tanpa dicatat = bolong dan terkunci.
+Evaluasi progres habit ini dari data di bawah, baca pola bolongnya, lalu susun strategi supaya targetnya tercapai sebelum periode habis.
+
+${BASE_RULES}
+
+HABIT
+Nama: ${title}
+Kenapa penting: ${text(habit.why, 400) || '-'}
+Jadwal: ${text(habit.schedule, 200) || '-'}
+Jumlah per sesi: ${text(habit.amount, 40)} ${text(habit.unit, 24)}
+Target total: ${habit.goalTotal ? `${text(habit.goalTotal, 40)} ${text(habit.unit, 24)}` : 'tidak ada, target = semua jadwal tercatat'}
+Periode: ${text(habit.start, 10)} sampai ${text(habit.end, 10)}
+Hari ini: ${today} (${formatDate(today)})
+Status: ${text(habit.status, 40)}${habit.source ? `\nAsal: ${text(habit.source, 300)}` : ''}
+
+ANGKA
+${JSON.stringify(stats)}
+
+BOLONG PER HARI DALAM SEMINGGU (jadwal yang sudah lewat)
+${JSON.stringify(weekdays)}
+
+JEJAK 6 MINGGU TERAKHIR (done = tercatat, missed = bolong, open = hari ini belum, upcoming = nanti)
+${JSON.stringify(recent)}
+${prev ? `\nInsight sebelumnya: "${prev}". Bandingkan apakah ada perbaikan sejak itu.` : ''}
+${note ? `\nCERITA / KENDALA USER: "${note}"` : ''}
+
+Cara menilai "score" (0-100): gabungan konsistensi jadwal yang sudah lewat, apakah sisa jadwal masih cukup untuk target, dan tren beberapa minggu terakhir. Habit yang belum mulai atau baru 1-2 jadwal: nilai dari kelayakan rencananya dan katakan datanya masih sedikit.
+Kalau sisa jadwal tidak cukup (lihat sessionsLeft vs remaining), WAJIB beri "adjustment" yang membuat target masuk akal: naikkan jumlah per sesi, tambah hari, atau sarankan menurunkan target. Kalau rencana sudah aman, "adjustment.needed" false.
+Strategi harus menyebut hari atau pola nyata dari data (contoh: hari Sabtu paling sering bolong), bukan saran umum.
+
+Skema JSON:
+{
+  "score": 0,
+  "scoreReason": "1 kalimat kenapa skornya segitu dan apa yang paling cepat menaikkannya",
+  "headline": "1 kalimat inti, personal",
+  "progressReading": "2-3 kalimat membaca posisi progres terhadap target dan sisa waktu",
+  "pattern": "1-2 kalimat pola bolong atau pola berhasil yang terlihat di data",
+  "strategy": [ { "title": "nama strategi singkat", "detail": "langkah konkret menjalankannya" } ],
+  "adjustment": { "needed": false, "reason": "kenapa perlu atau tidak perlu diubah", "amount": null, "weekdays": [] },
+  "todayAction": "1 aksi kecil yang bisa dilakukan hari ini",
+  "encouragement": "1 kalimat penyemangat penutup"
+}
+strategy 2-4 poin. adjustment.amount = jumlah per sesi baru (angka) atau null kalau tidak diubah. adjustment.weekdays = hari jadwal mingguan baru (1 = Senin sampai 7 = Minggu) atau [] kalau jadwal tidak diubah.`;
+}
+
 const LIMITS = { string: 6000, array: 120, depth: 10 };
 
 export const AI_ACTIONS = {
@@ -553,7 +608,8 @@ export const AI_ACTIONS = {
   vision_roadmaps_insight: { build: buildVisionRoadmapsInsight, temperature: 0.4, maxInput: 100000, maxImages: 0 },
   reschedule: { build: buildReschedule, temperature: 0.3, maxInput: 80000, maxImages: 0 },
   habit_from_task: { build: buildHabitFromTask, temperature: 0.3, maxInput: 8000, maxImages: 0 },
-  habits_from_goal: { build: buildHabitsFromGoal, temperature: 0.4, maxInput: 16000, maxImages: 0 }
+  habits_from_goal: { build: buildHabitsFromGoal, temperature: 0.4, maxInput: 16000, maxImages: 0 },
+  habit_insight: { build: buildHabitInsight, temperature: 0.45, maxInput: 20000, maxImages: 0 }
 };
 
 export function buildAiRequest(action, rawInput, images = []) {

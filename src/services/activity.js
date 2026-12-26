@@ -106,6 +106,7 @@ export const ACTIVITY_META = {
   vision_chatgpt_opened: { cat: 'vision', label: () => 'Membuka ChatGPT untuk gambar vision board' },
   roadmap_jobs_submitted: { cat: 'vision', label: (m) => `Mengantrikan roadmap untuk impian ${T(m, 'goal')}` },
 
+  habit_insight: { cat: 'ai', label: (m) => `Minta insight AI untuk habit ${T(m, 'title')}` },
   phase_insight: { cat: 'ai', label: (m) => `Minta insight AI untuk fase${m?.step ? ` "${m.step}"` : ''}` },
   vision_insight: { cat: 'ai', label: (m) => `Cek realistis vision board${m?.score != null ? ` (skor ${m.score}/100)` : ''}` },
   vision_roadmap_insight: { cat: 'ai', label: (m) => `Evaluasi ${m?.roadmaps || ''} roadmap vision board${m?.score != null ? ` (skor ${m.score}/100)` : ''}` },

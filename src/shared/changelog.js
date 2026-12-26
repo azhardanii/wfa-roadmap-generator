@@ -4,12 +4,14 @@ export const CHANGELOG = [
     date: '26 Desember 2026',
     title: 'Habit harian dan hasil AI yang langsung terlihat',
     items: [
-      'Tab Habit baru: lacak kebiasaan harian dengan mengetuk tanaman. Tiap ketukan menambah hitungan, dan tanamannya mekar saat target hari itu tercapai.',
+      'Tab Habit baru: ketuk sekali tiap jadwal. Tiap sesi menambah total, dan satu bunga per habit tumbuh sampai mekar saat target totalnya tercapai.',
       'Jadwal habit bisa setiap hari, hari tertentu tiap minggu, tanggal tertentu tiap bulan, atau tanggal pilihan. Hari yang terlewat tercatat bolong dan jadi bahan insight.',
       'Task roadmap yang berulang ditandai AI. Nyalakan tombol Habit di task untuk membuat habitnya, atau nyalakan "Buat habit otomatis" saat membuat roadmap.',
       'Dari vision board kamu bisa membuat roadmap saja, roadmap plus habit, atau habit saja.',
       'Selesai memproses AI, halaman langsung bergulir ke hasilnya dan muncul notifikasi.',
-      'Skor AI sekarang tampil sebagai angka dari 100, lengkap dengan artinya dan alasan singkatnya.'
+      'Skor AI sekarang tampil sebagai angka dari 100, lengkap dengan artinya dan alasan singkatnya.',
+      'Ubah jadwal atau tanggal habit yang punya target total, jumlah per sesinya dihitung ulang otomatis. Nama habit, catatan, dan task roadmap asalnya ikut menyesuaikan.',
+      'Tombol Evaluasi di halaman habit (1 Energy): ARA membaca progres dan hari yang bolong, memberi skor, lalu menyusun strategi. Saran ubah rencananya bisa langsung dipakai.'
     ]
   },
   {

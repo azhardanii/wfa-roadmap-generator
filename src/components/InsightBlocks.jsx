@@ -54,6 +54,11 @@ export const SCORE_LABELS = {
     labels: ['Sesuai jalur', 'Cukup terjaga', 'Sebagian tertinggal', 'Banyak yang tertinggal'],
     meaning: 'Seberapa sesuai kemajuan roadmap dari vision ini dibanding jadwalnya.'
   },
+  habit: {
+    title: 'Skor habit',
+    labels: ['Sesuai jalur', 'Cukup terjaga', 'Mulai tertinggal', 'Perlu strategi baru'],
+    meaning: 'Gabungan konsistensi jadwal yang sudah lewat, cukup tidaknya sisa jadwal untuk target, dan tren beberapa minggu terakhir.'
+  },
   global: {
     title: 'Skor periode ini',
     labels: ['Sangat baik', 'Baik', 'Mulai jalan', 'Perlu perhatian'],

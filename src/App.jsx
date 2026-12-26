@@ -49,8 +49,8 @@ import { resultReady, reveal } from './services/reveal';
 import Notifier from './components/Notifier';
 import { scoreLabel } from './components/InsightBlocks';
 import { isRoadmapItem } from './services/itemTypes';
-import { createHabit, tapHabit, habitStats, shouldAutoComplete, isHabitItem, normalizeHabit, formatSchedule, habitsForTracker, progressLabel, STAGE_NAMES } from './services/habits';
-import { generateHabitFromTask, generateHabitsFromGoal, habitCandidates } from './services/habitAI';
+import { createHabit, tapHabit, habitStats, shouldAutoComplete, isHabitItem, normalizeHabit, formatSchedule, habitsForTracker, progressLabel, STAGE_NAMES, rewriteHabitText, applyHabitEdit } from './services/habits';
+import { generateHabitFromTask, generateHabitsFromGoal, habitCandidates, getHabitInsight } from './services/habitAI';
 import { notify } from './services/notify';
 
 const RoadmapForm = lazy(() => import('./components/RoadmapForm'));
@@ -290,12 +290,24 @@ export default function App() {
     }
   };
 
+  const syncSourceTaskText = async (prev, doc) => {
+    const src = doc.source;
+    if (!prev || !src?.roadmapId || !src.taskId) return;
+    const roadmap = activeRef.current?.id === src.roadmapId ? activeRef.current : await getItem(src.roadmapId);
+    const task = roadmap?.steps?.find((st) => st.id === src.stepId)?.tasks?.find((t) => t.id === src.taskId);
+    if (!task) return;
+    const text = rewriteHabitText(task.text, prev, doc);
+    if (text && text !== task.text) await updateTaskFields(src.roadmapId, src.stepId, src.taskId, { text });
+  };
+
   const handleUpdateHabit = async (next, eventType = null) => {
     const doc = normalizeHabit({ ...next, type: 'habit', updatedAt: new Date().toISOString() });
+    const prev = eventType === 'habit_edited' ? (activeRef.current?.id === doc.id ? activeRef.current : await getItem(doc.id)) : null;
     if (activeRef.current?.id === doc.id) activate(doc);
     await persistDoc(doc);
     if (eventType) logActivity(eventType, doc.id, { title: doc.title });
     await syncHabitTasks([doc]);
+    await syncSourceTaskText(prev, doc);
     await refreshLibrary();
   };
 
@@ -422,6 +434,32 @@ export default function App() {
     const base = habit.end >= today ? habit.end : addDays(today, -1);
     await handleUpdateHabit({ ...habit, pauses, end: addDays(base, 7) }, 'habit_edited');
     notify({ title: 'Habit diperpanjang 7 hari', body: habit.title });
+  };
+
+  const handleHabitInsight = async (note = '') => {
+    const habit = activeRef.current;
+    if (!isHabitItem(habit)) return null;
+    const { result, modelUsed } = await getHabitInsight(habit, { note });
+    const record = { id: makeId('hins'), createdAt: new Date().toISOString(), note, result, modelUsed };
+    const latest = activeRef.current?.id === habit.id ? activeRef.current : (await getItem(habit.id)) || habit;
+    await handleUpdateHabit({ ...latest, insights: [...(latest.insights || []), record].slice(-6) });
+    logActivity('habit_insight', habit.id, { title: habit.title, score: result.score });
+    resultReady({ title: 'Insight habit siap', body: `Skor ${result.score}/100 · ${scoreLabel(result.score, 'habit')}`, targetId: `insight-${record.id}`, fallbackId: 'habit-insight', go: () => openItem(habit.id) });
+    return record;
+  };
+
+  const handleApplyHabitInsight = async (record) => {
+    const habit = activeRef.current;
+    if (!isHabitItem(habit)) return;
+    const adj = record.result?.adjustment || {};
+    const fields = {};
+    if (adj.amount) fields.amount = adj.amount;
+    if (adj.schedule) fields.schedule = adj.schedule;
+    if (!Object.keys(fields).length) return;
+    const edited = applyHabitEdit(habit, fields);
+    const insights = (edited.insights || []).map((r) => (r.id === record.id ? { ...r, appliedAt: new Date().toISOString() } : r));
+    await handleUpdateHabit({ ...edited, title: rewriteHabitText(habit.title, habit, edited), why: rewriteHabitText(habit.why, habit, edited), tip: rewriteHabitText(habit.tip, habit, edited), insights }, 'habit_edited');
+    notify({ title: 'Rencana habit diperbarui', body: formatSchedule(edited) });
   };
 
   // Load library on mount (migrating the old localStorage layout once)
@@ -1119,6 +1157,8 @@ export default function App() {
             onDelete={() => handleDeleteItem(activeItem.id, activeItem.title)}
             onOpenSource={openItem}
             onExtend={handleExtendHabit}
+            onRequestInsight={handleHabitInsight}
+            onApplyInsight={handleApplyHabitInsight}
           />
           </>
         ) : viewMode === 'vision-wizard' && activeItem?.type === 'vision' ? (

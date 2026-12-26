@@ -1,5 +1,5 @@
 import { callAIProxy } from './aiClient';
-import { cleanSchedule, MAX_AMOUNT } from './habits';
+import { cleanSchedule, MAX_AMOUNT, habitStats, dueDays, isoWeekday, isDoneOn, dayState, formatSchedule, habitStatus, progressLabel, daysLeft } from './habits';
 import { cleanTimeframe, todayYMD, addDays } from './timeframe';
 
 function parseJSON(text) {
@@ -64,4 +64,89 @@ export function habitCandidates(roadmap) {
     }
   }
   return out;
+}
+
+const WEEKDAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+export function habitInsightInput(habit, { today = todayYMD(), note = '' } = {}) {
+  const s = habitStats(habit, today);
+  const past = dueDays(habit).filter((d) => d < today);
+  const weekdays = WEEKDAY_NAMES.map((day, i) => {
+    const due = past.filter((d) => isoWeekday(d) === i + 1);
+    return { day, due: due.length, missed: due.filter((d) => !isDoneOn(habit, d)).length };
+  }).filter((w) => w.due > 0);
+  const from = addDays(today, -41) < habit.start ? habit.start : addDays(today, -41);
+  const recent = dueDays(habit, from, addDays(today, 7)).map((ymd) => ({ ymd, state: dayState(habit, ymd, today) }));
+  const prev = (habit.insights || []).at(-1);
+  return {
+    habit: {
+      title: habit.title,
+      why: habit.why,
+      schedule: formatSchedule(habit),
+      amount: habit.amount,
+      unit: habit.unit,
+      goalTotal: habit.goalTotal,
+      start: habit.start,
+      end: habit.end,
+      status: habitStatus(habit, today),
+      source: habit.source?.roadmapId ? 'task roadmap' : habit.source?.visionId ? 'impian vision board' : ''
+    },
+    stats: {
+      progress: progressLabel(habit, s),
+      progressPct: s.progressPct,
+      sessionsDone: s.sessionsDone,
+      sessionsLeft: s.sessionsLeft,
+      remaining: s.remaining,
+      totalSessions: s.totalSessions,
+      adherence: s.adherence,
+      missed: s.missed,
+      streak: s.streak,
+      longest: s.longest,
+      todayDone: s.todayDone,
+      dueToday: s.dueToday,
+      daysLeft: daysLeft(habit, today),
+      onTrackPossible: s.onTrackPossible
+    },
+    weekdays,
+    recent,
+    previousHeadline: prev?.result?.headline || '',
+    note,
+    today
+  };
+}
+
+const list = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
+
+export function sanitizeHabitInsight(r, habit) {
+  const raw = r && typeof r === 'object' ? r : {};
+  const adj = raw.adjustment && typeof raw.adjustment === 'object' ? raw.adjustment : {};
+  const amount = Number(adj.amount);
+  const weekdays = [...new Set(list(adj.weekdays).map((n) => Math.round(Number(n))).filter((n) => n >= 1 && n <= 7))].sort((a, b) => a - b);
+  const validAmount = Number.isFinite(amount) && amount > 0 && amount !== habit.amount ? Math.min(MAX_AMOUNT, Math.round(amount * 100) / 100) : null;
+  const sched = weekdays.length ? (weekdays.length === 7 ? { kind: 'daily' } : { kind: 'weekly', weekdays }) : null;
+  const schedChanged = sched && JSON.stringify(cleanSchedule(sched)) !== JSON.stringify(cleanSchedule(habit.schedule));
+  return {
+    score: Math.max(0, Math.min(100, Math.round(Number(raw.score) || 0))),
+    scoreReason: txt(raw.scoreReason, 400),
+    headline: txt(raw.headline, 300),
+    progressReading: txt(raw.progressReading, 800),
+    pattern: txt(raw.pattern, 600),
+    strategy: list(raw.strategy)
+      .slice(0, 4)
+      .map((x) => (typeof x === 'string' ? { title: txt(x, 120), detail: '' } : { title: txt(x.title, 120), detail: txt(x.detail, 500) }))
+      .filter((x) => x.title),
+    adjustment: {
+      needed: Boolean(adj.needed) && Boolean(validAmount || schedChanged),
+      reason: txt(adj.reason, 500),
+      amount: validAmount,
+      schedule: schedChanged ? cleanSchedule(sched) : null
+    },
+    todayAction: txt(raw.todayAction, 300),
+    encouragement: txt(raw.encouragement, 300)
+  };
+}
+
+export async function getHabitInsight(habit, { note = '' } = {}) {
+  const data = await callAIProxy({ action: 'habit_insight', input: habitInsightInput(habit, { note }) });
+  return { result: sanitizeHabitInsight(parseJSON(data.text), habit), modelUsed: data.modelUsed || '' };
 }

@@ -135,3 +135,46 @@ test('vision: habit saja membuat habit dan menautkannya ke impian', async ({ pag
   await expect(page.getByText('dari vision').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Riset ide' }).first()).toBeVisible();
 });
+
+test('edit jadwal 4x seminggu ke setiap hari menghitung ulang per sesi, judul ikut, lalu insight habit', async ({ page, api }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Habit baru' }).first().click();
+  await page.getByLabel('Nama habit').fill('Lari 10 km 4x seminggu');
+  await page.getByLabel('Per sesi').fill('10');
+  await page.getByLabel('Satuan').fill('km');
+  await page.getByLabel(/Target total/).fill('202,7');
+  await page.getByRole('button', { name: 'Hari tertentu tiap minggu' }).click();
+  for (const d of ['Sen', 'Rab', 'Jum', 'Sab']) await page.getByRole('button', { name: d, exact: true }).click();
+  await page.getByRole('button', { name: 'Buat habit' }).click();
+  await expect(page.getByRole('heading', { name: 'Lari 10 km 4x seminggu' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Setiap hari', exact: true }).click();
+  await expect(page.getByLabel('Per sesi')).toHaveValue('6,8');
+  await expect(page.getByLabel('Nama habit')).toHaveValue('Lari 6,8 km setiap hari');
+  await expect(page.getByText(/ikut disesuaikan/)).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan habit' }).click();
+  await expect(page.getByRole('heading', { name: 'Lari 6,8 km setiap hari' })).toBeVisible();
+  await expect(page.getByText(/Setiap hari · 6,8 km\/sesi/).first()).toBeVisible();
+  await expect(page.getByText(/Butuh 30 sesi/)).toBeVisible();
+
+  api.aiReplies.habit_insight = {
+    score: 72,
+    scoreReason: 'Baru mulai, rencana cukup.',
+    headline: 'Ritme harian masih aman',
+    progressReading: 'Belum ada sesi tercatat.',
+    pattern: 'Belum ada pola.',
+    strategy: [{ title: 'Lari pagi', detail: 'Siapkan sepatu malam sebelumnya.' }],
+    adjustment: { needed: true, reason: 'Beri cadangan untuk hari bolong.', amount: 8, weekdays: [] },
+    todayAction: 'Lari 6,8 km sebelum jam 7.',
+    encouragement: 'Pelan asal rutin.'
+  };
+  await page.getByRole('button', { name: /Evaluasi habit ini/ }).click();
+  await expect(page.getByText('Skor 72/100 · Cukup terjaga')).toBeVisible();
+  await expect(page.getByText('Ritme harian masih aman')).toBeVisible();
+  expect(api.calls.some((c) => c.path === '/api/ai/habit_insight')).toBe(true);
+  await page.getByRole('button', { name: 'Pakai saran ini' }).click();
+  await expect(page.getByText('Saran ini sudah dipakai.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lari 8 km setiap hari' })).toBeVisible();
+});

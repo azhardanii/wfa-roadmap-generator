@@ -47,7 +47,9 @@ export function normalizeHabit(item, today = todayYMD()) {
   for (const [ymd, entry] of Object.entries(item?.log && typeof item.log === 'object' ? item.log : {})) {
     if (!isYMD(ymd)) continue;
     const done = entry === true || entry?.done === true || Number(entry?.count ?? entry) > 0;
-    if (done) log[ymd] = { done: true, at: typeof entry?.at === 'string' ? entry.at : null };
+    if (!done) continue;
+    const amt = Number(entry?.amount);
+    log[ymd] = { done: true, at: typeof entry?.at === 'string' ? entry.at : null, ...(Number.isFinite(amt) && amt > 0 ? { amount: amt } : {}) };
   }
   const pauses = (Array.isArray(item?.pauses) ? item.pauses : []).filter((p) => isYMD(p?.from) && isYMD(p?.to) && p.to >= p.from);
   const amount = cleanAmount(item?.amount ?? item?.target, 1);
@@ -139,9 +141,17 @@ export function tapHabit(habit, today = todayYMD(), delta = 1) {
   if ((delta > 0 && done) || (delta < 0 && !done)) return habit;
   const log = { ...(habit.log || {}) };
   if (delta < 0) delete log[today];
-  else log[today] = { done: true, at: new Date().toISOString() };
+  else log[today] = { done: true, at: new Date().toISOString(), amount: habit.amount };
   return { ...habit, log, updatedAt: new Date().toISOString() };
 }
+
+export const sessionAmount = (habit, ymd) => {
+  const n = Number(habit?.log?.[ymd]?.amount);
+  return Number.isFinite(n) && n > 0 ? n : habit.amount;
+};
+
+const EPS = 1e-9;
+const round2 = (n) => Math.round(n * 100) / 100;
 
 export function growthStage(progress) {
   const p = Math.max(0, Number(progress) || 0);
@@ -170,11 +180,11 @@ export function habitStats(habit, today = todayYMD()) {
     longest = Math.max(longest, run);
   }
   const remaining = all.filter((d) => d > today).length + (dueToday && !todayDone ? 1 : 0);
-  const doneAmount = Math.round(sessionsDone * habit.amount * 100) / 100;
-  const goalAmount = habit.goalTotal ?? Math.round(all.length * habit.amount * 100) / 100;
-  const sessionsNeeded = habit.goalTotal ? Math.ceil(habit.goalTotal / habit.amount) : all.length;
+  const doneAmount = round2(doneDates.reduce((sum, d) => sum + sessionAmount(habit, d), 0));
+  const goalAmount = habit.goalTotal ?? round2(all.length * habit.amount);
+  const sessionsNeeded = habit.goalTotal ? sessionsDone + Math.ceil(Math.max(0, habit.goalTotal - doneAmount - EPS) / habit.amount) : all.length;
   const progress = goalAmount > 0 ? Math.min(1, doneAmount / goalAmount) : 0;
-  const goalReached = sessionsNeeded > 0 && sessionsDone >= sessionsNeeded;
+  const goalReached = habit.goalTotal ? doneAmount >= habit.goalTotal - EPS : sessionsNeeded > 0 && sessionsDone >= sessionsNeeded;
   const sessionsLeft = Math.max(0, sessionsNeeded - sessionsDone);
   return {
     totalSessions: all.length,
@@ -284,4 +294,68 @@ export function lastNDays(today, n) {
   return Array.from({ length: n }, (_, i) => addDays(today, i - n + 1));
 }
 
-export const daysLeft = (habit, today = todayYMD()) => Math.max(0, diffDays(today, habit.end));
+const ceilTo = (n, dp) => {
+  const f = 10 ** dp;
+  return Math.ceil(n * f - EPS) / f;
+};
+
+export function openSlots(habit, today = todayYMD()) {
+  return dueDays(habit).filter((d) => d > today || (d === today && !isDoneOn(habit, d))).length;
+}
+
+export function suggestAmount(habit, today = todayYMD()) {
+  if (!(habit?.goalTotal > 0)) return null;
+  const slots = openSlots(habit, today);
+  if (!slots) return null;
+  const left = Math.max(0, habit.goalTotal - habitStats(habit, today).doneAmount);
+  if (left <= EPS) return null;
+  const raw = left / slots;
+  const whole = Number.isInteger(habit.goalTotal) && Number.isInteger(Number(habit.amount));
+  const next = whole ? Math.ceil(raw - EPS) : ceilTo(raw, raw < 1 ? 2 : 1);
+  return Math.min(MAX_AMOUNT, Math.max(0.01, next));
+}
+
+export function freqPhrase(schedule) {
+  const s = cleanSchedule(schedule);
+  if (s.kind === 'weekly') return s.weekdays.length === 7 ? 'setiap hari' : `${s.weekdays.length}x seminggu`;
+  if (s.kind === 'monthly') return `${s.monthDays.length}x sebulan`;
+  if (s.kind === 'dates') return `${s.dates.length}x`;
+  return 'setiap hari';
+}
+
+const FREQ_PATTERNS = [
+  /\b\d+\s*(?:x|kali)\s*(?:se|dalam\s+(?:satu\s+|1\s+)?)?(?:minggu|pekan)\b/gi,
+  /\b\d+\s*(?:x|kali)\s*(?:se|dalam\s+(?:satu\s+|1\s+)?)?bulan\b/gi,
+  /\bseminggu\s+\d+\s*(?:x|kali)\b/gi,
+  /\b(?:setiap|tiap)\s+hari\b/gi
+];
+const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const matchCase = (found, repl) => (/^[A-Z]/.test(found) ? repl.charAt(0).toUpperCase() + repl.slice(1) : repl);
+const sameSchedule = (a, b) => JSON.stringify(cleanSchedule(a)) === JSON.stringify(cleanSchedule(b));
+
+export function rewriteHabitText(text, prev, next) {
+  let out = String(text || '');
+  if (!out) return out;
+  const unit = String(next?.unit || '').trim();
+  const a = Number(prev?.amount);
+  const b = Number(next?.amount);
+  if (unit && unit.toLowerCase() === String(prev?.unit || '').trim().toLowerCase() && a > 0 && b > 0 && a !== b) {
+    const forms = [...new Set([formatAmount(a), String(a), String(a).replace('.', ',')])].map(escapeRe).join('|');
+    const re = new RegExp(`(^|[^\\d.,])(${forms})(\\s*)(${escapeRe(unit)})(?![A-Za-z])`, 'gi');
+    out = out.replace(re, (m, lead, num, gap, u) => `${lead}${formatAmount(b)}${gap}${u}`);
+  }
+  if (prev?.schedule && next?.schedule && !sameSchedule(prev.schedule, next.schedule)) {
+    const phrase = freqPhrase(next.schedule);
+    for (const re of FREQ_PATTERNS) out = out.replace(re, (m) => matchCase(m, phrase));
+  }
+  return out;
+}
+
+export function applyHabitEdit(habit, fields, today = todayYMD()) {
+  const amountChanged = fields.amount != null && Number(fields.amount) !== Number(habit.amount);
+  const log = {};
+  for (const [ymd, entry] of Object.entries(habit.log || {})) log[ymd] = amountChanged && entry?.done && !(Number(entry.amount) > 0) ? { ...entry, amount: habit.amount } : entry;
+  return normalizeHabit({ ...habit, ...fields, log, updatedAt: new Date().toISOString() }, today);
+}
+
+export const daysLeft =(habit, today = todayYMD()) => Math.max(0, diffDays(today, habit.end));

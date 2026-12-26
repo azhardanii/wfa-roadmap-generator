@@ -50,7 +50,8 @@ describe('buildAiRequest', () => {
       vision_roadmaps_insight: { board: { title: 'V', year: 2027 }, roadmaps: [{ roadmapId: 'r', title: 'R' }], goalsWithoutRoadmap: [], today },
       reschedule: { roadmap, today },
       habit_from_task: { task: 'Upload 5 konten tiap hari', stepTitle: 'Bangun ritme', goal: 'Jadi kreator', start: '2027-01-01', end: '2027-03-31' },
-      habits_from_goal: { goal: 'Konsisten upload konten', context: 'Area: Karier', timeframe: tf }
+      habits_from_goal: { goal: 'Konsisten upload konten', context: 'Area: Karier', timeframe: tf },
+      habit_insight: { habit: { title: 'Lari pagi', schedule: 'Setiap hari', amount: 3, unit: 'km', goalTotal: 202.7, start: '2027-01-01', end: '2027-12-31', status: 'active' }, stats: { adherence: 80 }, weekdays: [], recent: [], today }
     };
     expect(buildAiRequest('roadmap', inputs.roadmap).prompt).toMatch(/"habit": true/);
     expect(buildAiRequest('vision_insight', inputs.vision_insight).prompt).toMatch(/scoreReason/);
