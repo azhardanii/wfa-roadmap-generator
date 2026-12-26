@@ -6,6 +6,7 @@
 // refreshes and offline periods. Changes from other devices arrive through
 // Supabase Realtime (plus a catch-up pull) and are merged newest-wins.
 import { supabase } from './supabase';
+import { SYNCED_SETTING_KEYS } from './settingsOwner';
 import {
   STORES,
   SYNCED_STORES,
@@ -22,8 +23,7 @@ export const REMOTE_CHANGE_EVENT = 'ara:remote-change';
 export const CLOUD_FLUSHED_EVENT = 'ara:cloud-flushed';
 
 const SETTINGS = 'settings';
-// localStorage keys that follow the user across devices.
-export const SYNCED_SETTING_KEYS = ['jalur_prompt_settings', 'jalur_guide_state'];
+export { SYNCED_SETTING_KEYS };
 const IMAGE_BUCKET = 'user-images';
 const PUSH_BATCH = 200;
 const PULL_PAGE = 1000;

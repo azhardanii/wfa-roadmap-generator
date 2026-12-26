@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { isAuthConfigured, initSupabase } from './services/supabase';
 import { selectDatabaseForUser } from './services/db';
 import { startSync } from './services/cloudSync';
+import { selectSettingsForUser } from './services/settingsOwner';
 import { captureReferralFromUrl } from './services/accountApi';
 import LegalPage, { legalPageFromPath } from './components/LegalPages.jsx';
 import { loadRuntimeConfig } from './services/runtimeConfig';
@@ -33,6 +34,7 @@ function SyncedApp({ userId }) {
   useEffect(() => {
     let alive = true;
     selectDatabaseForUser(userId);
+    selectSettingsForUser(userId);
     setMonitoringUser(userId);
     let stopGcal = null;
     startSync(userId).finally(() => {

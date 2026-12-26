@@ -15,7 +15,9 @@ export const CHANGELOG = [
       'Target total habit sekarang wajib diisi dan tampil paling depan di form habit, karena dari angka inilah jumlah per sesi dibagi ke jadwalmu. Habit lama tanpa target diisi otomatis dari jadwalnya.',
       'Ubah jadwal atau tanggal habit, jumlah per sesinya dihitung ulang otomatis. Nama habit, catatan, dan task roadmap asalnya ikut menyesuaikan.',
       'Tombol Evaluasi di halaman habit (1 Energy): ARA membaca progres dan hari yang bolong, memberi skor, lalu menyusun strategi. Saran ubah rencananya bisa langsung dipakai.',
-      'Tampilan di HP dirapikan: header tidak lagi tembus pandang, judul habit tidak terjepit tombol, notifikasi lebih ringkas dan hilang sendiri setelah disentuh, serta footer dan kalender mingguan lebih rapi.'
+      'Tampilan di HP dirapikan: header tidak lagi tembus pandang, judul habit tidak terjepit tombol, notifikasi lebih ringkas dan hilang sendiri setelah disentuh, serta footer dan kalender mingguan lebih rapi.',
+      'Menu bawah di HP sekarang melayang seperti kartu, dengan urutan Beranda, Vision, Roadmap, Habit, Kalender, Insight.',
+      'Panduan 5 langkah kembali muncul untuk akun baru yang masuk di browser yang sebelumnya dipakai akun lain. Setelan tiap akun kini disimpan terpisah.'
     ]
   },
   {

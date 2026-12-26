@@ -37,7 +37,7 @@ export default function RoadmapQueuePanel({ jobs, online, folders, librarySummar
     : `Membuat roadmap ${Math.min(done + 1, ordered.length)}/${ordered.length}`;
 
   return (
-    <div className="fixed bottom-[84px] md:bottom-3 right-3 left-3 sm:left-auto sm:w-[360px] z-40 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop overflow-hidden sm-enter">
+    <div className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-3 right-3 left-3 sm:left-auto sm:w-[360px] z-40 rounded-2xl bg-paper-50 border-2 border-ink-900 shadow-pop overflow-hidden sm-enter">
       <div className="flex items-center gap-2.5 px-3 py-2.5">
         <span className="w-8 h-8 shrink-0 rounded-xl bg-marigold-300 border-2 border-ink-900 flex items-center justify-center">
           {settled ? <Check className="w-4 h-4" /> : online ? <Loader2 className="w-4 h-4 animate-spin" /> : <WifiOff className="w-4 h-4" />}

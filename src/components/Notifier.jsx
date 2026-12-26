@@ -66,7 +66,7 @@ export default function Notifier() {
     []
   );
   return (
-    <div aria-live="polite" className="pointer-events-none fixed z-[95] inset-x-3 bottom-24 sm:inset-x-auto sm:right-5 sm:bottom-5 flex flex-col items-stretch sm:items-end gap-2">
+    <div aria-live="polite" className="pointer-events-none fixed z-[95] inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 md:bottom-5 flex flex-col items-stretch sm:items-end gap-2">
       {toasts.map((t) => (
         <Toast key={t.id} toast={t} remove={remove} />
       ))}

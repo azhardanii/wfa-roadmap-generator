@@ -5,8 +5,8 @@ import FloatingPanel from './FloatingPanel';
 
 export const NAV_TABS = [
   { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard, match: ['dashboard'] },
-  { id: 'roadmap', label: 'Roadmap', icon: Map, match: ['roadmap', 'form', 'roadmap-list'] },
   { id: 'vision', label: 'Vision', icon: Sparkles, match: ['vision', 'vision-wizard', 'vision-list'] },
+  { id: 'roadmap', label: 'Roadmap', icon: Map, match: ['roadmap', 'form', 'roadmap-list'] },
   { id: 'habit', label: 'Habit', icon: Sprout, match: ['habit', 'habit-list', 'habit-new'] },
   { id: 'calendar', label: 'Kalender', icon: CalendarDays, match: ['calendar'] },
   { id: 'insights', label: 'Insight', icon: BarChart3, match: ['insights', 'activity'] }
@@ -89,10 +89,10 @@ function DesktopTabs({ active, onNavigate }) {
 function MobileTabBar({ active, onNavigate }) {
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper-50/95 backdrop-blur-md border-t-2 border-ink-900/15 px-1.5 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
+      className="md:hidden fixed inset-x-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[22px] bg-paper-50 border-2 border-ink-900 shadow-pop px-1 py-1"
       aria-label="Navigasi utama"
     >
-      <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${NAV_TABS.length}, minmax(0, 1fr))` }}>
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${NAV_TABS.length}, minmax(0, 1fr))` }}>
         {NAV_TABS.map((t) => {
           const isActive = t.id === active;
           return (
@@ -101,16 +101,16 @@ function MobileTabBar({ active, onNavigate }) {
               type="button"
               onClick={() => onNavigate(t.id)}
               aria-current={isActive ? 'page' : undefined}
-              className="flex flex-col items-center gap-0.5 py-1 rounded-xl"
+              className="group flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl active:scale-95 transition-transform"
             >
               <span
-                className={`w-10 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
-                  isActive ? 'bg-ink-900 text-marigold-300 shadow-edge-sm -translate-y-0.5' : 'text-ink-500'
+                className={`w-11 h-7 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
+                  isActive ? 'bg-marigold-300 border-ink-900 text-ink-900 shadow-edge-sm -translate-y-0.5' : 'border-transparent text-ink-600 group-hover:bg-paper-200'
                 }`}
               >
-                <t.icon className="w-4 h-4" />
+                <t.icon className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
               </span>
-              <span className={`text-[10px] font-extrabold ${isActive ? 'text-ink-900' : 'text-ink-500'}`}>{t.label}</span>
+              <span className={`text-[10px] leading-none ${isActive ? 'font-extrabold text-ink-900' : 'font-bold text-ink-600'}`}>{t.label}</span>
             </button>
           );
         })}

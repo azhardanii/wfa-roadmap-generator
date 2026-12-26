@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense, lazy } from 'react';
 import PageBoundary, { PageLoading } from './components/PageBoundary';
 import { writeReminderSummary } from './services/reminder';
-import Header from './components/Header';
+import Header, { BrandMark } from './components/Header';
 import LibraryDrawer from './components/LibraryDrawer';
 import DeleteConfirmModal from './components/DeleteConfirmModal';
 import DashboardView from './components/DashboardView';
 import RoadmapQueuePanel from './components/RoadmapQueuePanel';
 import CelebrationDialog from './components/CelebrationDialog';
-import { LegalLinks } from './components/LegalPages';
+import { LEGAL_PATHS } from './components/LegalPages';
 import ReportIssueLink from './components/ReportIssueLink';
 import ConsentDialog from './components/ConsentDialog';
 import StatusBanner from './components/StatusBanner';
@@ -1063,7 +1063,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen paper-craft-bg flex flex-col font-sans overflow-x-clip pb-[76px] md:pb-0 selection:bg-marigold-200 selection:text-ink-900">
+    <div className="min-h-screen paper-craft-bg flex flex-col font-sans overflow-x-clip pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0 selection:bg-marigold-200 selection:text-ink-900">
       <Header
         onNavigate={navigate}
         onOpenHistory={() => setIsHistoryOpen(true)}
@@ -1241,52 +1241,48 @@ export default function App() {
         </PageBoundary>
       </main>
 
-      {/* Visible Non-Overlapping Feedback Banner (above Footer on all viewports) */}
-      <div className="max-w-6xl w-full mx-auto px-3 sm:px-6 pb-6">
-        <div className="rounded-2xl bg-paper-50 border-2 border-ink-900/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-edge-soft">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-coral-500 sm-beacon shrink-0" />
-            <span className="text-xs font-extrabold text-ink-900 leading-snug">
+      <footer className="mt-auto border-t-2 border-ink-900/15 bg-paper-50">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-2xl bg-marigold-100 border-2 border-ink-900 shadow-edge-sm px-4 py-3.5">
+            <p className="flex-1 min-w-0 text-sm font-extrabold text-ink-900 leading-snug">
               Punya saran atau kendala saat memakai Ara?
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => openFeedback()}
-            className="sm-press inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-marigold-300 hover:bg-marigold-200 text-ink-900 text-xs font-extrabold whitespace-nowrap shrink-0"
-          >
-            <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
-            <span>Beri Masukan</span>
-          </button>
-        </div>
-      </div>
-
-      <footer className="border-t-2 border-ink-900/15 py-5 text-center text-xs text-ink-600 bg-paper-50/90 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
-            <span className="font-display font-extrabold text-ink-900">Ara</span>
-            <span className="text-ink-300">|</span>
-            <span className="font-semibold">Perencana Langkah Visual</span>
-          </div>
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[11px] font-medium text-ink-500">
-            <button type="button" onClick={() => setWhatsNewOpen(true)} className="font-extrabold text-ink-700 hover:text-ink-900 hover:underline">
-              Yang baru
-            </button>
-            <span className="hidden sm:inline text-ink-300" aria-hidden="true">•</span>
-            <LegalLinks />
-            <span className="hidden sm:inline text-ink-300" aria-hidden="true">•</span>
-            <div className="flex items-center gap-x-3">
-              <ReportIssueLink className="font-extrabold text-coral-600 hover:text-ink-900 hover:underline inline-flex items-center gap-1" />
-              <span className="text-ink-300" aria-hidden="true">•</span>
+              <span className="block text-xs font-semibold text-ink-700 mt-0.5">Ceritakan langsung ke tim Ara.</span>
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => openFeedback()}
-                className="font-extrabold text-leaf-700 hover:text-ink-900 hover:underline inline-flex items-center gap-1"
+                className="sm-press inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold whitespace-nowrap"
               >
-                <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />
+                <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Beri Masukan</span>
               </button>
+              <ReportIssueLink className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-full text-xs font-extrabold text-coral-600 hover:bg-coral-100 whitespace-nowrap" />
             </div>
+          </div>
+
+          <div className="mt-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <BrandMark className="w-8 h-8" />
+              <div className="leading-tight">
+                <p className="font-display text-sm font-extrabold text-ink-900">Ara</p>
+                <p className="text-[11px] font-semibold text-ink-600">Perencana Langkah Visual</p>
+              </div>
+            </div>
+            <nav aria-label="Informasi Ara" className="grid grid-cols-2 gap-x-4 md:flex md:items-center md:gap-x-5 text-xs font-bold text-ink-600">
+              <a href={LEGAL_PATHS.terms} className="flex items-center min-h-[40px] hover:text-ink-900 hover:underline underline-offset-2">
+                Syarat dan Ketentuan
+              </a>
+              <a href={LEGAL_PATHS.privacy} className="flex items-center min-h-[40px] hover:text-ink-900 hover:underline underline-offset-2">
+                Kebijakan Privasi
+              </a>
+              <a href={LEGAL_PATHS.contact} className="flex items-center min-h-[40px] hover:text-ink-900 hover:underline underline-offset-2">
+                Kontak
+              </a>
+              <button type="button" onClick={() => setWhatsNewOpen(true)} className="flex items-center min-h-[40px] text-left hover:text-ink-900 hover:underline underline-offset-2">
+                Yang baru di Ara
+              </button>
+            </nav>
           </div>
         </div>
       </footer>
