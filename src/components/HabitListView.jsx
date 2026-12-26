@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search, Copy, Trash2, Map as MapIcon, Sparkles, Flame } from 'lucide-react';
-import { HabitTapButton, HabitStrip, HabitPlant } from './HabitPlant';
+import { HabitTapButton, HabitStrip, HabitPlant, HabitProgress } from './HabitPlant';
 import { isHabitItem, habitStats, habitStatus, formatSchedule, isDueOn, lastNDays } from '../services/habits';
 import { todayYMD, formatDate } from '../services/timeframe';
 
 const FILTERS = [
   { id: 'active', label: 'Aktif' },
   { id: 'upcoming', label: 'Akan datang' },
-  { id: 'ended', label: 'Selesai' },
+  { id: 'completed', label: 'Tercapai' },
+  { id: 'ended', label: 'Periode habis' },
   { id: 'paused', label: 'Dijeda' },
   { id: 'all', label: 'Semua' }
 ];
@@ -29,7 +30,7 @@ export default function HabitListView({ items = [], onOpen, onNew, onTap, onDupl
   return (
     <div className="space-y-5 pb-6">
       <section className="sm-enter relative overflow-hidden rounded-[28px] border-2 border-ink-900 shadow-pop p-5 sm:p-6 bg-gradient-to-br from-leaf-100 via-marigold-100 to-paper-50">
-        <HabitPlant stage={4} className="absolute right-4 top-3 w-16 h-16 sm-float-slow" />
+        <HabitPlant stage={5} className="absolute right-4 top-3 w-16 h-16 sm-float-slow" />
         <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-ink-600">Kebiasaan harian</p>
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink-900 mt-1">Habit</h1>
         <p className="text-sm font-semibold text-ink-600 mt-1">
@@ -93,10 +94,20 @@ export default function HabitListView({ items = [], onOpen, onNew, onTap, onDupl
               {shown.map(({ habit, stats }) => (
                 <li key={habit.id} className="group relative">
                   <button type="button" onClick={() => onOpen(habit.id)} className="w-full text-left rounded-3xl bg-paper-50 border-2 border-ink-900 shadow-edge-sm p-4 hover:-translate-y-1 hover:shadow-pop transition-all">
-                    <p className="font-display text-base font-extrabold text-ink-900 leading-snug pr-20">{habit.title}</p>
-                    <p className="text-[11px] font-bold text-ink-600 mt-0.5">
-                      {formatSchedule(habit)} · s/d {formatDate(habit.end, { year: false })}
-                    </p>
+                    <div className="flex items-start gap-3">
+                      <span className="shrink-0 w-14 h-14 rounded-2xl bg-white border-2 border-ink-900/15 flex items-center justify-center">
+                        <HabitPlant stage={stats.stage} className="w-11 h-11" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-base font-extrabold text-ink-900 leading-snug pr-20">{habit.title}</p>
+                        <p className="text-[11px] font-bold text-ink-600 mt-0.5">
+                          {formatSchedule(habit)} · s/d {formatDate(habit.end, { year: false })}
+                        </p>
+                        <div className="mt-1.5">
+                          <HabitProgress habit={habit} stats={stats} />
+                        </div>
+                      </div>
+                    </div>
                     <div className="mt-2.5">
                       <HabitStrip habit={habit} days={strip} today={today} size="w-5 h-5" />
                     </div>
@@ -104,7 +115,7 @@ export default function HabitListView({ items = [], onOpen, onNew, onTap, onDupl
                       <span className="px-2 py-0.5 rounded-full bg-white border border-ink-900/15 text-ink-800">{stats.adherence == null ? 'Belum mulai' : `Konsisten ${stats.adherence}%`}</span>
                       {stats.streak > 0 && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-marigold-100 border border-marigold-400 text-ink-800">
-                          <Flame className="w-3 h-3" aria-hidden="true" /> {stats.streak} hari beruntun
+                          <Flame className="w-3 h-3" aria-hidden="true" /> {stats.streak} sesi beruntun
                         </span>
                       )}
                       {stats.missed > 0 && <span className="px-2 py-0.5 rounded-full bg-coral-100 border border-coral-300 text-coral-600">{stats.missed} bolong</span>}

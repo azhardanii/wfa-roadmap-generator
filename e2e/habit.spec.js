@@ -20,7 +20,7 @@ const habitRoadmap = {
   ]
 };
 
-const habitReply = { title: 'Upload konten', why: 'Supaya audiens tumbuh.', tip: 'Siapkan stok konten di akhir pekan.', schedule: { kind: 'daily' }, target: 5, unit: 'konten' };
+const habitReply = { title: 'Upload konten', why: 'Supaya audiens tumbuh.', tip: 'Siapkan stok konten di akhir pekan.', schedule: { kind: 'daily' }, amount: 5, unit: 'konten', goalTotal: null };
 
 async function makeRoadmap(page, { auto = false } = {}) {
   await openApp(page);
@@ -41,11 +41,9 @@ test('task habit: buat habit, ketuk sampai mekar, muncul di tab Habit dan kalend
   await page.getByRole('button', { name: /Buat habit/ }).first().click();
   await expect(page.getByRole('button', { name: 'Buka habit Upload konten' }).first()).toBeVisible({ timeout: 30000 });
   expect(api.calls.filter((c) => c.path === '/api/ai/habit_from_task')).toHaveLength(1);
-  const tap = page.getByRole('button', { name: /Catat 1 konten untuk Upload konten/ }).first();
-  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: /Upload konten.*dari 5/ }).first().click();
-  await expect(page.getByText('Tanaman mekar!')).toBeVisible();
-  await expect(page.getByText('5/5').first()).toBeVisible();
-  await expect(tap).toHaveCount(0);
+  await page.getByRole('button', { name: /Catat sesi hari ini untuk Upload konten/ }).first().click();
+  await expect(page.getByRole('button', { name: /Batalkan catatan hari ini untuk Upload konten/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Upload konten: sesi hari ini sudah dicatat/ }).first()).toBeDisabled();
 
   await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Habit', exact: true })).toBeVisible();
@@ -63,6 +61,23 @@ test('habit otomatis dari form roadmap memanggil AI per task habit', async ({ pa
   await expect(page.getByRole('switch', { name: /^Habit$/ }).first()).toHaveAttribute('aria-checked', 'true');
 });
 
+test('habit dengan target total: satu tap per jadwal mengakumulasi progres bunga', async ({ page, api: _api }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Habit baru' }).first().click();
+  await page.getByLabel('Nama habit').fill('Lari');
+  await page.getByLabel('Per sesi').fill('10');
+  await page.getByLabel('Satuan').fill('km');
+  await page.getByLabel(/Target total/).fill('202,7');
+  await expect(page.getByText(/butuh 21 sesi/)).toBeVisible();
+  await page.getByRole('button', { name: 'Buat habit' }).click();
+  await expect(page.getByRole('heading', { name: 'Lari' })).toBeVisible();
+  await expect(page.getByText('0/202,7 km').first()).toBeVisible();
+  await page.getByRole('button', { name: /Catat sesi hari ini untuk Lari/ }).click();
+  await expect(page.getByText('10/202,7 km').first()).toBeVisible();
+  await expect(page.getByText(/Butuh 21 sesi, tinggal 20/)).toBeVisible();
+});
+
 test('habit manual bisa dibuat dan diedit jadwalnya', async ({ page, api: _api }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
@@ -74,7 +89,7 @@ test('habit manual bisa dibuat dan diedit jadwalnya', async ({ page, api: _api }
   await page.getByRole('button', { name: 'Buat habit' }).click();
   await expect(page.getByRole('heading', { name: 'Baca buku' })).toBeVisible();
   await expect(page.getByText(/Sen, Kam/).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Kebun/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bunga habit ini' })).toBeVisible();
 });
 
 test('cek realistis vision: hasil di-scroll, ada notifikasi, skor x/100 dengan label', async ({ page, api }) => {

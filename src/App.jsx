@@ -49,7 +49,7 @@ import { resultReady, reveal } from './services/reveal';
 import Notifier from './components/Notifier';
 import { scoreLabel } from './components/InsightBlocks';
 import { isRoadmapItem } from './services/itemTypes';
-import { createHabit, tapHabit, countOn, shouldAutoComplete, isHabitItem, normalizeHabit, formatSchedule, habitsForTracker } from './services/habits';
+import { createHabit, tapHabit, habitStats, shouldAutoComplete, isHabitItem, normalizeHabit, formatSchedule, habitsForTracker, progressLabel, STAGE_NAMES } from './services/habits';
 import { generateHabitFromTask, generateHabitsFromGoal, habitCandidates } from './services/habitAI';
 import { notify } from './services/notify';
 
@@ -305,15 +305,18 @@ export default function App() {
     const today = todayYMD();
     const next = tapHabit(doc, today, delta);
     if (next === doc) return;
-    const before = countOn(doc, today);
-    const after = countOn(next, today);
+    const before = habitStats(doc, today);
+    const after = habitStats(next, today);
     if (activeRef.current?.id === habitId) activate(next);
     await persistDoc(next);
-    if (delta > 0) logActivity('habit_logged', habitId, { title: doc.title, count: after, target: doc.target }, { coalesce: today });
-    if (after >= doc.target && before < doc.target) {
-      logActivity('habit_day_done', habitId, { title: doc.title });
-      notify({ title: 'Tanaman mekar!', body: `${doc.title} tuntas hari ini.` });
+    if (delta > 0) logActivity('habit_logged', habitId, { title: doc.title, progress: progressLabel(next, after) }, { coalesce: today });
+    if (after.goalReached && !before.goalReached) {
+      logActivity('habit_day_done', habitId, { title: doc.title, goal: true });
+      notify({ title: 'Bunganya mekar!', body: `Target "${doc.title}" tercapai: ${progressLabel(next, after)}.` });
+    } else if (delta > 0 && after.stage > before.stage) {
+      notify({ title: `Tanaman tumbuh jadi ${STAGE_NAMES[after.stage]}`, body: `${doc.title} · ${progressLabel(next, after)} (${after.progressPct}%)`, tone: 'info', duration: 5000 });
     }
+    await syncHabitTasks([next]);
     await refreshLibrary();
   };
 
@@ -328,7 +331,7 @@ export default function App() {
       setViewMode('habit');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    if (!quiet) resultReady({ title: 'Habit dibuat', body: habit.title, go: () => openItem(habit.id) });
+    if (!quiet && !open) resultReady({ title: 'Habit dibuat', body: habit.title, go: () => openItem(habit.id) });
     return habit;
   };
 

@@ -1,5 +1,5 @@
 import { callAIProxy } from './aiClient';
-import { cleanSchedule, MAX_TARGET } from './habits';
+import { cleanSchedule, MAX_AMOUNT } from './habits';
 import { cleanTimeframe, todayYMD, addDays } from './timeframe';
 
 function parseJSON(text) {
@@ -25,7 +25,8 @@ export function sanitizeHabit(raw, { start, end }) {
     why: txt(r.why, 400),
     tip: txt(r.tip, 400),
     unit: txt(r.unit, 24),
-    target: Math.min(MAX_TARGET, Math.max(1, Math.round(Number(r.target) || 1))),
+    amount: Math.min(MAX_AMOUNT, Math.max(0.01, Math.round((Number(r.amount ?? r.target) || 1) * 100) / 100)),
+    goalTotal: Number(r.goalTotal) > 0 ? Math.min(MAX_AMOUNT * 100, Math.round(Number(r.goalTotal) * 100) / 100) : null,
     schedule: fixed,
     start,
     end

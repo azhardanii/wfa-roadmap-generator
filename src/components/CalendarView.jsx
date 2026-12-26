@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays, Check, AlertTriangle, ExternalLink, Eye, EyeOff, Loader2, CalendarClock, X, ListChecks } from 'lucide-react';
 import TimeframePicker from './TimeframePicker';
 import TaskDurationEditor from './TaskDurationEditor';
-import { HabitPlant, HabitTapButton, plantForDay } from './HabitPlant';
+import { HabitPlant, HabitTapButton, DayMark } from './HabitPlant';
 import { buildHabitEvents, isHabitItem } from '../services/habits';
 import {
   addDays,
@@ -575,9 +575,9 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
                       {selectedDay === today && onTapHabit ? (
                         <HabitTapButton habit={h} today={today} onTap={(d) => onTapHabit(h.id, d)} size="sm" />
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-700">
-                          <HabitPlant stage={plantForDay(h, e.ymd, today).stage} wilted={e.state === 'missed'} className="w-6 h-6" />
-                          {e.state === 'upcoming' ? 'nanti' : `${e.count}/${e.target}${e.state === 'missed' ? ' · bolong' : ''}`}
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink-700">
+                          <DayMark state={e.state} size="w-5 h-5" />
+                          {e.state === 'upcoming' ? 'nanti' : e.state === 'done' ? 'tercatat' : 'bolong'}
                         </span>
                       )}
                     </div>

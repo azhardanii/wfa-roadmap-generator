@@ -1,7 +1,7 @@
 import { isValidTimeframe } from './timeframe';
 import { normalizeHabit } from './habits';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const ITEM_TYPES = ['roadmap', 'vision', 'habit'];
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -50,7 +50,8 @@ const fixByType = (item) => (item.type === 'vision' ? fixVision(item) : item.typ
 const MIGRATIONS = {
   0: (item) => ({ ...item, type: ITEM_TYPES.includes(item.type) ? item.type : 'roadmap' }),
   1: fixByType,
-  2: (item) => (item.type === 'habit' ? normalizeHabit(item) : item)
+  2: (item) => (item.type === 'habit' ? normalizeHabit(item) : item),
+  3: (item) => (item.type === 'habit' ? normalizeHabit(item) : item)
 };
 
 export function migrateItem(item) {

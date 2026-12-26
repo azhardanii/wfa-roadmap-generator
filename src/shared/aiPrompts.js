@@ -136,12 +136,14 @@ const HABIT_SCHEMA = `{
   "why": "1 kalimat kenapa habit ini mendorong tujuannya",
   "tip": "1 kalimat cara paling mudah menjalankannya",
   "schedule": { "kind": "daily|weekly|monthly|dates", "weekdays": [1,3,5], "monthDays": [1,15], "dates": ["YYYY-MM-DD"] },
-  "target": 1,
-  "unit": "satuan hitungan, contoh: konten, halaman, menit, kali"
+  "amount": 1,
+  "unit": "satuan, contoh: km, halaman, konten, menit",
+  "goalTotal": null
 }`;
 
 const HABIT_RULES = `ATURAN HABIT:
-- "target" = berapa kali dicatat dalam SATU hari terjadwal (1 sampai 20). Contoh "upload 5 konten tiap hari" berarti target 5, unit "konten", kind "daily".
+- User mencatat habit dengan SATU ketukan per jadwal. "amount" = jumlah yang dikerjakan dalam satu sesi itu, "unit" satuannya. Contoh "upload 5 konten tiap hari" berarti amount 5, unit "konten", kind "daily".
+- "goalTotal" = target akumulasi seluruh periode bila tujuannya punya angka total (contoh "lari total 202,7 km di 2027" berarti goalTotal 202.7, unit "km", amount misalnya 10 per sesi). Kalau tidak ada angka total, isi null. Pastikan jumlah sesi di jadwal x amount cukup untuk mencapai goalTotal dalam periodenya.
 - "weekly" pakai "weekdays" (1 = Senin sampai 7 = Minggu). "monthly" pakai "monthDays" (1-31). "dates" hanya kalau memang tanggal tertentu. Kosongkan array yang tidak dipakai.
 - Pilih frekuensi yang realistis dipertahankan, bukan yang paling ambisius.
 - Bahasa Indonesia yang hangat dan lugas. DILARANG memakai tanda pisah panjang (— atau –).

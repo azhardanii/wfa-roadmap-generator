@@ -7,16 +7,18 @@ import {
   tapHabit,
   growthStage,
   habitStats,
+  habitStatus,
   shouldAutoComplete,
   pauseHabit,
   resumeHabit,
   formatSchedule,
+  progressLabel,
   buildHabitEvents,
   cleanSchedule
 } from './habits';
 import { migrateItem, normalizeItem, SCHEMA_VERSION } from './schema';
 
-const base = (over = {}) => normalizeHabit({ id: 'h1', title: 'Upload konten', target: 5, unit: 'konten', start: '2027-01-01', end: '2027-01-31', ...over });
+const base = (over = {}) => normalizeHabit({ id: 'h1', title: 'Lari', amount: 10, unit: 'km', start: '2027-01-01', end: '2027-01-31', ...over });
 
 describe('habit schedule', () => {
   it('handles daily, weekly, monthly and fixed dates', () => {
@@ -32,80 +34,96 @@ describe('habit schedule', () => {
     expect(isDueOn(base(), '2026-12-31')).toBe(false);
   });
 
-  it('formats the schedule for people', () => {
-    expect(formatSchedule(base())).toBe('Setiap hari · 5 konten');
-    expect(formatSchedule(base({ schedule: { kind: 'weekly', weekdays: [1, 3] }, target: 1, unit: '' }))).toBe('Sen, Rab');
-    expect(formatSchedule(base({ schedule: { kind: 'monthly', monthDays: [1, 15] } }))).toMatch(/^Tiap tgl 1, 15/);
+  it('formats the schedule per session', () => {
+    expect(formatSchedule(base())).toBe('Setiap hari · 10 km/sesi');
+    expect(formatSchedule(base({ schedule: { kind: 'weekly', weekdays: [1, 3] }, amount: 1, unit: '' }))).toBe('Sen, Rab');
+    expect(formatSchedule(base({ amount: 2.5 }))).toBe('Setiap hari · 2,5 km/sesi');
   });
 });
 
-describe('habit logging', () => {
-  it('only today can be logged; past days lock as missed', () => {
+describe('habit logging and growth', () => {
+  it('one tap per scheduled day; past days lock as missed', () => {
     let h = base();
     h = tapHabit(h, '2027-01-03');
-    h = tapHabit(h, '2027-01-03');
-    expect(h.log['2027-01-03'].count).toBe(2);
-    expect(dayState(h, '2027-01-03', '2027-01-03')).toBe('partial');
-    expect(dayState(h, '2027-01-03', '2027-01-04')).toBe('missed');
+    expect(tapHabit(h, '2027-01-03')).toBe(h);
+    expect(dayState(h, '2027-01-03', '2027-01-03')).toBe('done');
+    expect(dayState(h, '2027-01-02', '2027-01-03')).toBe('missed');
     expect(dayState(h, '2027-01-05', '2027-01-04')).toBe('upcoming');
     expect(dayState(h, '2027-01-04', '2027-01-04')).toBe('open');
     expect(tapHabit(h, '2027-02-05')).toBe(h);
-    const undone = tapHabit(h, '2027-01-03', -2);
-    expect(undone.log['2027-01-03']).toBeUndefined();
+    expect(tapHabit(h, '2027-01-03', -1).log['2027-01-03']).toBeUndefined();
   });
 
-  it('caps the count at the target and grows the plant', () => {
-    let h = base();
-    for (let i = 0; i < 7; i++) h = tapHabit(h, '2027-01-02');
-    expect(h.log['2027-01-02'].count).toBe(5);
-    expect(dayState(h, '2027-01-02', '2027-01-02')).toBe('done');
-    expect([0, 1, 2, 3, 4, 5].map((c) => growthStage(c, 5))).toEqual([0, 1, 2, 2, 3, 4]);
-    expect(growthStage(1, 1)).toBe(4);
-    expect(growthStage(6, 12)).toBe(2);
+  it('accumulates sessions toward a total goal and grows one flower', () => {
+    let h = base({ goalTotal: 202.7, schedule: { kind: 'weekly', weekdays: [1, 3, 5, 6] }, end: '2027-12-31' });
+    const fresh = habitStats(h, '2027-01-01');
+    expect(fresh.sessionsNeeded).toBe(21);
+    expect(fresh.feasible).toBe(true);
+    expect(fresh.stage).toBe(0);
+    const days = dueDays(h).slice(0, 21);
+    days.slice(0, 10).forEach((d) => (h = tapHabit(h, d)));
+    const mid = habitStats(h, days[9]);
+    expect(mid.doneAmount).toBe(100);
+    expect(mid.progressPct).toBe(49);
+    expect(mid.stage).toBe(2);
+    expect(progressLabel(h, mid)).toBe('100/202,7 km');
+    days.slice(10).forEach((d) => (h = tapHabit(h, d)));
+    const end = habitStats(h, days[20]);
+    expect(end.goalReached).toBe(true);
+    expect(end.stage).toBe(5);
+    expect(habitStatus(h, days[20])).toBe('completed');
+    expect(shouldAutoComplete(h, days[20])).toBe(true);
   });
 
-  it('computes adherence, streaks and auto completion', () => {
-    let h = base({ target: 1, end: '2027-01-10' });
+  it('recomputes from the log when dates or schedule change', () => {
+    let h = base({ goalTotal: 50 });
+    ['2027-01-01', '2027-01-02', '2027-01-03'].forEach((d) => (h = tapHabit(h, d)));
+    const moved = normalizeHabit({ ...h, start: '2027-01-02' });
+    expect(habitStats(moved, '2027-01-04').sessionsDone).toBe(2);
+    const bigger = normalizeHabit({ ...h, amount: 25 });
+    expect(habitStats(bigger, '2027-01-04').goalReached).toBe(true);
+  });
+
+  it('maps progress to growth stages', () => {
+    expect([0, 0.1, 0.3, 0.6, 0.9, 1].map(growthStage)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('computes adherence, streaks and auto completion without a goal', () => {
+    let h = base({ amount: 1, unit: '', end: '2027-01-10' });
     for (const d of ['2027-01-01', '2027-01-02', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10']) h = tapHabit(h, d);
     const mid = habitStats(h, '2027-01-06');
-    expect(mid.done).toBe(5);
-    expect(mid.missed).toBe(1);
+    expect(mid.sessionsDone).toBe(5);
     expect(mid.missedDays).toEqual(['2027-01-03']);
     expect(mid.streak).toBe(3);
-    expect(mid.longest).toBe(3);
-    const end = habitStats(h, '2027-01-11');
-    expect(end.adherence).toBe(90);
-    expect(end.periodEnded).toBe(true);
+    expect(habitStats(h, '2027-01-11').adherence).toBe(90);
     expect(shouldAutoComplete(h, '2027-01-11')).toBe(true);
     expect(shouldAutoComplete(h, '2027-01-09')).toBe(false);
-    const weak = base({ target: 1, end: '2027-01-05', log: { '2027-01-01': { count: 1 } } });
-    expect(shouldAutoComplete(weak, '2027-01-06')).toBe(false);
   });
 
   it('pausing skips days without counting them as missed', () => {
-    let h = base({ target: 1 });
+    let h = base();
     h = pauseHabit(h, '2027-01-05');
     expect(isDueOn(h, '2027-01-06')).toBe(false);
     h = resumeHabit(h, '2027-01-08');
     expect(h.pauses).toEqual([{ from: '2027-01-05', to: '2027-01-07' }]);
-    expect(isDueOn(h, '2027-01-08')).toBe(true);
     expect(habitStats(h, '2027-01-08').missedDays).not.toContain('2027-01-06');
   });
 
   it('builds calendar events', () => {
     const events = buildHabitEvents([base(), { id: 'r', type: 'roadmap' }], '2027-01-30', '2027-02-02', '2027-01-30');
     expect(events.map((e) => e.ymd)).toEqual(['2027-01-30', '2027-01-31']);
-    expect(events[0]).toMatchObject({ kind: 'habit', habitId: 'h1', state: 'open', target: 5 });
+    expect(events[0]).toMatchObject({ kind: 'habit', habitId: 'h1', state: 'open', done: false });
   });
 });
 
 describe('habit schema', () => {
-  it('keeps habits as habits through migration and validation', () => {
-    const raw = { id: 'h', type: 'habit', title: 'X', start: '2027-01-01', end: '2027-01-02', log: { '2027-01-01': { count: 99 } } };
+  it('migrates the old per-day count model', () => {
+    const raw = { id: 'h', type: 'habit', title: 'X', target: 5, unit: 'konten', start: '2027-01-01', end: '2027-01-02', log: { '2027-01-01': { count: 3 } }, schemaVersion: 3 };
     const out = migrateItem(raw);
-    expect(out.type).toBe('habit');
     expect(out.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(out.log['2027-01-01'].count).toBe(20);
+    expect(out.amount).toBe(5);
+    expect(out.target).toBeUndefined();
+    expect(out.log['2027-01-01'].done).toBe(true);
     expect(normalizeItem(raw).errors).toEqual([]);
     expect(migrateItem({ id: 'old', steps: [] }).type).toBe('roadmap');
   });

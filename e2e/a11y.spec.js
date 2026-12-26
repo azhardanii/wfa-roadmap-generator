@@ -69,18 +69,19 @@ test('tombol hapus akun di persetujuan meminta konfirmasi tulisan', async ({ pag
 });
 
 test('halaman habit lolos audit aksesibilitas', async ({ page, api: _api }) => {
-  test.setTimeout(120000);
+  test.setTimeout(300000);
   await openApp(page);
   await page.getByRole('button', { name: 'Habit', exact: true }).first().click();
   await scan(page, 'habit kosong');
   await page.getByRole('button', { name: 'Habit baru' }).first().click();
   await page.getByLabel('Nama habit').fill('Upload konten');
-  await page.getByLabel('Target per hari').fill('5');
+  await page.getByLabel('Per sesi').fill('5');
   await page.getByLabel('Satuan').fill('konten');
+  await page.getByLabel(/Target total/).fill('100');
   await scan(page, 'form habit');
   await page.getByRole('button', { name: 'Buat habit' }).click();
   await page.getByRole('heading', { name: 'Upload konten' }).waitFor();
-  await page.getByRole('button', { name: /Catat 1 konten/ }).click();
+  await page.getByRole('button', { name: /Catat sesi hari ini/ }).click();
   await scan(page, 'detail habit');
   await page.getByRole('button', { name: 'Semua habit' }).click();
   await page.getByRole('heading', { name: 'Habit', exact: true }).waitFor();

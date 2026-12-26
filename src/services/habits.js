@@ -2,9 +2,10 @@ import { parseYMD, addDays, diffDays, todayYMD, formatDate } from './timeframe';
 import { makeId } from './db';
 
 export const HABIT_KINDS = ['daily', 'weekly', 'monthly', 'dates'];
-export const MAX_TARGET = 20;
+export const MAX_AMOUNT = 100000;
 export const AUTO_COMPLETE_ADHERENCE = 80;
-export const LAST_STAGE = 4;
+export const LAST_STAGE = 5;
+export const STAGE_NAMES = ['biji', 'tunas', 'daun muda', 'daun lebat', 'kuncup', 'mekar'];
 export const WEEKDAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 export const KIND_LABELS = { daily: 'Setiap hari', weekly: 'Hari tertentu tiap minggu', monthly: 'Tanggal tertentu tiap bulan', dates: 'Tanggal pilihan' };
 
@@ -14,8 +15,13 @@ const clampInt = (v, lo, hi, fallback) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
 };
+const cleanAmount = (v, fallback) => {
+  const n = Math.round(Number(String(v ?? '').replace(',', '.')) * 100) / 100;
+  return Number.isFinite(n) && n > 0 ? Math.min(MAX_AMOUNT, n) : fallback;
+};
 
 export const isHabitItem = (item) => item?.type === 'habit';
+export const formatAmount = (n) => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
 
 export function isoWeekday(ymd) {
   const d = parseYMD(ymd).getDay();
@@ -27,9 +33,10 @@ export function cleanSchedule(raw) {
   const weekdays = uniqSorted((Array.isArray(raw?.weekdays) ? raw.weekdays : []).map((n) => clampInt(n, 1, 7, 0)).filter(Boolean));
   const monthDays = uniqSorted((Array.isArray(raw?.monthDays) ? raw.monthDays : []).map((n) => clampInt(n, 1, 31, 0)).filter(Boolean));
   const dates = uniqSorted((Array.isArray(raw?.dates) ? raw.dates : []).filter(isYMD).map((d) => d.slice(0, 10)));
-  if (kind === 'weekly' && !weekdays.length) return { kind: 'daily', weekdays: [], monthDays: [], dates: [] };
-  if (kind === 'monthly' && !monthDays.length) return { kind: 'daily', weekdays: [], monthDays: [], dates: [] };
-  if (kind === 'dates' && !dates.length) return { kind: 'daily', weekdays: [], monthDays: [], dates: [] };
+  const daily = { kind: 'daily', weekdays: [], monthDays: [], dates: [] };
+  if (kind === 'weekly' && !weekdays.length) return daily;
+  if (kind === 'monthly' && !monthDays.length) return daily;
+  if (kind === 'dates' && !dates.length) return daily;
   return { kind, weekdays, monthDays, dates };
 }
 
@@ -39,18 +46,23 @@ export function normalizeHabit(item, today = todayYMD()) {
   const log = {};
   for (const [ymd, entry] of Object.entries(item?.log && typeof item.log === 'object' ? item.log : {})) {
     if (!isYMD(ymd)) continue;
-    const count = clampInt(entry?.count ?? entry, 0, MAX_TARGET, 0);
-    if (count > 0) log[ymd] = { count, at: typeof entry?.at === 'string' ? entry.at : null };
+    const done = entry === true || entry?.done === true || Number(entry?.count ?? entry) > 0;
+    if (done) log[ymd] = { done: true, at: typeof entry?.at === 'string' ? entry.at : null };
   }
   const pauses = (Array.isArray(item?.pauses) ? item.pauses : []).filter((p) => isYMD(p?.from) && isYMD(p?.to) && p.to >= p.from);
+  const amount = cleanAmount(item?.amount ?? item?.target, 1);
+  const goalTotal = item?.goalTotal == null || item.goalTotal === '' ? null : cleanAmount(item.goalTotal, null);
+  const rest = { ...item };
+  delete rest.target;
   return {
-    ...item,
+    ...rest,
     type: 'habit',
     title: String(item?.title || 'Habit baru').slice(0, 120),
     why: String(item?.why || '').slice(0, 400),
     tip: String(item?.tip || '').slice(0, 400),
     unit: String(item?.unit || '').slice(0, 24),
-    target: clampInt(item?.target, 1, MAX_TARGET, 1),
+    amount,
+    goalTotal,
     schedule: cleanSchedule(item?.schedule),
     start,
     end,
@@ -109,14 +121,13 @@ export function dueDays(habit, from = habit.start, to = habit.end) {
   return out;
 }
 
-export const countOn = (habit, ymd) => habit?.log?.[ymd]?.count || 0;
+export const isDoneOn = (habit, ymd) => Boolean(habit?.log?.[ymd]?.done);
 
 export function dayState(habit, ymd, today = todayYMD()) {
-  if (!isDueOn(habit, ymd)) return 'off';
+  if (!isDueOn(habit, ymd)) return isDoneOn(habit, ymd) ? 'done' : 'off';
+  if (isDoneOn(habit, ymd)) return 'done';
   if (ymd > today) return 'upcoming';
-  const count = countOn(habit, ymd);
-  if (count >= habit.target) return 'done';
-  if (ymd === today) return count > 0 ? 'partial' : 'open';
+  if (ymd === today) return 'open';
   return 'missed';
 }
 
@@ -124,65 +135,80 @@ export const canLog = (habit, ymd, today = todayYMD()) => ymd === today && isDue
 
 export function tapHabit(habit, today = todayYMD(), delta = 1) {
   if (!canLog(habit, today, today)) return habit;
-  const current = countOn(habit, today);
-  const next = Math.min(habit.target, Math.max(0, current + delta));
-  if (next === current) return habit;
+  const done = isDoneOn(habit, today);
+  if ((delta > 0 && done) || (delta < 0 && !done)) return habit;
   const log = { ...(habit.log || {}) };
-  if (next === 0) delete log[today];
-  else log[today] = { count: next, at: new Date().toISOString() };
+  if (delta < 0) delete log[today];
+  else log[today] = { done: true, at: new Date().toISOString() };
   return { ...habit, log, updatedAt: new Date().toISOString() };
 }
 
-export function growthStage(count, target) {
-  if (count <= 0) return 0;
-  if (count >= target) return LAST_STAGE;
-  return Math.min(LAST_STAGE - 1, 1 + Math.floor((count / target) * (LAST_STAGE - 1)));
+export function growthStage(progress) {
+  const p = Math.max(0, Number(progress) || 0);
+  if (p <= 0) return 0;
+  if (p >= 1) return LAST_STAGE;
+  return Math.min(LAST_STAGE - 1, 1 + Math.floor(p * (LAST_STAGE - 1)));
 }
 
 export function habitStats(habit, today = todayYMD()) {
   const all = dueDays(habit);
   const past = all.filter((d) => d < today);
   const dueToday = all.includes(today);
-  const todayCount = countOn(habit, today);
-  const todayDone = dueToday && todayCount >= habit.target;
-  const doneDays = past.filter((d) => countOn(habit, d) >= habit.target);
-  const partialDays = past.filter((d) => {
-    const c = countOn(habit, d);
-    return c > 0 && c < habit.target;
-  });
-  const missedDays = past.filter((d) => countOn(habit, d) < habit.target);
-  const done = doneDays.length + (todayDone ? 1 : 0);
-  const counted = past.length + (todayDone ? 1 : 0);
+  const todayDone = isDoneOn(habit, today);
+  const doneDates = Object.keys(habit.log || {}).filter((d) => isDoneOn(habit, d) && d >= habit.start && d <= habit.end && d <= today);
+  const sessionsDone = doneDates.length;
+  const missedDays = past.filter((d) => !isDoneOn(habit, d));
+  const counted = past.length + (dueToday && todayDone ? 1 : 0);
+  const doneScheduled = past.filter((d) => isDoneOn(habit, d)).length + (dueToday && todayDone ? 1 : 0);
   let streak = 0;
-  const walk = todayDone ? [...past, today] : past;
-  for (let i = walk.length - 1; i >= 0 && countOn(habit, walk[i]) >= habit.target; i -= 1) streak += 1;
+  const walk = dueToday && todayDone ? [...past, today] : past;
+  for (let i = walk.length - 1; i >= 0 && isDoneOn(habit, walk[i]); i -= 1) streak += 1;
   let longest = 0;
   let run = 0;
-  for (const d of [...past, ...(todayDone ? [today] : [])]) {
-    run = countOn(habit, d) >= habit.target ? run + 1 : 0;
+  for (const d of walk) {
+    run = isDoneOn(habit, d) ? run + 1 : 0;
     longest = Math.max(longest, run);
   }
+  const remaining = all.filter((d) => d > today).length + (dueToday && !todayDone ? 1 : 0);
+  const doneAmount = Math.round(sessionsDone * habit.amount * 100) / 100;
+  const goalAmount = habit.goalTotal ?? Math.round(all.length * habit.amount * 100) / 100;
+  const sessionsNeeded = habit.goalTotal ? Math.ceil(habit.goalTotal / habit.amount) : all.length;
+  const progress = goalAmount > 0 ? Math.min(1, doneAmount / goalAmount) : 0;
+  const goalReached = sessionsNeeded > 0 && sessionsDone >= sessionsNeeded;
+  const sessionsLeft = Math.max(0, sessionsNeeded - sessionsDone);
   return {
-    totalDays: all.length,
-    scheduledSoFar: past.length + (dueToday ? 1 : 0),
-    done,
+    totalSessions: all.length,
+    sessionsDone,
+    sessionsNeeded,
+    sessionsLeft,
+    feasible: sessionsNeeded <= all.length,
+    onTrackPossible: sessionsLeft <= remaining,
     missed: missedDays.length,
-    partial: partialDays.length,
     missedDays,
-    adherence: counted ? Math.round((done / counted) * 100) : null,
+    adherence: counted ? Math.round((doneScheduled / counted) * 100) : null,
     streak,
     longest,
-    remaining: all.filter((d) => d > today).length + (dueToday && !todayDone ? 1 : 0),
+    remaining,
     dueToday,
-    todayCount,
     todayDone,
+    doneAmount,
+    goalAmount,
+    progress,
+    progressPct: Math.round(progress * 100),
+    stage: growthStage(progress),
+    goalReached,
     periodEnded: today > habit.end,
-    started: today >= habit.start,
-    progressPct: all.length ? Math.round((done / all.length) * 100) : 0
+    started: today >= habit.start
   };
 }
 
+export function progressLabel(habit, stats = habitStats(habit)) {
+  if (habit.goalTotal) return `${formatAmount(stats.doneAmount)}/${formatAmount(habit.goalTotal)}${habit.unit ? ` ${habit.unit}` : ''}`;
+  return `${stats.sessionsDone}/${stats.totalSessions} sesi`;
+}
+
 export function habitStatus(habit, today = todayYMD()) {
+  if (habit.goalTotal && habitStats(habit, today).goalReached) return 'completed';
   if (habit.pausedFrom) return 'paused';
   if (today > habit.end) return 'ended';
   if (today < habit.start) return 'upcoming';
@@ -202,18 +228,21 @@ export function resumeHabit(habit, today = todayYMD()) {
 
 export function shouldAutoComplete(habit, today = todayYMD()) {
   const s = habitStats(habit, today);
+  if (habit.goalTotal && s.goalReached) return true;
   return s.periodEnded && s.adherence != null && s.adherence >= AUTO_COMPLETE_ADHERENCE;
 }
 
-export function formatSchedule(habit) {
+export function formatWhen(habit) {
   const s = habit.schedule || { kind: 'daily' };
-  let when;
-  if (s.kind === 'weekly') when = s.weekdays.length === 7 ? 'Setiap hari' : s.weekdays.map((d) => WEEKDAY_SHORT[d - 1]).join(', ');
-  else if (s.kind === 'monthly') when = `Tiap tgl ${s.monthDays.join(', ')}`;
-  else if (s.kind === 'dates') when = s.dates.length <= 3 ? s.dates.map((d) => formatDate(d, { year: false })).join(', ') : `${s.dates.length} tanggal pilihan`;
-  else when = 'Setiap hari';
-  const amount = habit.target > 1 || habit.unit ? ` · ${habit.target}${habit.unit ? ` ${habit.unit}` : 'x'}` : '';
-  return `${when}${amount}`;
+  if (s.kind === 'weekly') return s.weekdays.length === 7 ? 'Setiap hari' : s.weekdays.map((d) => WEEKDAY_SHORT[d - 1]).join(', ');
+  if (s.kind === 'monthly') return `Tiap tgl ${s.monthDays.join(', ')}`;
+  if (s.kind === 'dates') return s.dates.length <= 3 ? s.dates.map((d) => formatDate(d, { year: false })).join(', ') : `${s.dates.length} tanggal pilihan`;
+  return 'Setiap hari';
+}
+
+export function formatSchedule(habit) {
+  const per = habit.amount !== 1 || habit.unit ? ` · ${formatAmount(habit.amount)}${habit.unit ? ` ${habit.unit}` : 'x'}/sesi` : '';
+  return `${formatWhen(habit)}${per}`;
 }
 
 export function buildHabitEvents(items, from, to, today = todayYMD()) {
@@ -221,17 +250,7 @@ export function buildHabitEvents(items, from, to, today = todayYMD()) {
   for (const h of items || []) {
     if (!isHabitItem(h)) continue;
     for (const ymd of dueDays(h, from, to)) {
-      events.push({
-        id: `habit:${h.id}:${ymd}`,
-        kind: 'habit',
-        habitId: h.id,
-        title: h.title,
-        ymd,
-        count: countOn(h, ymd),
-        target: h.target,
-        unit: h.unit,
-        state: dayState(h, ymd, today)
-      });
+      events.push({ id: `habit:${h.id}:${ymd}`, kind: 'habit', habitId: h.id, title: h.title, ymd, done: isDoneOn(h, ymd), amount: h.amount, unit: h.unit, state: dayState(h, ymd, today) });
     }
   }
   return events;
@@ -245,13 +264,16 @@ export function habitsForTracker(items, today = todayYMD()) {
       schedule: formatSchedule(h),
       period: `${h.start} s/d ${h.end}`,
       status: habitStatus(h, today),
+      goal: h.goalTotal ? `${formatAmount(h.goalTotal)} ${h.unit}`.trim() : `${s.totalSessions} sesi`,
+      progress: progressLabel(h, s),
+      progressPct: s.progressPct,
       adherence: s.adherence,
-      done: s.done,
+      sessionsDone: s.sessionsDone,
+      sessionsLeftNeeded: s.sessionsLeft,
       missed: s.missed,
-      partial: s.partial,
       streak: s.streak,
       longest: s.longest,
-      remaining: s.remaining,
+      remainingScheduled: s.remaining,
       recentMissed: s.missedDays.slice(-7),
       source: h.source?.roadmapId ? 'roadmap' : h.source?.visionId ? 'vision' : 'manual'
     };
@@ -263,4 +285,3 @@ export function lastNDays(today, n) {
 }
 
 export const daysLeft = (habit, today = todayYMD()) => Math.max(0, diffDays(today, habit.end));
-

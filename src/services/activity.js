@@ -65,8 +65,8 @@ const T = (m, k) => (m && m[k] ? `"${m[k]}"` : '');
 
 export const ACTIVITY_META = {
   app_opened: { cat: 'app', label: () => 'Membuka aplikasi' },
-  habit_logged: { cat: 'habit', label: (m) => `Mencatat habit ${T(m, 'title')}${m?.target ? ` (${m.count}/${m.target})` : ''}` },
-  habit_day_done: { cat: 'habit', label: (m) => `Habit ${T(m, 'title')} tuntas hari ini` },
+  habit_logged: { cat: 'habit', label: (m) => `Mencatat sesi habit ${T(m, 'title')}${m?.progress ? ` (${m.progress})` : ''}` },
+  habit_day_done: { cat: 'habit', label: (m) => `Target habit ${T(m, 'title')} tercapai` },
   habit_edited: { cat: 'habit', label: (m) => `Mengubah habit ${T(m, 'title')}` },
   habit_paused: { cat: 'habit', label: (m) => `Menjeda habit ${T(m, 'title')}` },
   habit_resumed: { cat: 'habit', label: (m) => `Melanjutkan habit ${T(m, 'title')}` },
