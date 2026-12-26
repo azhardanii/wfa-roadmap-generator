@@ -34,9 +34,19 @@ function SyncedApp({ userId }) {
     let alive = true;
     selectDatabaseForUser(userId);
     setMonitoringUser(userId);
-    startSync(userId).finally(() => alive && setReady(true));
+    let stopGcal = null;
+    startSync(userId).finally(() => {
+      if (!alive) return;
+      setReady(true);
+      import('./services/gcalClient')
+        .then((m) => {
+          if (alive) stopGcal = m.startGcalAutoSync(userId);
+        })
+        .catch(() => {});
+    });
     return () => {
       alive = false;
+      stopGcal?.();
     };
   }, [userId]);
   if (!ready) return <Splash message="Menyiapkan datamu..." />;

@@ -42,6 +42,7 @@ import { onboardingClaimed, affiliateBrief, handleClaimOnboarding, handleAdminSt
 import { buildAiRequest } from '../src/shared/aiPrompts.js';
 import { readOps, resolveFlags, publicStatus, handleAdminOps, handleAdminUpdateOps, handleAdminAiUsage, logAiUsage, handleConsent, handleHealth } from './ops.js';
 import { handlePushSubscribe, handlePushUnsubscribe, handlePushStatus, vapidPublicKey } from './push.js';
+import { handleGcalStatus, handleGcalConnect, handleGcalCallback, handleGcalSync, handleGcalDisconnect } from './gcal.js';
 import { TERMS_VERSION } from './accountRules.js';
 import { getCore, spendCoreEnergy, refundCoreEnergy, spendRefusal } from './core.js';
 
@@ -235,6 +236,11 @@ export async function handleApi(request, env) {
     if (pathname === '/api/push' && request.method === 'GET') return json(await handlePushStatus(request, env));
     if (pathname === '/api/push' && request.method === 'POST') return json(await handlePushSubscribe(request, env, await readJson(request)));
     if (pathname === '/api/push' && request.method === 'DELETE') return json(await handlePushUnsubscribe(request, env, await readJson(request)));
+    if (pathname === '/api/gcal' && request.method === 'GET') return json(await handleGcalStatus(request, env));
+    if (pathname === '/api/gcal' && request.method === 'DELETE') return json(await handleGcalDisconnect(request, env, await readJson(request)));
+    if (pathname === '/api/gcal/connect' && request.method === 'POST') return json(await handleGcalConnect(request, env));
+    if (pathname === '/api/gcal/callback' && request.method === 'GET') return await handleGcalCallback(request, env);
+    if (pathname === '/api/gcal/sync' && request.method === 'POST') return json(await handleGcalSync(request, env));
     if (pathname === '/api/admin/ops' && request.method === 'GET') return json(await handleAdminOps(request, env));
     if (pathname === '/api/admin/ops' && request.method === 'PUT') return json(await handleAdminUpdateOps(request, env, await readJson(request)));
     if (pathname === '/api/admin/ai-usage' && request.method === 'GET') return json(await handleAdminAiUsage(request, env));

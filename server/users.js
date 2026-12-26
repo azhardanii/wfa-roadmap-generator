@@ -1,4 +1,5 @@
 import { HttpError, getAdmin, verifyUser, ensureAppUser, grantWelcome } from './account.js';
+import { revokeGcalLink } from './gcal.js';
 import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX, ROLES } from './accountRules.js';
 import { getCore, ensureCoreAccount, adjustCoreEnergy, readCoreLedger, setCorePalette, updateCoreProfile, callCore, listCoreUsers, findCoreUser } from './core.js';
 
@@ -81,7 +82,8 @@ async function readLedger(admin, userId, limit = 100) {
   return data || [];
 }
 
-async function deleteAccount(admin, row) {
+async function deleteAccount(admin, row, env) {
+  if (env) await revokeGcalLink(env, admin, row.id).catch((err) => console.warn('[users] gagal mencabut Google Calendar:', err?.message || err));
   if (row.auth_user_id) {
     const { error: imgErr } = await admin.removeFolder(IMAGE_BUCKET, row.auth_user_id);
     if (imgErr) console.warn('[users] gagal menghapus foto:', imgErr.message);
@@ -118,7 +120,7 @@ export async function handleDeleteMe(request, env, body) {
   if (String(body.confirm || '').trim() !== DELETE_ACCOUNT_PHRASE) {
     throw new HttpError(400, `Ketik "${DELETE_ACCOUNT_PHRASE}" untuk menghapus akun.`);
   }
-  await deleteAccount(admin, user);
+  await deleteAccount(admin, user, env);
   return { deleted: true };
 }
 
@@ -280,11 +282,11 @@ export async function handleAdminDeleteUser(request, env, id) {
     if (target.email.toLowerCase() === me.email.toLowerCase()) throw new HttpError(400, 'Hapus akunmu sendiri lewat halaman Pengaturan.');
     await callCore(core, 'core_delete_user', { p_email: target.email, p_admin_email: me.email });
     const { data: araRow } = await admin.selectOne('app_users', [['email', 'eq', target.email.toLowerCase()]]);
-    if (araRow) await deleteAccount(admin, araRow);
+    if (araRow) await deleteAccount(admin, araRow, env);
     return { deleted: true };
   }
   if (id === me.id) throw new HttpError(400, 'Hapus akunmu sendiri lewat halaman Pengaturan.');
   const target = await findUser(admin, id);
-  await deleteAccount(admin, target);
+  await deleteAccount(admin, target, env);
   return { deleted: true };
 }

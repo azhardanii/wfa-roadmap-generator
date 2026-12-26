@@ -7,7 +7,7 @@ export const ACCOUNT = {
   onboarding: { bonus: 25, claimed: true },
   affiliate: null,
   consent: { accepted: true, version: '2026-12-23' },
-  flags: { reminders: true, whatsNew: false },
+  flags: { reminders: true, whatsNew: false, gcal: true },
   status: { aiPaused: false, aiPauseMessage: '', announcement: null }
 };
 
@@ -38,6 +38,7 @@ export const test = base.extend({
   api: async ({ page }, use) => {
     const calls = [];
     const aiReplies = { roadmap: roadmapResponse() };
+    const gcal = { configured: false, enabled: false, connected: false, email: '', status: null, lastSyncAt: null, lastError: '', pending: false, eventsCount: 0 };
     await page.addInitScript(() => {
       localStorage.setItem('jalur_feedback_meta', JSON.stringify({ submittedAt: Date.now() }));
     });
@@ -63,9 +64,22 @@ export const test = base.extend({
       if (path === '/api/me') return reply(ACCOUNT);
       if (path === '/api/me/ledger') return reply({ entries: [] });
       if (path === '/api/push') return reply({ enabled: false, subscriptions: [] });
+      if (path === '/api/gcal' && method === 'GET') return reply(gcal);
+      if (path === '/api/gcal/connect') {
+        Object.assign(gcal, { connected: true, email: 'tester@gmail.test', status: 'active', lastSyncAt: new Date().toISOString(), eventsCount: 9 });
+        return reply({ url: '/pengaturan?gcal=connected' });
+      }
+      if (path === '/api/gcal/sync') {
+        gcal.lastSyncAt = new Date().toISOString();
+        return reply({ ok: true, events: 9, inserted: 0, updated: 1, removed: 0, failed: 0, pending: false });
+      }
+      if (path === '/api/gcal' && method === 'DELETE') {
+        Object.assign(gcal, { connected: false, email: '', status: null, lastSyncAt: null, eventsCount: 0 });
+        return reply({ ok: true, calendarRemoved: Boolean(body?.deleteCalendar) });
+      }
       return reply({});
     });
-    await use({ calls, aiReplies });
+    await use({ calls, aiReplies, gcal });
   }
 });
 

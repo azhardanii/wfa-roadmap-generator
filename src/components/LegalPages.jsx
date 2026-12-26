@@ -153,7 +153,7 @@ function Privacy() {
       <Section title="4. Pihak ketiga yang memproses data">
         <List
           items={[
-            'Google: login dengan akun Google dan Google Gemini sebagai AI. Isi yang dikirim ke AI hanya yang dibutuhkan untuk permintaan saat itu.',
+            'Google: login dengan akun Google, Google Gemini sebagai AI, dan Google Calendar kalau kamu menghubungkannya. Isi yang dikirim ke AI hanya yang dibutuhkan untuk permintaan saat itu.',
             'Supabase: database, penyimpanan foto, dan sistem login.',
             'Cloudflare: server dan hosting aplikasi.',
             'Lynk.id: payment gateway untuk pembelian Energy. Data pembayaranmu diproses langsung oleh Lynk.id.',
@@ -164,18 +164,35 @@ function Privacy() {
         />
         <p>Sebagian penyedia di atas bisa memproses data di server luar Indonesia. Kami hanya memakai penyedia yang punya perlindungan keamanan data.</p>
       </Section>
-      <Section title="5. Berapa lama data disimpan">
+      <Section title="5. Google Calendar (pilihan)">
+        <p>
+          Kalau kamu menghubungkan Google Calendar dari Pengaturan, Ara meminta izin terbatas untuk membuat satu kalender bernama ARA dan mengelola event di kalender itu saja. Ara tidak bisa membaca,
+          mengubah, atau menghapus kalendermu yang lain.
+        </p>
+        <List
+          items={[
+            'Yang dikirim ke kalender ARA: nama task roadmap dan tanggalnya, judul roadmap dan fasenya, serta nama, jadwal, jumlah per sesi, alasan, dan tips habit.',
+            'Yang kami simpan: alamat email akun Google yang terhubung, ID kalender ARA, waktu sinkron terakhir, dan token akses Google yang dienkripsi di server.',
+            'Data dari Google hanya dipakai untuk menjalankan sinkron ini, tidak dipakai untuk iklan, tidak dijual, dan tidak dipakai untuk melatih AI.',
+            'Putuskan kapan saja dari Pengaturan. Token langsung dicabut dan dihapus, dan kamu bisa memilih menghapus kalender ARA beserta event-nya. Izin juga bisa dicabut dari halaman keamanan akun Google.'
+          ]}
+        />
+        <p>
+          Pemakaian data dari Google API mengikuti Google API Services User Data Policy, termasuk ketentuan Limited Use.
+        </p>
+      </Section>
+      <Section title="6. Berapa lama data disimpan">
         <List
           items={[
             'Data akun dan isi yang kamu buat disimpan selama akunmu aktif.',
-            'Saat kamu menghapus akun, akun login, isi, foto, log aktivitas, Energy, dan data afiliasimu dihapus dari database. Alamat email disimpan di daftar akun terhapus supaya bonus akun baru tidak bisa diklaim berulang.',
+            'Saat kamu menghapus akun, akun login, isi, foto, log aktivitas, Energy, koneksi Google Calendar, dan data afiliasimu dihapus dari database. Alamat email disimpan di daftar akun terhapus supaya bonus akun baru tidak bisa diklaim berulang.',
             'Salinan di cadangan sistem penyedia database terhapus otomatis sesuai jadwal cadangan penyedia.',
             'Catatan transaksi di Lynk.id disimpan oleh Lynk.id sesuai kebijakan mereka.',
             'Di perangkatmu, versi lama roadmap dan vision board disimpan paling lama 60 hari.'
           ]}
         />
       </Section>
-      <Section title="6. Hakmu">
+      <Section title="7. Hakmu">
         <List
           items={[
             'Melihat dan mengunduh semua datamu (Pengaturan, Unduh semua data).',
@@ -186,16 +203,16 @@ function Privacy() {
           ]}
         />
       </Section>
-      <Section title="7. Keamanan">
+      <Section title="8. Keamanan">
         <p>
           Data dikirim lewat koneksi terenkripsi (HTTPS). Di database, setiap pengguna hanya bisa membaca datanya sendiri. Kunci AI dan kunci pembayaran hanya ada di server. Kalau terjadi kebocoran data,
           kami memberi tahu pengguna yang terdampak paling lambat 3 x 24 jam setelah mengetahuinya.
         </p>
       </Section>
-      <Section title="8. Anak">
+      <Section title="9. Anak">
         <p>Pengguna di bawah 18 tahun perlu izin orang tua atau wali untuk memakai Ara.</p>
       </Section>
-      <Section title="9. Perubahan kebijakan">
+      <Section title="10. Perubahan kebijakan">
         <p>Kalau kebijakan ini berubah, tanggal berlaku di atas ikut diperbarui. Perubahan penting kami umumkan di aplikasi sebelum berlaku.</p>
       </Section>
     </>

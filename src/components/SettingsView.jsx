@@ -9,6 +9,7 @@ import { signOut } from '../services/supabase';
 import { DELETE_ACCOUNT_PHRASE, AI_CONTEXT_MAX } from '../../server/accountRules.js';
 import DataSafetySection from './DataSafetySection';
 import ReminderSection from './ReminderSection';
+import GoogleCalendarSection from './GoogleCalendarSection';
 import DeleteAccountDialog from './DeleteAccountDialog';
 import EcosystemSettings from './EcosystemSettings';
 
@@ -290,6 +291,8 @@ export default function SettingsView() {
       </div>
 
       {account?.flags?.reminders !== false && <ReminderSection />}
+
+      {account?.flags?.gcal !== false && <GoogleCalendarSection />}
 
       <DataSafetySection />
 

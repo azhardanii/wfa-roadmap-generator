@@ -6,7 +6,8 @@ import { getCore, readCoreConfig, saveCoreSetting } from './core.js';
 
 export const FLAG_DEFAULTS = {
   reminders: { label: 'Pengingat tugas harian (notifikasi)', value: 'all' },
-  whatsNew: { label: 'Kotak "Yang baru" setelah update', value: 'all' }
+  whatsNew: { label: 'Kotak "Yang baru" setelah update', value: 'all' },
+  gcal: { label: 'Sinkron Google Calendar', value: 'all' }
 };
 const FLAG_VALUES = ['all', 'admin', 'off'];
 const CACHE_MS = 30000;

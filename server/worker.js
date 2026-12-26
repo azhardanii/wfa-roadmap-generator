@@ -2,6 +2,7 @@ import { Toucan } from 'toucan-js';
 import { handleApi } from './api.js';
 import { withSecurityHeaders } from './security.js';
 import { sendReminders } from './push.js';
+import { syncPendingGcal } from './gcal.js';
 
 function monitor(env, ctx, request) {
   if (!env.SENTRY_DSN_SERVER) return null;
@@ -10,7 +11,7 @@ function monitor(env, ctx, request) {
     context: ctx,
     request,
     environment: env.ARA_ENV || 'production',
-    requestDataOptions: { allowedHeaders: ['user-agent', 'cf-ray'], allowedSearchParams: /(.*)/ },
+    requestDataOptions: { allowedHeaders: ['user-agent', 'cf-ray'], allowedSearchParams: /^(?!code$|state$)/ },
     beforeSend: (event) => {
       if (event.request) delete event.request.data;
       return event;
@@ -41,6 +42,13 @@ export default {
     } catch (err) {
       sentry?.captureException(err);
       console.error('[cron] pengingat gagal:', err?.message || err);
+    }
+    try {
+      const result = await syncPendingGcal(env, new Date(event.scheduledTime));
+      console.log('[cron] google calendar', JSON.stringify(result));
+    } catch (err) {
+      sentry?.captureException(err);
+      console.error('[cron] google calendar gagal:', err?.message || err);
     }
   }
 };

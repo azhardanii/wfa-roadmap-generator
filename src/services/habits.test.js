@@ -19,8 +19,7 @@ import {
   resumeHabit,
   formatSchedule,
   progressLabel,
-  buildHabitEvents,
-  cleanSchedule
+  buildHabitEvents
 } from './habits';
 import { migrateItem, normalizeItem, SCHEMA_VERSION } from './schema';
 

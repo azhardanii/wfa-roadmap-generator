@@ -19,6 +19,7 @@ import {
 import { saveVersion } from './history';
 
 export const REMOTE_CHANGE_EVENT = 'ara:remote-change';
+export const CLOUD_FLUSHED_EVENT = 'ara:cloud-flushed';
 
 const SETTINGS = 'settings';
 // localStorage keys that follow the user across devices.
@@ -140,6 +141,7 @@ async function flush() {
 
   flushing = true;
   dirty = false;
+  let sent = 0;
   try {
     for (;;) {
       const all = await dbGetAll(STORES.OUTBOX);
@@ -152,6 +154,7 @@ async function flush() {
 
       const { error } = await supabase.rpc('upsert_user_records', { p_records: rows });
       if (error) throw error;
+      sent += rows.length;
 
       // Drop only entries that were not rewritten while this batch was in flight.
       for (const entry of batch) {
@@ -161,6 +164,7 @@ async function flush() {
     }
     retryDelay = 1000;
     setStatus({ state: 'synced', pending: 0, lastSyncedAt: new Date().toISOString(), error: '' });
+    if (sent && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CLOUD_FLUSHED_EVENT, { detail: { sent } }));
   } catch (err) {
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     console.warn('[sync] gagal menyimpan ke cloud, dicoba lagi:', err?.message || err);

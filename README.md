@@ -105,6 +105,12 @@ Semua roadmap, vision board, folder, foto, log aktivitas, cache insight, dan seb
 6. Lynk.id: buat produk digital "bayar sesukamu" (harga minimum <= Rp10.000, nomor HP tidak wajib), aktifkan checkout API, isi `block_id`-nya ke `LYNK_CREDIT_BLOCK_ID`. Settings > Integrations > Webhook: URL `https://<domain>/api/webhooks/lynk`, simpan, salin Merchant Key ke `LYNK_MERCHANT_KEY`.
 7. Cloudflare (Workers & Pages > project > Settings):
    - Variables and Secrets (runtime): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (secret), `SUPABASE_JWKS_URL`, `LYNK_API_KEY` (secret), `LYNK_CREDIT_BLOCK_ID`, `LYNK_MERCHANT_KEY` (secret), `LYNK_CREDIT_PACKS` (opsional), `TELEGRAM_BOT_TOKEN` (secret, opsional), `TELEGRAM_CHAT_ID` (opsional), plus kunci Gemini.
+   - Sinkron Google Calendar (opsional): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (secret), `GCAL_TOKEN_KEY` (secret, string acak minimal 32 karakter untuk mengenkripsi token Google). `GCAL_CRON_BUDGET` (opsional, bawaan 25; naikkan kalau memakai paket Workers berbayar) membatasi panggilan keluar cron per jam.
+8. Google Calendar (opsional), di project Google Cloud yang sama:
+   - APIs & Services > Library: aktifkan **Google Calendar API**.
+   - OAuth client yang sama: tambah Authorized redirect URIs `https://<domain>/api/gcal/callback` dan `http://localhost:5173/api/gcal/callback`.
+   - OAuth consent screen > Data access: tambah scope `https://www.googleapis.com/auth/calendar.app.created`. Scope ini sensitive, jadi ajukan verifikasi app supaya bisa dipakai lebih dari 100 user tanpa layar peringatan.
+   - Jalankan migration `010_ara_gcal.sql`.
 
 ### Beli kredit di dalam app
 

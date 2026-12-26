@@ -131,9 +131,9 @@ describe('ops helpers', () => {
   it('resolves flags per role and computes cost', async () => {
     const { resolveFlags, publicStatus, costUsd } = await import('./ops.js');
     const ops = { flags: { reminders: 'admin', whatsNew: 'off' }, aiPause: { paused: false, message: 'x' }, announcement: { text: '', tone: 'info' } };
-    expect(resolveFlags(ops, 'member')).toEqual({ reminders: false, whatsNew: false });
+    expect(resolveFlags(ops, 'member')).toEqual({ reminders: false, whatsNew: false, gcal: true });
     expect(resolveFlags(ops, 'admin').reminders).toBe(true);
-    expect(resolveFlags({ flags: {} }, 'member')).toEqual({ reminders: true, whatsNew: true });
+    expect(resolveFlags({ flags: {} }, 'member')).toEqual({ reminders: true, whatsNew: true, gcal: true });
     expect(publicStatus(ops)).toEqual({ aiPaused: false, aiPauseMessage: '', announcement: null });
     expect(costUsd({}, 'm', { input: 1 })).toBeNull();
     expect(costUsd({ GEMINI_PRICES: '{"*":{"input":1,"output":2}}' }, 'any', { input: 1e6, output: 1e6 })).toBe(3);

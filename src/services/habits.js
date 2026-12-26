@@ -1,5 +1,5 @@
-import { parseYMD, addDays, diffDays, todayYMD, formatDate } from './timeframe';
-import { makeId } from './db';
+import { parseYMD, addDays, diffDays, todayYMD, formatDate } from './timeframe.js';
+import { makeId } from '../shared/ids.js';
 
 export const HABIT_KINDS = ['daily', 'weekly', 'monthly', 'dates'];
 export const MAX_AMOUNT = 100000;
