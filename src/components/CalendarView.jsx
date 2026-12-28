@@ -368,9 +368,8 @@ export default function CalendarView({ items = [], focus = null, onToggleTask, o
             </button>
           ))}
         </div>
+        <GcalChip />
       </div>
-
-      <GcalChip />
 
       {/* Legend / filters */}
       {(roadmaps.length > 0 || undated.length > 0) && (

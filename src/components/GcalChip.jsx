@@ -28,15 +28,20 @@ export default function GcalChip() {
   const label = revoked ? 'Sinkron Google Calendar terhenti, hubungkan lagi' : status.connected ? 'Tersinkron ke Google Calendar' : 'Kirim jadwal ke Google Calendar';
   const Icon = revoked ? AlertTriangle : CalendarSync;
   return (
-    <div className="flex justify-end -mt-1">
-      <button
-        type="button"
-        onClick={openGcalSettings}
-        className={`sm-press-soft inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full border-2 text-[11px] font-extrabold ${revoked ? 'bg-coral-100 border-coral-300 text-ink-900' : status.connected ? 'bg-leaf-100 border-leaf-600/30 text-ink-900' : 'bg-white border-ink-900/20 text-ink-800 hover:border-ink-900'}`}
-      >
-        <Icon className={`w-3.5 h-3.5 ${revoked ? 'text-coral-600' : 'text-leaf-700'}`} aria-hidden="true" />
-        {label}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={openGcalSettings}
+      aria-label={label}
+      title={label}
+      className="sm-press-soft relative h-8 px-3 rounded-full bg-white inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-ink-900"
+    >
+      <Icon className={`w-4 h-4 ${revoked ? 'text-coral-600' : ''}`} aria-hidden="true" />
+      <span aria-hidden="true">
+        Google<span className="hidden lg:inline"> Calendar</span>
+      </span>
+      {status.connected && (
+        <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-paper-50 ${revoked ? 'bg-coral-500' : 'bg-leaf-500'}`} aria-hidden="true" />
+      )}
+    </button>
   );
 }
